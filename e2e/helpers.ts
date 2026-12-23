@@ -15,11 +15,21 @@ export function collectErrors(page: Page): string[] {
   return errors;
 }
 
+/** Waits until the page has drawn a few pictures, however slow the computer is. */
+const frames = (page: Page, count: number): Promise<void> =>
+  page.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) await new Promise((done) => requestAnimationFrame(done));
+  }, count);
+
 /** Presses a key like a child does: down for a moment, then up, and time for the game to notice. */
 export async function press(page: Page, ...keys: string[]): Promise<void> {
   for (const key of keys) {
-    await page.keyboard.press(key, { delay: 80 });
-    await page.waitForTimeout(150);
+    await page.keyboard.down(key);
+    await page.waitForTimeout(80);
+    await frames(page, 2);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(100);
+    await frames(page, 2);
   }
 }
 

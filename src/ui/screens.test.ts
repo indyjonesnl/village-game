@@ -163,16 +163,16 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
 
 test('idea tree: every idea can be reached with the stick', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower', 'strawberry'];
+  world.ideas = ['sunflower', 'strawberry', 'bigField'];
   const tree = new IdeaTreeScreen(() => world, () => {}, 0);
   const seen = new Set<string>();
-  const visit = (moves: [number, number][]) => {
-    for (const [dx, dz] of moves) {
-      tree.handle(input({ dx: dx as 0, dz: dz as 0 }));
-      seen.add(tree.el.querySelector<HTMLElement>('.selected')!.dataset.id!);
-    }
-  };
-  visit([[-1, 0], [0, 1], [0, 1], [0, -1], [1, 0], [1, 0], [1, 0], [1, 0], [0, -1], [-1, 0], [-1, 0], [0, 1], [0, 1], [-1, 0], [1, 0], [0, -1], [0, -1], [-1, 0], [-1, 0], [-1, 0], [1, 0], [1, 0], [1, 0]]);
+  // A child who wanders around long enough finds everything.
+  for (let i = 0, dice = 7; i < 400; i++) {
+    dice = (dice * 1103 + 12345) % 65536;
+    const [dx, dz] = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)[Math.floor(dice / 16384)]!;
+    tree.handle(input({ dx, dz }));
+    seen.add(chosen(tree)!);
+  }
   expect([...seen].sort()).toEqual([...IDEAS.map((i) => i.id), 'back'].sort());
 });
 

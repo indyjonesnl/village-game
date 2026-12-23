@@ -2,19 +2,30 @@ import { SPOTS } from '../data/layout';
 import { HOUR } from './time';
 import type { Tile, World } from './types';
 
-export const FIELD_COLUMNS = 4;
-const START_ROWS = 3;
-
-/** Empty soil for the given rows of the field. */
-export function makeTiles(fromRow: number, rows: number): Tile[] {
-  return Array.from({ length: rows * FIELD_COLUMNS }, (_, i) => ({
-    gx: i % FIELD_COLUMNS,
-    gz: fromRow + Math.floor(i / FIELD_COLUMNS),
+/** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
+function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
+  return Array.from({ length: rows * columns }, (_, i) => ({
+    gx: fromColumn + (i % columns),
+    gz: fromRow + Math.floor(i / columns),
     crop: null,
     wetTicks: 0,
     sprinkler: false,
   }));
 }
+
+export const FIELD_IDEAS = ['bigField', 'wideField', 'hugeField'] as const;
+/** The soil that each field idea adds. Saved villages rely on these and their order. */
+export const FIELD_PARTS: Record<(typeof FIELD_IDEAS)[number], () => Tile[]> = {
+  bigField: () => makeTiles(0, 4, 3, 3),
+  wideField: () => makeTiles(-2, 2, 0, 6),
+  hugeField: () => makeTiles(-2, 6, 6, 2),
+};
+
+/** The whole empty field of a village with these ideas. */
+export const fieldFor = (ideas: readonly unknown[]): Tile[] => [
+  ...makeTiles(0, 4, 0, 3),
+  ...FIELD_IDEAS.filter((id) => ideas.includes(id)).flatMap((id) => FIELD_PARTS[id]()),
+];
 
 export function createWorld(seed: number): World {
   return {
@@ -33,7 +44,7 @@ export function createWorld(seed: number): World {
       pumpkin: { normal: 0, golden: 0 },
       watermelon: { normal: 0, golden: 0 },
     },
-    tiles: makeTiles(0, START_ROWS),
+    tiles: fieldFor([]),
     deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0 },
     ideas: [],
     goldenSeen: false,

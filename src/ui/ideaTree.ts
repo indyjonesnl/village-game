@@ -12,14 +12,16 @@ const PLACES: Record<IdeaId, { x: number; y: number }> = {
   tomato: { x: 0, y: 0 },
   pumpkin: { x: 1, y: 0 },
   watermelon: { x: 2, y: 0 },
+  hugeField: { x: 3, y: 0 },
   strawberry: { x: 0, y: 1 },
   bigField: { x: 1, y: 1 },
-  seedBag: { x: 2, y: 1 },
-  sprinkler: { x: 3, y: 1 },
+  wideField: { x: 2, y: 1 },
+  seedBag: { x: 3, y: 1 },
+  sprinkler: { x: 4, y: 1 },
   sunflower: { x: 0.5, y: 2 },
-  bigCan: { x: 2.5, y: 2 },
+  bigCan: { x: 3.5, y: 2 },
 };
-const BACK_PLACE = { x: 3, y: 0 };
+const BACK_PLACE = { x: 4, y: 0 };
 const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin' };
 
 export class IdeaTreeScreen implements Screen {

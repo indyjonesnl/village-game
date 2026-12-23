@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { BOUND, OBSTACLES, PLACES, SPOTS, tileCenter } from '../data/layout';
+import { BOUND, LAMPS, OBSTACLES, PATH_WIDTH, PLACES, SPOTS, TILE, tileCenter } from '../data/layout';
 import { isFree, moveCircle, PLAYER_RADIUS } from './movement';
 import { nextRandom } from './rng';
 import { findTarget } from './targeting';
-import { createWorld, makeTiles } from './world';
+import { createWorld, FIELD_IDEAS, fieldFor } from './world';
 import { step } from './step';
 import { testAvatar } from './testing';
 
@@ -43,9 +43,23 @@ test('nobody can get stuck: every free cell connects to the start', () => {
   expect(cut).toEqual([]);
 });
 
-test('every place and all 24 tiles can be used from somewhere reachable', () => {
+test('paths and lamps stay clear of the largest field', () => {
+  const half = TILE / 2;
+  const gap = (x: number, z: number) =>
+    Math.min(...fieldFor(FIELD_IDEAS).map(tileCenter).map((c) => Math.hypot(Math.max(0, Math.abs(x - c.x) - half), Math.max(0, Math.abs(z - c.z) - half))));
+  SPOTS.forEach((from, i) => {
+    for (const n of from.next)
+      for (let t = 0; t <= 1; t += 0.02) {
+        const [x, z] = [from.x + (SPOTS[n]!.x - from.x) * t, from.z + (SPOTS[n]!.z - from.z) * t];
+        expect(gap(x, z), `path ${i}-${n}`).toBeGreaterThan(PATH_WIDTH / 2 + 0.2);
+      }
+  });
+  for (const [x, z] of LAMPS) expect(gap(x, z), `lamp ${x},${z}`).toBeGreaterThan(0.4);
+});
+
+test('every place and all 48 tiles can be used from somewhere reachable', () => {
   const w = createWorld(1);
-  w.tiles.push(...makeTiles(3, 3));
+  w.tiles = fieldFor(FIELD_IDEAS);
   w.villagers = [];
   w.basket.carrot.normal = 1;
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
@@ -60,7 +74,7 @@ test('every place and all 24 tiles can be used from somewhere reachable', () => 
     }
   }
   for (const kind of ['crate', 'shop', 'ideaTree', 'bed', 'wardrobe']) expect(found).toContain(kind);
-  for (let i = 0; i < 24; i++) expect(found).toContain(`tile${i}`);
+  for (let i = 0; i < 48; i++) expect(found).toContain(`tile${i}`);
 });
 
 test('villager paths are clear and connected', () => {
@@ -76,7 +90,7 @@ test('villager paths are clear and connected', () => {
 });
 
 test('the field itself is free of obstacles', () => {
-  for (const tile of makeTiles(0, 6)) {
+  for (const tile of fieldFor(FIELD_IDEAS)) {
     const { x, z } = tileCenter(tile);
     expect(isFree(x, z, PLAYER_RADIUS)).toBe(true);
   }

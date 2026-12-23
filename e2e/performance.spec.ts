@@ -8,11 +8,11 @@ test('a full field in split screen stays within the drawing budget', async ({ pa
   await joinWithNewCharacter(page, 1);
   await change(page, (w) => {
     const ids = ['carrot', 'sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon'] as const;
-    w.tiles = Array.from({ length: 24 }, (_, i) => ({
-      gx: i % 4, gz: Math.floor(i / 4), wetTicks: 0, sprinkler: i === 5,
+    w.tiles = Array.from({ length: 48 }, (_, i) => ({
+      gx: (i % 6) - 2, gz: Math.floor(i / 6), wetTicks: 0, sprinkler: i === 5,
       crop: i === 5 ? null : { id: ids[i % 6]!, growth: [100, 4500, 8000, 24000][Math.floor(i / 4) % 4]!, wetGrowth: 0 },
     }));
-    w.ideas.push('bigField');
+    w.ideas.push('sunflower', 'bigField', 'wideField', 'hugeField');
     w.players.forEach((p, i) => Object.assign(p, { x: i * 1.5 - 2, z: 2 }));
     w.villagers.push({ ...w.villagers[0]!, id: 'newcomer' });
     w.villagers.forEach((v, i) => Object.assign(v, { x: i - 2, z: 4, waitTicks: 9999 }));

@@ -29,6 +29,8 @@ const ICONS = {
   can: can(2),
   bigCan: can(4) + [[4, 10], [10, 8], [3, 25]].map(([x, y]) => circle(x!, y!, 3, BLUE)).join(''),
   bigField: [[4, 6], [26, 6], [4, 27], [26, 27]].map(([x, y]) => `<rect x="${x}" y="${y}" width="18" height="17" rx="3" fill="#a06a3f"/>` + line(`M${x! + 9} ${y! + 13}v-7M${x! + 9} ${y! + 9}l4-4`, LEAF, 3)).join(''),
+  wideField: [2, 17.500, 33].flatMap((x) => [8, 25].map((y) => `<rect x="${x}" y="${y}" width="13" height="15" rx="3" fill="#a06a3f"/>` + line(`M${x + 6.5} ${y + 11}v-6M${x + 6.5} ${y + 8}l3-3`, LEAF, 2.500))).join(''),
+  hugeField: [2, 17.500, 33].flatMap((x) => [2, 17.500, 33].map((y) => `<rect x="${x}" y="${y}" width="13" height="13" rx="3" fill="#a06a3f"/>` + line(`M${x + 6.5} ${y + 10}v-6M${x + 6.5} ${y + 7}l3-3`, LEAF, 2.500))).join(''),
   seedBag: path('M13 14h22l4 26c-8 4-22 4-30 0z', '#d9a566') + path('M15 6l18 0-3 9H18z', '#c08a4a') + line('M16 15h16', RED, 3) + [[18, 27], [25, 24], [30, 30], [22, 34]].map(([x, y]) => circle(x!, y!, 2.500, '#6b4226')).join(''),
   coin: circle(24, 24, 19, '#e09f1f') + circle(24, 24, 15.500, GOLD) + path('M24 13l3.300 7 7.700 1-5.600 5.300 1.400 7.700-6.800-3.700-6.800 3.700 1.400-7.700L13 21l7.700-1z', '#fff3b0'),
   basket: line('M12 22a12 13 0 0 1 24 0', '#a86f3f') + path('M6 21h36l-5 21H11z', '#c98a4b') + line('M12 28h24M13 35h22', '#a86f3f', 2.500),

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IDEAS } from '../data/ideas';
-import { BOUND, HOUSES, type HouseId, PLACES, POND, SHOP, SPOTS, TREES } from '../data/layout';
+import { BOUND, HOUSES, type HouseId, LAMPS, PATH_WIDTH, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
 import { ideaStatus } from '../sim/ideas';
 import type { IdeaId, World } from '../sim/types';
+import { FIELD_IDEAS, fieldFor } from '../sim/world';
 import { ball, block, cone, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 const WOOD = '#a86f3f';
@@ -117,6 +118,8 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   bigCan: [0.95, 2.25, 1.35],
   strawberry: [-1.55, 3.0, 1.0],
   bigField: [-0.55, 3.15, 1.4],
+  wideField: [0, 2.45, 1.5],
+  hugeField: [1.95, 2.4, 0.75],
   seedBag: [0.45, 3.2, 1.4],
   sprinkler: [1.55, 3.0, 1.0],
   tomato: [-1.05, 3.85, 0.85],
@@ -124,7 +127,7 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   watermelon: [1.05, 3.85, 0.85],
 };
 const BLOSSOM_COLORS: Record<IdeaId, string> = {
-  sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b',
+  sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b', wideField: '#b3743c', hugeField: '#95592b',
   seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a',
 };
 
@@ -178,12 +181,12 @@ function ground(): THREE.Group {
   const s = new Shaper<'flat'>();
   const path = '#ecd3a0';
   SPOTS.forEach((from, i) => {
-    s.add('flat', new THREE.CircleGeometry(0.75, 24), path, { at: [from.x, 0.012, from.z], turn: [-Math.PI / 2, 0, 0] });
+    s.add('flat', new THREE.CircleGeometry(PATH_WIDTH / 2, 24), path, { at: [from.x, 0.012, from.z], turn: [-Math.PI / 2, 0, 0] });
     for (const n of from.next) {
       if (n < i) continue;
       const to = SPOTS[n]!;
       const length = Math.hypot(to.x - from.x, to.z - from.z);
-      const plank = new THREE.PlaneGeometry(1.5, length).rotateX(-Math.PI / 2).rotateY(Math.atan2(to.x - from.x, to.z - from.z));
+      const plank = new THREE.PlaneGeometry(PATH_WIDTH, length).rotateX(-Math.PI / 2).rotateY(Math.atan2(to.x - from.x, to.z - from.z));
       s.add('flat', plank, path, { at: [(from.x + to.x) / 2, 0.012, (from.z + to.z) / 2] });
     }
   });
@@ -204,6 +207,18 @@ function ground(): THREE.Group {
   return group;
 }
 
+/** Is this point on or right beside a path? */
+function onPath(x: number, z: number): boolean {
+  return SPOTS.some((from) =>
+    from.next.some((n) => {
+      const to = SPOTS[n]!;
+      const [dx, dz] = [to.x - from.x, to.z - from.z];
+      const t = Math.max(0, Math.min(1, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(from.x + dx * t - x, from.z + dz * t - z) < PATH_WIDTH / 2 + 0.2;
+    }),
+  );
+}
+
 function hedgeAndFlowers(): THREE.Mesh {
   const s = new Shaper<'h'>();
   const edge = BOUND + 0.7;
@@ -213,6 +228,7 @@ function hedgeAndFlowers(): THREE.Mesh {
     const c = ['#4f9a40', '#5aa84a', '#478f3b'][i % 3]!;
     for (const [x, z] of [[p, -edge], [p, edge], [-edge, p], [edge, p]] as const) s.add('h', ball(r, 9), c, { at: [x, 0.45, z], size: [1, 0.95, 1] });
   }
+  const field = fieldFor(FIELD_IDEAS).map(tileCenter);
   const colors = ['#ff8fab', '#ffd93d', '#ffffff', '#b79cff'];
   for (let i = 0; i < 70; i++) {
     const a = i * 2.399;
@@ -220,7 +236,7 @@ function hedgeAndFlowers(): THREE.Mesh {
     const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
     const taken = [...HOUSES, SHOP].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
     if (taken || Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || Math.abs(x) > BOUND - 1 || Math.abs(z) > BOUND - 1) continue;
-    if (x > -9.4 && x < -2.6 && z > -2.4 && z < 7.4) continue;
+    if (field.some((c) => Math.abs(x - c.x) < TILE && Math.abs(z - c.z) < TILE) || onPath(x, z)) continue;
     s.add('h', tube(0.015, 0.015, 0.22, 5), '#5aa845', { at: [x, 0.11, z] });
     s.add('h', ball(0.09, 7), colors[i % 4]!, { at: [x, 0.24, z], size: [1, 0.6, 1] });
   }
@@ -228,8 +244,6 @@ function hedgeAndFlowers(): THREE.Mesh {
   mesh.receiveShadow = true;
   return mesh;
 }
-
-const LAMPS: [number, number][] = [[2, -3], [8.2, 1.6], [-2, 9], [-12.6, -2.2], [8.4, 14.8], [1.6, 5]];
 
 /** The village without people and crops. */
 export class Props {

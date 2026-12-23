@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { IDEAS } from '../data/ideas';
 import { plant } from './farming';
 import { buyIdea, ideaStatus } from './ideas';
-import { createWorld } from './world';
+import { createWorld, fieldFor } from './world';
 
 const statuses = (w: ReturnType<typeof createWorld>) =>
   Object.fromEntries(IDEAS.map((idea) => [idea.id, ideaStatus(w, idea.id)]));
@@ -13,6 +13,8 @@ test('the tree matches the design', () => {
     ['bigCan', null, 'water', 15, 40],
     ['strawberry', 'sunflower', 'harvest', 8, 40],
     ['bigField', 'sunflower', 'harvest', 12, 60],
+    ['wideField', 'bigField', 'harvest', 40, 200],
+    ['hugeField', 'wideField', 'harvest', 80, 400],
     ['seedBag', 'bigCan', 'plant', 20, 50],
     ['tomato', 'strawberry', 'harvest', 25, 80],
     ['pumpkin', 'strawberry', 'harvestStrawberry', 5, 100],
@@ -27,6 +29,8 @@ test('a new village shows two ideas, their followers as silhouettes, and hides t
     bigCan: 'filling',
     strawberry: 'silhouette',
     bigField: 'silhouette',
+    wideField: 'hidden',
+    hugeField: 'hidden',
     seedBag: 'silhouette',
     sprinkler: 'silhouette',
     tomato: 'hidden',
@@ -73,6 +77,21 @@ test('the bigger field adds 12 tiles and leaves crops alone', () => {
   expect(buyIdea(w, 'bigField')).toBe(true);
   expect(w.tiles.slice(0, 12)).toEqual(before);
   expect(new Set(w.tiles.map((t) => `${t.gx},${t.gz}`)).size).toBe(24);
+});
+
+test('the field grows in three steps to 48 different tiles and keeps its crops', () => {
+  const w = createWorld(1);
+  Object.assign(w, { ideas: ['sunflower'], coins: 1000 });
+  w.deeds.harvest = 80;
+  plant(w, 5, 'carrot');
+  const sizes = (['bigField', 'wideField', 'hugeField'] as const).map((id) => {
+    expect(buyIdea(w, id)).toBe(true);
+    return w.tiles.length;
+  });
+  expect(sizes).toEqual([24, 36, 48]);
+  expect(new Set(w.tiles.map((t) => `${t.gx},${t.gz}`)).size).toBe(48);
+  expect(w.tiles[5]!.crop).not.toBeNull();
+  expect(w.tiles.map(({ gx, gz }) => [gx, gz])).toEqual(fieldFor(w.ideas).map(({ gx, gz }) => [gx, gz]));
 });
 
 test('the sprinkler idea hands over one sprinkler', () => {

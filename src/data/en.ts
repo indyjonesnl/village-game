@@ -9,6 +9,8 @@ export const TEXT = {
   sprinkler: 'Sprinkler',
   bigCan: 'Big watering can',
   bigField: 'Bigger field',
+  wideField: 'Wide field',
+  hugeField: 'Huge field',
   seedBag: 'Seed bag',
   village: 'Village',
   newVillage: 'New village',

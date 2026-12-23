@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { step } from '../sim/step';
 import { testAvatar } from '../sim/testing';
-import { createWorld } from '../sim/world';
+import type { IdeaId } from '../sim/types';
+import { createWorld, fieldFor } from '../sim/world';
 import { exportVillage, importVillage, readSave, SaveError, type SaveFile, welcomeBack } from './format';
 
 const DAY_MS = 86_400_000;
@@ -69,6 +70,13 @@ test('a village from before tomatoes and watermelons still opens, with nothing l
   }
   delete old.world.deeds.harvestPumpkin;
   expect(readSave(old)).toEqual({ ...file, world: { ...file.world, players: [] } });
+});
+
+test.each([['bigField'], ['bigField', 'wideField'], ['bigField', 'wideField', 'hugeField']] as IdeaId[][])('a village with a larger field (%s %s %s) opens again', (...ideas) => {
+  const file = makeFile();
+  file.world.ideas = ['sunflower', ...ideas.filter(Boolean)];
+  file.world.tiles = fieldFor(file.world.ideas);
+  expect(readSave(file).world.tiles).toEqual(file.world.tiles);
 });
 
 test('after shorter growing times an old village still opens', () => {

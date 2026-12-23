@@ -5,7 +5,7 @@ import { ripeAt, WET_TICKS } from '../sim/farming';
 import { MAX_AVATARS } from '../sim/players';
 import { DAY } from '../sim/time';
 import type { World } from '../sim/types';
-import { makeTiles } from '../sim/world';
+import { fieldFor } from '../sim/world';
 
 export interface SaveFile {
   format: 'village-game';
@@ -50,7 +50,7 @@ function uniqueFrom(value: unknown, options: readonly unknown[]) {
 }
 
 function checkTiles(world: Dict) {
-  const expected = makeTiles(0, (world.ideas as unknown[]).includes('bigField') ? 6 : 3);
+  const expected = fieldFor(world.ideas as unknown[]);
   const tiles = list(world.tiles);
   check(tiles.length === expected.length);
   tiles.forEach((value, i) => {

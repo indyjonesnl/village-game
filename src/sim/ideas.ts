@@ -1,6 +1,6 @@
 import { type Idea, IDEAS } from '../data/ideas';
 import type { IdeaId, World } from './types';
-import { makeTiles } from './world';
+import { FIELD_IDEAS, FIELD_PARTS } from './world';
 
 export type IdeaStatus = 'owned' | 'full' | 'filling' | 'silhouette' | 'hidden';
 
@@ -27,7 +27,8 @@ export function buyIdea(world: World, id: IdeaId): boolean {
   if (!canBuyIdea(world, id)) return false;
   world.coins -= ideaById(id).coins;
   world.ideas.push(id);
-  if (id === 'bigField') world.tiles.push(...makeTiles(3, 3));
+  const field = FIELD_IDEAS.find((part) => part === id);
+  if (field) world.tiles.push(...FIELD_PARTS[field]());
   if (id === 'sprinkler') world.sprinklers++;
   return true;
 }

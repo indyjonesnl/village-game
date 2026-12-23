@@ -11,6 +11,7 @@ export type Obstacle =
 /** The village is a square from -BOUND to BOUND, in metres. The camera looks towards -z. */
 export const BOUND = 19;
 export const TILE = 1.5;
+/** The corner of the first field. Larger fields also grow to the left and towards the camera. */
 export const FIELD_ORIGIN: Point = { x: -9, z: -2 };
 
 export const tileCenter = (tile: Pick<Tile, 'gx' | 'gz'>): Point => ({
@@ -27,7 +28,9 @@ export const HOUSES: { id: HouseId; x: number; z: number; w: number; d: number }
   { id: 'newcomer', x: 5, z: 10, w: 4.5, d: 4 },
 ];
 export const SHOP = { x: 6, z: -8, w: 6, d: 4 };
-export const POND = { x: -14, z: 12, r: 3 };
+export const POND = { x: -15, z: 15.5, r: 2.4 };
+export const PATH_WIDTH = 1.5;
+export const LAMPS: [number, number][] = [[2, -3], [8.2, 1.6], [-1.6, 9], [-14.8, -2.2], [8.4, 14.8], [1.6, 5]];
 export const TREES: Point[] = [
   { x: -17, z: -3 }, { x: -16, z: 3 }, { x: 17, z: -15 }, { x: -4, z: -15 }, { x: 8, z: -15 },
   { x: -17, z: -15 }, { x: 17, z: 5 }, { x: 3, z: 17 }, { x: -8, z: 16 }, { x: 17, z: 16 },
@@ -65,7 +68,7 @@ export const SPOTS: (Point & { next: number[] })[] = [
   { x: 0, z: 14, next: [2, 6, 10] },
   { x: 10, z: 14, next: [3, 5] },
   { x: -6, z: -4, next: [1, 8] },
-  { x: -11, z: -3.2, next: [7, 9] },
-  { x: -11, z: 6, next: [8, 10] },
-  { x: -6, z: 9, next: [5, 9] },
+  { x: -13.4, z: -3.2, next: [7, 9] },
+  { x: -13.4, z: 11.4, next: [8, 10] },
+  { x: -6, z: 11.4, next: [5, 9] },
 ];

@@ -14,6 +14,8 @@ export const IDEAS: Idea[] = [
   { id: 'bigCan', needs: null, deed: 'water', count: 15, coins: 40 },
   { id: 'strawberry', needs: 'sunflower', deed: 'harvest', count: 8, coins: 40 },
   { id: 'bigField', needs: 'sunflower', deed: 'harvest', count: 12, coins: 60 },
+  { id: 'wideField', needs: 'bigField', deed: 'harvest', count: 40, coins: 200 },
+  { id: 'hugeField', needs: 'wideField', deed: 'harvest', count: 80, coins: 400 },
   { id: 'seedBag', needs: 'bigCan', deed: 'plant', count: 20, coins: 50 },
   { id: 'tomato', needs: 'strawberry', deed: 'harvest', count: 25, coins: 80 },
   { id: 'pumpkin', needs: 'strawberry', deed: 'harvestStrawberry', count: 5, coins: 100 },
