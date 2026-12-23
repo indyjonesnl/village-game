@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { PLACES } from '../data/layout';
+import type { DrawTarget } from '../game';
 import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 import { FieldView } from './crops';
@@ -11,7 +13,7 @@ const CAMERA_OFFSET = new THREE.Vector3(0, 7.6, 8);
 const PICTURE = { width: 320, height: 180 };
 
 /** Draws the village, once for each player. Only reads the world. */
-export class VillageScene {
+export class VillageScene implements DrawTarget {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly people = new People();
@@ -49,6 +51,10 @@ export class VillageScene {
     this.people.onEvent(event);
   }
 
+  everyoneWaves(): void {
+    this.people.everyVillager('wave', 3);
+  }
+
   update(world: World, seconds: number): void {
     this.time += seconds;
     const light = daylight(world.clock);
@@ -65,14 +71,15 @@ export class VillageScene {
 
   private follow(slot: Slot, seconds: number): void {
     const target = this.people.position(`player${slot}`);
-    if (!target) {
-      this.started[slot] = false;
-      return;
-    }
     const focus = this.focus[slot]!;
-    if (this.started[slot]) focus.lerp(target, 1 - Math.exp(-7 * seconds));
+    if (!target) {
+      // Still choosing a character: look at the place where players appear.
+      const { x, z } = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
+      focus.set(x, 0, z);
+      this.started[slot] = false;
+    } else if (this.started[slot]) focus.lerp(target, 1 - Math.exp(-7 * seconds));
     else focus.copy(target);
-    this.started[slot] = true;
+    this.started[slot] = target !== null;
     const camera = this.cameras[slot]!;
     camera.position.copy(focus).add(CAMERA_OFFSET);
     camera.lookAt(focus.x, 0.6, focus.z);

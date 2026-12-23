@@ -1,0 +1,119 @@
+import { expect, type Page, test } from '@playwright/test';
+import { change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+
+/** Puts a pretend Xbox controller in the browser. */
+async function plugIn(page: Page) {
+  await page.addInitScript(() => {
+    const pad = { index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    Object.assign(window, { pad });
+    navigator.getGamepads = () => [pad] as unknown as Gamepad[];
+  });
+}
+/** Down for a few pictures, up for a few, however slow the test computer draws. */
+async function push(page: Page, button: number) {
+  await page.evaluate(async (b) => {
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame);
+    };
+    const { buttons } = (window as any).pad;
+    buttons[b].pressed = true;
+    await frames(3);
+    buttons[b].pressed = false;
+    await frames(3);
+  }, button);
+}
+const [A, B, RIGHT] = [0, 1, 15];
+
+test('a whole visit with a controller only, found back after reloading', async ({ page }) => {
+  const errors = collectErrors(page);
+  await plugIn(page);
+  await page.goto('?test');
+  await expect(page.locator('.title')).toBeVisible();
+  await push(page, A);
+  await expect(page.locator('.characters')).toBeVisible();
+  await push(page, A);
+  await expect(page.locator('.wardrobe')).toBeVisible();
+  while ((await page.locator('.wardrobe .selected').getAttribute('data-id')) !== 'done') await push(page, RIGHT);
+  await push(page, A);
+  await expect.poll(async () => (await world(page)).players.length).toBe(1);
+
+  await change(page, (w) => {
+    w.deeds.harvest = 3;
+    w.coins = 12;
+    w.villagers = [];
+    Object.assign(w.players[0]!, { x: -1, z: -7, facing: Math.PI });
+  });
+  await push(page, A);
+  await expect(page.locator('.ideas')).toBeVisible();
+  await push(page, A);
+  await expect.poll(async () => (await world(page)).ideas).toEqual(['sunflower']);
+  await push(page, B);
+  await expect(page.locator('.ideas')).toHaveCount(0);
+
+  await change(page, (w) => void Object.assign(w.players[0]!, { x: 6, z: -4.6, facing: Math.PI }));
+  await push(page, A);
+  await expect(page.locator('.shop')).toBeVisible();
+  await push(page, A);
+  await expect.poll(async () => (await world(page)).coins).toBe(7);
+  await push(page, B);
+  await push(page, 9);
+  await expect(page.locator('.pause')).toBeVisible();
+  const { avatars } = await world(page);
+
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.locator('.title img.photo')).toHaveCount(1);
+  await push(page, A);
+  await expect(page.locator('.characters canvas')).toHaveCount(1);
+  await push(page, A);
+  await expect.poll(async () => (await world(page)).players.length).toBe(1);
+  const after = await world(page);
+  expect(after).toMatchObject({ coins: 7, ideas: ['sunflower'], avatars, seeds: { sunflower: 1 } });
+  expect(errors).toEqual([]);
+});
+
+test('a second window says the village is already open', async ({ context, page }) => {
+  await startVillage(page);
+  const second = await context.newPage();
+  await second.goto('?test');
+  await expect(second.locator('.message-page')).toBeVisible();
+  await expect(second.locator('.title')).toHaveCount(0);
+});
+
+test('without storage the game still plays and shows that it cannot save', async ({ page }) => {
+  await page.addInitScript(() => {
+    indexedDB.open = () => {
+      throw new DOMException('no storage here', 'SecurityError');
+    };
+  });
+  await startVillage(page);
+  await joinWithNewCharacter(page, 0);
+  await expect(page.locator('.not-saving')).toBeVisible();
+});
+
+test('parents can copy a village out and in again, and delete it', async ({ page }) => {
+  await startVillage(page);
+  await joinWithNewCharacter(page, 0);
+  await change(page, (w) => void (w.coins = 321));
+  await press(page, 'Escape');
+  while ((await page.locator('.pause .selected').getAttribute('data-id')) !== 'home') await press(page, 'd');
+  await press(page, 'e');
+  await expect(page.locator('.title')).toBeVisible();
+  await page.locator('[data-id=parents]').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('[data-id=download0]').click()]);
+  const path = await download.path();
+  await page.locator('[data-id=remove0]').click();
+  await expect(page.locator('[data-id=remove0]')).toContainText('for ever');
+  await page.locator('[data-id=remove0]').click();
+  await expect(page.locator('[data-id=upload0]')).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-id=upload1]').click()]);
+  await chooser.setFiles(path);
+  await expect(page.locator('[data-id=download1]')).toBeVisible();
+  await page.locator('.names input').fill('Kim');
+  await page.locator('.names input').press('Enter');
+  await page.locator('[data-id=close]').click();
+  await expect(page.locator('.title img.photo')).toHaveCount(1);
+  await page.locator('[data-id="1"]').click();
+  await expect(page.locator('.characters')).toContainText('Kim');
+  expect((await world(page)).coins).toBe(321);
+});

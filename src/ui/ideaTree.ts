@@ -1,0 +1,86 @@
+import { TEXT } from '../data/en';
+import { IDEAS } from '../data/ideas';
+import { canBuyIdea, ideaById, ideaStatus } from '../sim/ideas';
+import type { Command } from '../sim/step';
+import type { Deeds, IdeaId, Slot, World } from '../sim/types';
+import { animate, el, picture, setText } from './dom';
+import { icon, type IconName } from './icons';
+import { MenuGrid, type MenuInput, type Screen } from './menu';
+
+/** The tree grows upwards: first ideas at the bottom. */
+const PLACES: Record<IdeaId, { x: number; y: number }> = {
+  pumpkin: { x: 0, y: 0 },
+  strawberry: { x: 0, y: 1 },
+  bigField: { x: 1, y: 1 },
+  seedBag: { x: 2, y: 1 },
+  sprinkler: { x: 3, y: 1 },
+  sunflower: { x: 0.5, y: 2 },
+  bigCan: { x: 2.5, y: 2 },
+};
+const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry' };
+
+export class IdeaTreeScreen implements Screen {
+  readonly el: HTMLElement;
+  private readonly grid = new MenuGrid([], 4);
+  private readonly coins = el('span', 'number');
+  private readonly detail = el('div', 'detail');
+  private shown = '';
+
+  constructor(
+    private readonly world: () => World,
+    private readonly send: (command: Command) => void,
+    private readonly slot: Slot,
+  ) {
+    const purse = el('div', 'purse', picture(icon('coin')), this.coins);
+    this.el = el('div', 'panel ideas', el('div', 'heading', picture(icon('ideas')), purse), this.grid.el, this.detail);
+    this.grid.onClick = (id) => this.choose(id as IdeaId);
+    this.refresh();
+  }
+
+  refresh(): void {
+    const world = this.world();
+    const state = JSON.stringify([world.ideas, world.deeds, world.coins, this.grid.current?.id]);
+    if (state === this.shown) return;
+    setText(this.coins, String(world.coins));
+    const visible = IDEAS.filter((idea) => ideaStatus(world, idea.id) !== 'hidden');
+    this.grid.setItems(
+      visible.map((idea) => {
+        const bar = el('div', 'bar', el('div', 'fill'));
+        (bar.firstChild as HTMLElement).style.width = `${Math.min(1, world.deeds[idea.deed] / idea.count) * 100}%`;
+        return { id: idea.id, icon: idea.id, label: TEXT[idea.id], enabled: ideaStatus(world, idea.id) !== 'silhouette', at: PLACES[idea.id], extra: bar };
+      }),
+    );
+    for (const idea of visible) this.grid.button(idea.id)!.dataset.status = ideaStatus(world, idea.id);
+    this.showDetail();
+    this.shown = JSON.stringify([world.ideas, world.deeds, world.coins, this.grid.current?.id]);
+  }
+
+  private showDetail(): void {
+    const id = this.grid.current?.id as IdeaId | undefined;
+    if (!id) return;
+    const world = this.world();
+    const idea = ideaById(id);
+    const status = ideaStatus(world, id);
+    if (status === 'owned') return this.detail.replaceChildren(picture(icon('tick')));
+    if (status === 'silhouette') return this.detail.replaceChildren(picture(icon(idea.needs!)), picture(icon('play'), 'icon small'), picture(icon(id), 'icon dark'));
+    const done = Math.min(world.deeds[idea.deed], idea.count);
+    this.detail.replaceChildren(
+      picture(icon(DEED_ICONS[idea.deed])),
+      el('span', done >= idea.count ? 'number good' : 'number', `${done}/${idea.count}`),
+      picture(icon('coin')),
+      el('span', world.coins >= idea.coins ? 'number good' : 'number', String(idea.coins)),
+    );
+  }
+
+  private choose(id: IdeaId): void {
+    if (canBuyIdea(this.world(), id)) this.send({ type: 'buyIdea', slot: this.slot, id });
+    else if (ideaStatus(this.world(), id) !== 'owned') animate(this.grid.button(id)!, 'wobble');
+  }
+
+  handle(input: MenuInput): 'stay' | 'close' {
+    if (input.pressed.has('hop')) return 'close';
+    this.grid.move(input.dx, input.dz);
+    if (input.pressed.has('do') && this.grid.current) this.choose(this.grid.current.id as IdeaId);
+    return 'stay';
+  }
+}

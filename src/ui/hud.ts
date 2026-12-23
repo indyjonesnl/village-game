@@ -1,0 +1,146 @@
+import { TEXT, type TextKey } from '../data/en';
+import { PLACES, tileCenter } from '../data/layout';
+import type { DeviceId } from '../input/device';
+import type { SaveStatus } from '../save/session';
+import { stockOf } from '../sim/economy';
+import { heldChoices, playerAt } from '../sim/players';
+import { findTarget, type Target } from '../sim/targeting';
+import { DAY } from '../sim/time';
+import type { Slot, World } from '../sim/types';
+import type { Hint } from '../sim/villagers';
+import { animate, el, picture, setText } from './dom';
+import { icon, type IconName } from './icons';
+
+export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
+
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
+const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
+  ideas: { icon: 'ideas', text: 'hintIdeas' },
+  harvest: { icon: 'basket', text: 'hintHarvest' },
+  water: { icon: 'can', text: 'hintWater' },
+  sell: { icon: 'coin', text: 'hintSell' },
+  plant: { icon: 'sprout', text: 'hintPlant' },
+  enjoy: { icon: 'heart', text: 'hintEnjoy' },
+};
+const HINT_SECONDS = 5;
+const PRESENT_SECONDS = 6;
+
+export const doButton = (device: DeviceId | null): string => (device === 'keysA' ? 'E' : device === 'keysB' ? '↵' : 'A');
+
+function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): { icon: IconName; x: number; y: number; z: number } {
+  switch (target.kind) {
+    case 'tile': {
+      const { x, z } = tileCenter(world.tiles[target.index]!);
+      const held = playerAt(world, slot)!.held;
+      const icons = { plant: held, water: 'can', harvest: 'basket', placeSprinkler: 'sprinkler', pickSprinkler: 'hand' } as const;
+      return { icon: icons[target.action], x, y: 1.35, z };
+    }
+    case 'villager': {
+      const { x, z } = world.villagers.find((v) => v.id === target.id)!;
+      return { icon: 'talk', x, y: 1.95, z };
+    }
+    default: {
+      const icons = { crate: 'coin', shop: 'shop', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe' } as const;
+      return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
+    }
+  }
+}
+
+/** What one player sees on top of the village. */
+export class Hud {
+  readonly el: HTMLElement;
+  private readonly coins = el('span', 'number');
+  private readonly held = picture('');
+  private readonly count = el('span', 'number');
+  private readonly choices = el('div', 'choices');
+  private readonly sky = el('div', 'sky', picture(icon('sun'), 'icon sun'), picture(icon('moon'), 'icon moon'));
+  private readonly action = el('div', 'action');
+  private readonly bubble = el('div', 'bubble');
+  private readonly notSaving = el('div', 'not-saving', picture(icon('notSaving')), el('span', 'label', TEXT.notSaving));
+  private readonly purse = el('div', 'purse', picture(icon('coin')), this.coins);
+  private present: HTMLElement | null = null;
+  private presentLeft = 0;
+  private hint: { villager: string; left: number } | null = null;
+  private shown = { held: '', action: '', choices: '', coins: 0 };
+
+  constructor(private readonly slot: Slot, private readonly locate: Locate) {
+    this.el = el('div', 'hud', this.purse, this.sky, this.action, this.bubble, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
+  }
+
+  greet(villager: string, hint: Hint): void {
+    this.hint = { villager, left: HINT_SECONDS };
+    this.bubble.replaceChildren(picture(icon(HINTS[hint].icon)), el('span', 'label', TEXT[HINTS[hint].text]));
+    animate(this.bubble, 'pop');
+  }
+
+  showPresent(coins: number): void {
+    this.present = el('div', 'present', picture(icon('present')), el('div', 'number', `+${coins}`), picture(icon('coin')), el('span', 'label', TEXT.welcomeBack));
+    this.presentLeft = PRESENT_SECONDS;
+    this.el.append(this.present);
+  }
+
+  setSaving(status: SaveStatus): void {
+    this.notSaving.classList.toggle('shown', status === 'notSaving');
+  }
+
+  update(world: World, seconds: number, device: DeviceId | null, busy: boolean): void {
+    const player = playerAt(world, this.slot);
+    this.el.classList.toggle('hidden', !player);
+    if (!player) return;
+    if (world.coins !== this.shown.coins) animate(this.purse, world.coins > this.shown.coins ? 'pop' : 'dip');
+    this.shown.coins = world.coins;
+    setText(this.coins, String(world.coins));
+
+    if (this.shown.held !== player.held) {
+      this.shown.held = player.held;
+      this.held.innerHTML = icon(player.held);
+      this.held.setAttribute('aria-label', TEXT[player.held]);
+      animate(this.held, 'pop');
+    }
+    setText(this.count, player.held === 'carrot' ? '∞' : String(stockOf(world, player.held)));
+    const choices = heldChoices(world);
+    const key = `${choices.join()}|${player.held}`;
+    if (key !== this.shown.choices) {
+      this.shown.choices = key;
+      this.choices.replaceChildren(...(choices.length > 1 ? choices : []).map((c) => picture(icon(c), c === player.held ? 'icon chosen' : 'icon')));
+    }
+
+    const day = world.clock / DAY;
+    this.sky.style.setProperty('--turn', `${(day - 0.5) * 360}deg`);
+
+    const target = busy || player.inBed ? null : findTarget(world, this.slot);
+    this.showAction(world, target, device);
+
+    if (this.hint && (this.hint.left -= seconds) <= 0) this.hint = null;
+    const speaker = this.hint && world.villagers.find((v) => v.id === this.hint!.villager);
+    this.moveTo(this.bubble, speaker ? this.locate(this.slot, speaker.x, 2.1, speaker.z) : null);
+    if (this.present && (this.presentLeft -= seconds) <= 0) {
+      this.present.remove();
+      this.present = null;
+    }
+  }
+
+  private showAction(world: World, target: Target, device: DeviceId | null): void {
+    const speaking = target?.kind === 'villager' && this.hint?.villager === target.id;
+    if (!target || speaking) {
+      this.moveTo(this.action, null);
+      return;
+    }
+    const { icon: name, x, y, z } = targetPicture(world, this.slot, target);
+    const key = `${name}|${device}`;
+    if (key !== this.shown.action) {
+      this.shown.action = key;
+      this.action.replaceChildren(picture(icon(name)), el('span', device?.startsWith('pad') ? 'key pad' : 'key', doButton(device)));
+    }
+    this.moveTo(this.action, this.locate(this.slot, x, y, z));
+  }
+
+  /** Places something by page position, or hides it. */
+  private moveTo(element: HTMLElement, at: { x: number; y: number } | null): void {
+    element.classList.toggle('shown', at !== null);
+    if (!at) return;
+    const { left, top, width } = this.el.getBoundingClientRect();
+    const x = Math.max(70, Math.min(at.x - left, Math.max(70, width - 70)));
+    element.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(90, at.y - top).toFixed(1)}px)`;
+  }
+}

@@ -1,0 +1,55 @@
+import { TEXT } from '../data/en';
+import { type Settings, type Volume, VOLUME_STEPS } from '../settings';
+import { el } from './dom';
+import { MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+
+export type PausePick = 'play' | 'leave' | 'wardrobe' | 'home';
+
+export class PauseScreen implements Screen {
+  readonly el: HTMLElement;
+  private readonly grid: MenuGrid;
+
+  constructor(
+    private readonly settings: Settings,
+    private readonly onPick: (pick: PausePick) => void,
+  ) {
+    this.grid = new MenuGrid(this.items(), 6);
+    this.grid.onClick = (id) => this.choose(id);
+    this.el = el('div', 'panel pause', this.grid.el);
+  }
+
+  private items(): MenuItem[] {
+    const volume = (kind: Volume): MenuItem => {
+      const level = VOLUME_STEPS.filter((step) => step > 0 && step <= this.settings[kind] + 0.001).length;
+      const dots = el('div', 'dots', ...[1, 2, 3, 4].map((n) => el('span', n <= level ? 'dot on' : 'dot')));
+      return { id: kind, icon: kind, label: TEXT[kind], enabled: true, extra: dots };
+    };
+    return [
+      { id: 'play', icon: 'play', label: TEXT.play, enabled: true },
+      { id: 'wardrobe', icon: 'wardrobe', label: TEXT.wardrobe, enabled: true },
+      volume('music'),
+      volume('sound'),
+      { id: 'leave', icon: 'leave', label: TEXT.leave, enabled: true },
+      { id: 'home', icon: 'home', label: TEXT.home, enabled: true },
+    ];
+  }
+
+  private choose(id: string): void {
+    if (id === 'music' || id === 'sound') {
+      this.settings.cycle(id);
+      this.grid.setItems(this.items());
+    } else this.onPick(id as PausePick);
+  }
+
+  refresh(): void {}
+
+  handle(input: MenuInput): 'stay' | 'close' {
+    if (input.pressed.has('hop') || input.pressed.has('pause')) {
+      this.onPick('play');
+      return 'close';
+    }
+    this.grid.move(input.dx, input.dz);
+    if (input.pressed.has('do')) this.choose(this.grid.current!.id);
+    return 'stay';
+  }
+}

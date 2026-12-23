@@ -37,6 +37,14 @@ test('a tap shorter than a frame is not lost', () => {
   expect(input.poll().slots[0].pressed.has('do')).toBe(true);
 });
 
+test('a quick tap on a direction is not lost either', () => {
+  input.assign('keysA', 0);
+  key('keydown', 'KeyD');
+  key('keyup', 'KeyD');
+  expect(input.poll().slots[0].x).toBe(1);
+  expect(input.poll().slots[0].x).toBe(0);
+});
+
 test('the press that joins is not also delivered as Do', () => {
   pads = [pad(0)];
   press(pads[0]!, 0);

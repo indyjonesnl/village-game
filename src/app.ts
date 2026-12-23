@@ -1,0 +1,371 @@
+import { randomAvatar } from './data/avatars';
+import { TEXT } from './data/en';
+import { type DrawTarget, Game } from './game';
+import type { DeviceId, DeviceState } from './input/device';
+import type { InputFrame, InputManager, SlotInput } from './input/manager';
+import type { Portraits } from './render/portraits';
+import { WELCOME_COINS, welcomeBack } from './save/format';
+import { SaveSession } from './save/session';
+import type { SaveSlot, SaveStore } from './save/store';
+import type { Settings } from './settings';
+import type { GameEvent } from './sim/step';
+import type { Avatar, Slot, World } from './sim/types';
+import { createWorld } from './sim/world';
+import { CharacterScreen } from './ui/characters';
+import { el, picture } from './ui/dom';
+import { Hud } from './ui/hud';
+import { icon } from './ui/icons';
+import { IdeaTreeScreen } from './ui/ideaTree';
+import { type Screen, StickSteps } from './ui/menu';
+import { ParentsScreen } from './ui/parents';
+import { PauseScreen, type PausePick } from './ui/pause';
+import { ShopScreen } from './ui/shop';
+import { TitleScreen } from './ui/title';
+import { WardrobeScreen } from './ui/wardrobe';
+
+export type AppScene = DrawTarget;
+
+interface Options {
+  root: HTMLElement;
+  scene: AppScene;
+  input: InputManager;
+  store: SaveStore | null;
+  settings: Settings;
+  portraits: Portraits;
+  now?: () => number;
+  graphicsCard?: string;
+}
+
+const SLOTS: Slot[] = [0, 1];
+/** Worth saving at once. */
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning']);
+
+/** One player's part of the screen: what they see, and the menu they have open. */
+class Half {
+  readonly el: HTMLElement;
+  readonly hud: Hud;
+  readonly steps = new StickSteps();
+  screen: Screen | null = null;
+  private lostPanel: HTMLElement | null = null;
+
+  constructor(readonly slot: Slot, scene: AppScene) {
+    this.hud = new Hud(slot, (s, x, y, z) => scene.screenPosition(s, x, y, z));
+    this.el = el('div', 'half', this.hud.el);
+    this.el.dataset.slot = String(slot);
+  }
+
+  open(screen: Screen): void {
+    this.close();
+    this.screen = screen;
+    this.el.append(screen.el);
+  }
+
+  close(): void {
+    this.screen?.el.remove();
+    this.screen?.dispose?.();
+    this.screen = null;
+  }
+
+  setLost(lost: boolean): void {
+    if (lost === (this.lostPanel !== null)) return;
+    this.lostPanel?.remove();
+    this.lostPanel = lost ? el('div', 'lost', picture(icon('padLost')), el('span', 'label', TEXT.controllerLost)) : null;
+    if (this.lostPanel) this.el.append(this.lostPanel);
+  }
+}
+
+function merge(devices: Pick<DeviceState, 'x' | 'z' | 'pressed' | 'held'>[]): SlotInput {
+  const strongest = [...devices].sort((a, b) => Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z))[0];
+  return {
+    device: null,
+    connected: true,
+    x: strongest?.x ?? 0,
+    z: strongest?.z ?? 0,
+    pressed: new Set(devices.flatMap((d) => [...d.pressed])),
+    held: new Set(devices.flatMap((d) => [...d.held])),
+  };
+}
+
+/** From title to village and back: who plays, which menu is open, and when to save. */
+export class App {
+  readonly game: Game;
+  /** Called with everything that happened, for sound and effects. */
+  onEvents: (events: GameEvent[]) => void = () => {};
+  /** Called when any button goes down; browsers only allow sound after that. */
+  onAnyPress: () => void = () => {};
+  private readonly halves = new Map<Slot, Half>();
+  /** Title, pause or parents: something for the whole screen. */
+  private whole: { screen: Screen; steps: StickSteps } | null = null;
+  private session: SaveSession | null = null;
+  private present = false;
+  private busy = false;
+  private lastPresser: DeviceId = 'keysA';
+  private last: number | null = null;
+  private readonly now: () => number;
+
+  constructor(private readonly options: Options) {
+    this.now = options.now ?? Date.now;
+    this.game = new Game(createWorld(1), options.scene, options.input);
+    this.game.onEvents((events) => this.handleEvents(events));
+    this.game.acceptsInput = (slot) => !this.whole && !this.halves.get(slot)?.screen;
+    this.game.viewers = () => [...this.halves.keys()].sort();
+  }
+
+  get world(): World {
+    return this.game.world;
+  }
+
+  // --- Title -----------------------------------------------------------------
+
+  async showTitle(): Promise<void> {
+    this.session = null;
+    for (const slot of SLOTS) this.removeHalf(slot);
+    this.game.world = createWorld(Math.floor(this.now()) % 1000);
+    this.game.loop.paused = false;
+    const slots = (await this.options.store?.list().catch(() => [])) ?? [];
+    this.openWhole(new TitleScreen(slots, (pick) => (pick === 'parents' ? this.showParents() : void this.startVillage(pick))));
+  }
+
+  private showParents(): void {
+    this.openWhole(
+      new ParentsScreen({
+        store: this.options.store,
+        graphicsCard: this.options.graphicsCard ?? '?',
+        onTyping: (on) => this.options.input.setTyping(on),
+        onClose: () => void this.showTitle(),
+      }),
+    );
+  }
+
+  private async startVillage(slot: SaveSlot): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const loaded = (await this.options.store?.load(slot).catch(() => null)) ?? null;
+      this.game.world = loaded?.file.world ?? createWorld(Math.floor(this.now()));
+      this.present = loaded !== null && welcomeBack(this.world, loaded.file.savedAt, this.now());
+      this.session = new SaveSession(this.options.store, slot, () => this.options.scene.takePicture());
+      this.session.onStatus((status) => this.halves.forEach((half) => half.hud.setSaving(status)));
+      this.game.loop.paused = true;
+      this.closeWhole();
+      this.options.input.assign(this.lastPresser, 0);
+      this.addHalf(0);
+      this.chooseCharacter(0);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // --- Joining and leaving ---------------------------------------------------
+
+  private addHalf(slot: Slot): Half {
+    const half = new Half(slot, this.options.scene);
+    if (this.session) half.hud.setSaving(this.session.status);
+    this.halves.set(slot, half);
+    this.options.root.append(half.el);
+    this.layout();
+    return half;
+  }
+
+  private removeHalf(slot: Slot): void {
+    const half = this.halves.get(slot);
+    half?.close();
+    half?.el.remove();
+    this.halves.delete(slot);
+    this.options.input.release(slot);
+    this.layout();
+  }
+
+  private layout(): void {
+    this.options.root.classList.toggle('two', this.halves.size === 2);
+  }
+
+  private chooseCharacter(slot: Slot): void {
+    const playing = new Set(this.world.players.map((p) => p.avatarId));
+    this.halves.get(slot)?.open(
+      new CharacterScreen(this.world.avatars, playing, this.options.portraits, (pick) => {
+        if (pick === 'back') void this.leave(slot);
+        else if (pick === 'new') this.dressNewcomer(slot);
+        else this.join(slot, pick);
+      }),
+    );
+  }
+
+  private dressNewcomer(slot: Slot): void {
+    const look = randomAvatar(Math.random, crypto.randomUUID());
+    this.halves.get(slot)?.open(
+      new WardrobeScreen(look, this.world.gifts, this.options.portraits, (chosen) => {
+        if (chosen) this.join(slot, chosen);
+        else this.chooseCharacter(slot);
+      }),
+    );
+  }
+
+  private join(slot: Slot, avatar: Avatar): void {
+    this.halves.get(slot)?.close();
+    this.game.send({ type: 'join', slot, avatar });
+    this.game.step();
+    if (!this.world.players.some((p) => p.slot === slot)) {
+      // The other child picked the same character a moment earlier.
+      this.chooseCharacter(slot);
+      return;
+    }
+    if (!this.whole) this.game.loop.paused = false;
+    if (this.present) {
+      this.present = false;
+      this.halves.get(slot)?.hud.showPresent(WELCOME_COINS);
+      this.options.scene.everyoneWaves?.();
+    }
+    void this.save();
+  }
+
+  private async leave(slot: Slot): Promise<void> {
+    this.game.send({ type: 'leave', slot });
+    this.game.step();
+    this.removeHalf(slot);
+    if (this.halves.size === 0) await this.goHome();
+    else this.updatePause();
+  }
+
+  private async goHome(): Promise<void> {
+    this.game.loop.paused = true;
+    if (this.world.avatars.length > 0) await this.save();
+    await this.showTitle();
+  }
+
+  save(): Promise<void> {
+    return this.session?.saveNow(this.world, this.now()) ?? Promise.resolve();
+  }
+
+  // --- Menus for everybody ---------------------------------------------------
+
+  private openWhole(screen: Screen): void {
+    this.closeWhole();
+    this.whole = { screen, steps: new StickSteps() };
+    this.options.root.append(screen.el);
+  }
+
+  private closeWhole(): void {
+    this.whole?.screen.el.remove();
+    this.whole = null;
+  }
+
+  private updatePause(): void {
+    this.game.loop.paused = this.whole !== null || this.world.players.length === 0;
+  }
+
+  private pause(slot: Slot): void {
+    const pick = (choice: PausePick) => {
+      this.closeWhole();
+      this.updatePause();
+      if (choice === 'leave') void this.leave(slot);
+      if (choice === 'home') void this.goHome();
+      if (choice === 'wardrobe') this.openWardrobe(slot);
+    };
+    this.openWhole(new PauseScreen(this.options.settings, pick));
+    this.updatePause();
+    void this.save();
+  }
+
+  private openWardrobe(slot: Slot): void {
+    const id = this.world.players.find((p) => p.slot === slot)?.avatarId;
+    const avatar = this.world.avatars.find((a) => a.id === id);
+    if (!avatar) return;
+    this.halves.get(slot)?.open(
+      new WardrobeScreen(avatar, this.world.gifts, this.options.portraits, (look) => {
+        if (!look) return;
+        this.game.send({ type: 'saveAvatar', slot, avatar: look });
+        this.game.step();
+        void this.save();
+      }),
+    );
+  }
+
+  // --- Every frame -----------------------------------------------------------
+
+  frame(nowMs: number): void {
+    const seconds = this.last === null ? 0 : Math.min(0.25, (nowMs - this.last) / 1000);
+    this.last = nowMs;
+    const input = this.options.input.poll();
+    const presser = input.devices.find((d) => d.pressed.size > 0);
+    if (presser) this.onAnyPress();
+    // Decided before menus react, so closing a menu does not also make the character hop.
+    const walking = { slots: input.slots, free: SLOTS.map((slot) => this.game.acceptsInput(slot)) };
+    this.connect(input);
+    if (this.whole) this.runWhole(input, seconds);
+    else this.runHalves(input, seconds);
+    this.game.control(walking.slots, walking.free);
+    this.game.loop.frame(nowMs);
+    this.halves.forEach((half, slot) => {
+      const menu = this.whole !== null || half.screen !== null;
+      half.hud.update(this.world, seconds, input.slots[slot].device, menu);
+    });
+    if (this.session && this.world.players.length > 0) this.session.tick(this.world, this.now());
+  }
+
+  private connect(input: InputFrame): void {
+    if (!this.session) return;
+    for (const slot of input.lost) {
+      const half = this.halves.get(slot);
+      if (!half) continue;
+      half.close();
+      if (this.world.players.some((p) => p.slot === slot)) half.setLost(true);
+      else void this.leave(slot);
+    }
+    for (const slot of input.resumed) this.halves.get(slot)?.setLost(false);
+    if (this.whole) return;
+    for (const device of input.joinRequests) {
+      const slot = SLOTS.find((s) => !this.halves.has(s));
+      if (slot === undefined) return;
+      this.options.input.assign(device, slot);
+      this.addHalf(slot);
+      this.chooseCharacter(slot);
+    }
+  }
+
+  private runWhole(input: InputFrame, seconds: number): void {
+    const { screen, steps } = this.whole!;
+    const devices = this.session ? input.slots : input.devices;
+    const starter = input.devices.find((d) => d.held.has('do') || d.pressed.has('do'));
+    if (starter) this.lastPresser = starter.id;
+    const result = screen.handle(steps.read(merge(devices), seconds));
+    if (this.whole?.screen !== screen) return;
+    if (result === 'close') this.closeWhole();
+    else screen.refresh(seconds);
+  }
+
+  private runHalves(input: InputFrame, seconds: number): void {
+    for (const [slot, half] of [...this.halves]) {
+      const state = input.slots[slot];
+      const { screen } = half;
+      if (!screen) {
+        if (state.pressed.has('pause') && this.world.players.some((p) => p.slot === slot)) {
+          this.pause(slot);
+          return;
+        }
+        continue;
+      }
+      const heard = half.steps.read(state, seconds);
+      if (heard.pressed.has('pause')) heard.pressed = new Set([...heard.pressed, 'hop']);
+      const result = screen.handle(heard);
+      if (half.screen !== screen) continue;
+      if (result === 'close') half.close();
+      else screen.refresh(seconds);
+    }
+  }
+
+  private handleEvents(events: GameEvent[]): void {
+    for (const event of events) {
+      if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
+      if (event.type !== 'openMenu') continue;
+      const half = this.halves.get(event.slot);
+      const world = () => this.world;
+      const send = (command: Parameters<Game['send']>[0]) => this.game.send(command);
+      if (event.menu === 'shop') half?.open(new ShopScreen(world, send, event.slot));
+      if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot));
+      if (event.menu === 'wardrobe') this.openWardrobe(event.slot);
+    }
+    this.onEvents(events);
+    if (events.some((event) => PRECIOUS.has(event.type))) void this.save();
+  }
+}

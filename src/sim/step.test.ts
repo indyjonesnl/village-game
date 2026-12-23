@@ -140,6 +140,17 @@ test('crate sells, shop, tree and wardrobe open menus, open ground gets a wave',
   expect(doAt({ x: 0, z: 13 })).toContainEqual({ type: 'waved', slot: 0 });
 });
 
+test('big things can be used from a comfortable distance and along their whole front', () => {
+  const w = village();
+  const p = w.players[0]!;
+  Object.assign(p, { x: PLACES.ideaTree.x, z: PLACES.ideaTree.z + 2.3, facing: Math.PI });
+  expect(findTarget(w, 0)).toEqual({ kind: 'ideaTree' });
+  for (const side of [-2.6, 2.6]) {
+    Object.assign(p, { x: PLACES.shop.x + side, z: PLACES.shop.z + 1, facing: Math.PI });
+    expect(findTarget(w, 0)).toEqual({ kind: 'shop' });
+  }
+});
+
 test('leaving removes the player but keeps the character', () => {
   const w = village(2);
   step(w, [{ type: 'leave', slot: 0 }]);

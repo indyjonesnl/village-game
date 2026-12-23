@@ -1,0 +1,73 @@
+import { TEXT } from '../data/en';
+import { priceOf, type ShopItem, shopItems, stockOf } from '../sim/economy';
+import type { Command } from '../sim/step';
+import type { Slot, World } from '../sim/types';
+import { animate, el, picture, setText } from './dom';
+import { icon } from './icons';
+import { MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+
+/** Seeds and sprinklers: buy with Do, or switch to giving back. */
+export class ShopScreen implements Screen {
+  readonly el: HTMLElement;
+  private readonly grid = new MenuGrid([], 5);
+  private readonly coins = el('span', 'number');
+  private givingBack = false;
+  private shown = '';
+
+  constructor(
+    private readonly world: () => World,
+    private readonly send: (command: Command) => void,
+    private readonly slot: Slot,
+  ) {
+    const purse = el('div', 'purse', picture(icon('coin')), this.coins);
+    this.el = el('div', 'panel shop', el('div', 'heading', picture(icon('shop')), purse), this.grid.el);
+    this.grid.onClick = (id) => this.choose(id);
+    this.refresh();
+  }
+
+  refresh(): void {
+    const world = this.world();
+    const items = shopItems(world);
+    const state = JSON.stringify([items.map((item) => stockOf(world, item)), world.coins, this.givingBack]);
+    if (state === this.shown) return;
+    this.shown = state;
+    setText(this.coins, String(world.coins));
+    this.el.classList.toggle('giving-back', this.givingBack);
+    if (items.length === 0) {
+      this.grid.el.replaceChildren(el('div', 'empty', picture(icon('ideas')), el('span', 'label', TEXT.hintIdeas)));
+      return;
+    }
+    const buttons: MenuItem[] = items.map((item) => ({
+      id: item,
+      icon: item,
+      label: TEXT[item],
+      enabled: this.possible(item),
+      extra: el('div', 'facts', el('span', 'price', picture(icon('coin')), String(priceOf(item))), el('span', 'stock', String(stockOf(world, item)))),
+    }));
+    this.grid.setItems([...buttons, { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }]);
+    this.grid.button('giveBack')!.classList.toggle('on', this.givingBack);
+  }
+
+  private possible(item: ShopItem): boolean {
+    const world = this.world();
+    return this.givingBack ? stockOf(world, item) > 0 : world.coins >= priceOf(item);
+  }
+
+  private choose(id: string): void {
+    if (id === 'giveBack') {
+      this.givingBack = !this.givingBack;
+      this.refresh();
+      return;
+    }
+    const item = id as ShopItem;
+    if (this.possible(item)) this.send({ type: this.givingBack ? 'sellBack' : 'buy', slot: this.slot, item });
+    else animate(this.grid.button(id)!, 'wobble');
+  }
+
+  handle(input: MenuInput): 'stay' | 'close' {
+    if (input.pressed.has('hop')) return 'close';
+    this.grid.move(input.dx, input.dz);
+    if (input.pressed.has('do') && this.grid.current) this.choose(this.grid.current.id);
+    return 'stay';
+  }
+}

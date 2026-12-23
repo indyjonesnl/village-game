@@ -1,0 +1,239 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, test, vi } from 'vitest';
+import { IDEAS } from '../data/ideas';
+import { TEXT } from '../data/en';
+import type { SlotInput } from '../input/manager';
+import { Settings } from '../settings';
+import { testAvatar } from '../sim/testing';
+import type { Command } from '../sim/step';
+import type { Avatar } from '../sim/types';
+import { createWorld } from '../sim/world';
+import { CharacterScreen } from './characters';
+import { IdeaTreeScreen } from './ideaTree';
+import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
+import { PauseScreen } from './pause';
+import { ShopScreen } from './shop';
+import { TitleScreen } from './title';
+import { WardrobeScreen } from './wardrobe';
+
+const portraits = { draw: vi.fn() };
+const input = (values: Partial<Omit<MenuInput, 'pressed'>> & { press?: string } = {}): MenuInput => ({
+  dx: 0, dz: 0, held: new Set(), seconds: 0.016, ...values, pressed: new Set(values.press ? [values.press as never] : []),
+});
+const items = (n: number, off: number[] = []): MenuItem[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `i${i}`, icon: 'coin' as const, label: `Item ${i}`, enabled: !off.includes(i) }));
+const buttons = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[role=button]')];
+beforeEach(() => localStorage.clear());
+
+test('a grid stops at its edges and visits switched-off items too', () => {
+  const grid = new MenuGrid(items(5, [1]), 3);
+  grid.move(-1, 0);
+  expect(grid.selected).toBe(0);
+  grid.move(1, 0);
+  expect(grid.selected).toBe(1);
+  grid.move(1, 0);
+  grid.move(1, 0);
+  expect(grid.selected).toBe(2);
+  grid.move(0, 1);
+  expect(grid.selected).toBe(4);
+  grid.move(0, 1);
+  expect(grid.selected).toBe(4);
+});
+
+test('the selection stays on the same item when the list changes', () => {
+  const grid = new MenuGrid(items(4), 4);
+  grid.select(2);
+  grid.setItems(items(4).slice(1));
+  expect(grid.current!.id).toBe('i2');
+  grid.setItems(items(1));
+  expect(grid.selected).toBe(0);
+});
+
+test('a held stick repeats after a pause, a tilted one does not wander', () => {
+  const steps = new StickSteps();
+  const read = (x: number, z = 0) =>
+    steps.read({ x, z, pressed: new Set(), held: new Set(), device: 'pad0', connected: true } as SlotInput, 0.1).dx;
+  expect(read(1)).toBe(1);
+  expect([read(1), read(1), read(1)]).toEqual([0, 0, 0]);
+  expect(read(1) + read(1)).toBe(1);
+  expect(read(0)).toBe(0);
+  expect(read(1)).toBe(1);
+  expect(read(0.3)).toBe(0);
+});
+
+test('shop: buying, giving back and wobbling when too dear', () => {
+  const world = createWorld(1);
+  world.ideas = ['sunflower'];
+  world.coins = 5;
+  const sent: Command[] = [];
+  const shop = new ShopScreen(() => world, (c) => sent.push(c), 1);
+  shop.handle(input({ press: 'do' }));
+  expect(sent).toEqual([{ type: 'buy', slot: 1, item: 'sunflower' }]);
+  world.coins = 0;
+  world.seeds.sunflower = 1;
+  shop.refresh();
+  expect(shop.el.querySelector('[data-id=sunflower]')!.className).toContain('off');
+  shop.handle(input({ press: 'do' }));
+  expect(sent).toHaveLength(1);
+  expect(shop.el.querySelector('.wobble')).not.toBeNull();
+  shop.handle(input({ dx: 1 }));
+  shop.handle(input({ press: 'do' }));
+  shop.handle(input({ dx: -1 }));
+  shop.handle(input({ press: 'do' }));
+  expect(sent[1]).toEqual({ type: 'sellBack', slot: 1, item: 'sunflower' });
+  expect(shop.handle(input({ press: 'hop' }))).toBe('close');
+});
+
+test('an empty shop shows a hint to the Idea Tree instead of nothing', () => {
+  const shop = new ShopScreen(() => createWorld(1), () => {}, 0);
+  expect(shop.el.querySelector('.empty svg')).not.toBeNull();
+  shop.handle(input({ press: 'do' }));
+});
+
+test('idea tree: shows what is near with its state, hides the rest, and buys full ideas', () => {
+  const world = createWorld(1);
+  world.deeds.harvest = 3;
+  const sent: Command[] = [];
+  const tree = new IdeaTreeScreen(() => world, (c) => sent.push(c), 0);
+  const states = Object.fromEntries(buttons(tree.el).map((b) => [b.dataset.id, b.dataset.status]));
+  expect(states).toEqual({
+    sunflower: 'full', bigCan: 'filling', strawberry: 'silhouette', bigField: 'silhouette', seedBag: 'silhouette', sprinkler: 'silhouette',
+  });
+  tree.handle(input({ press: 'do' }));
+  expect(sent).toEqual([{ type: 'buyIdea', slot: 0, id: 'sunflower' }]);
+  tree.handle(input({ dx: 1 }));
+  tree.handle(input({ press: 'do' }));
+  expect(sent).toHaveLength(1);
+});
+
+test('idea tree: every idea can be reached with the stick', () => {
+  const world = createWorld(1);
+  world.ideas = ['sunflower'];
+  const tree = new IdeaTreeScreen(() => world, () => {}, 0);
+  const seen = new Set<string>();
+  const visit = (moves: [number, number][]) => {
+    for (const [dx, dz] of moves) {
+      tree.handle(input({ dx: dx as 0, dz: dz as 0 }));
+      seen.add(tree.el.querySelector<HTMLElement>('.selected')!.dataset.id!);
+    }
+  };
+  visit([[-1, 0], [0, 1], [0, 1], [0, -1], [1, 0], [1, 0], [1, 0], [1, 0], [0, -1], [-1, 0], [-1, 0], [0, 1], [0, 1], [-1, 0], [1, 0]]);
+  expect([...seen].sort()).toEqual(IDEAS.map((i) => i.id).sort());
+});
+
+function wardrobe(look: Avatar) {
+  const result: { value?: Avatar | null } = {};
+  const screen = new WardrobeScreen(look, [], portraits, (value) => (result.value = value), () => 0.99);
+  const goTo = (id: string) => {
+    for (let i = 0; i < 12; i++) screen.handle(input({ dx: -1 }));
+    for (let i = 0; i < 12 && screen.el.querySelector<HTMLElement>('.selected')!.dataset.id !== id; i++) screen.handle(input({ dx: 1 }));
+    expect(screen.el.querySelector<HTMLElement>('.selected')!.dataset.id).toBe(id);
+  };
+  return { screen, result, goTo };
+}
+
+test('wardrobe: up and down change the option, shoulder buttons the colour', () => {
+  const { screen, result, goTo } = wardrobe(testAvatar('a'));
+  goTo('hair');
+  screen.handle(input({ dz: 1 }));
+  screen.handle(input({ dz: 1 }));
+  screen.handle(input({ dz: -1 }));
+  screen.handle(input({ press: 'next' }));
+  goTo('hat');
+  screen.handle(input({ press: 'do' }));
+  goTo('shoes');
+  screen.handle(input({ press: 'prev' }));
+  goTo('done');
+  expect(screen.handle(input({ press: 'do' }))).toBe('close');
+  expect(result.value).toEqual({ ...testAvatar('a'), hair: 1, hairColor: 1, hat: 0, shoesColor: 11 });
+});
+
+test('wardrobe: going back keeps the old look', () => {
+  const look = testAvatar('a');
+  const { screen, result, goTo } = wardrobe(look);
+  goTo('top');
+  screen.handle(input({ dz: 1 }));
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+  expect(result.value).toBeNull();
+  expect(look).toEqual(testAvatar('a'));
+});
+
+test('wardrobe: the dice changes the look but not who it is', () => {
+  const { screen, result, goTo } = wardrobe({ ...testAvatar('a'), name: 'Bo' });
+  goTo('dice');
+  screen.handle(input({ press: 'do' }));
+  goTo('done');
+  screen.handle(input({ press: 'do' }));
+  expect(result.value).toMatchObject({ id: 'a', name: 'Bo', hair: 5 });
+});
+
+test('characters: someone already playing cannot be chosen, and a full village offers no new one', () => {
+  const picked: unknown[] = [];
+  const all = ['a', 'b', 'c', 'd'].map(testAvatar);
+  const screen = new CharacterScreen(all, new Set(['a']), portraits, (p) => picked.push(p));
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['b', 'c', 'd']);
+  screen.handle(input({ press: 'do' }));
+  expect(picked).toEqual([all[1]]);
+  const roomy = new CharacterScreen(all.slice(0, 2), new Set(['a']), portraits, (p) => picked.push(p));
+  expect(buttons(roomy.el).map((b) => b.dataset.id)).toEqual(['b', 'new']);
+});
+
+test('title: empty, saved and damaged villages', () => {
+  const picked: unknown[] = [];
+  const title = new TitleScreen([{ slot: 1, picture: 'data:image/jpeg;base64,x', savedAt: 1, state: 'ok' }, { slot: 2, picture: '', savedAt: 0, state: 'damaged' }], (p) => picked.push(p));
+  expect(title.el.querySelector<HTMLElement>('.selected')!.dataset.id, 'the saved village comes first').toBe('1');
+  title.handle(input({ press: 'do' }));
+  title.handle(input({ dx: 1 }));
+  title.handle(input({ press: 'do' }));
+  expect(picked).toEqual([1]);
+  expect(title.el.querySelector('.wobble')).not.toBeNull();
+});
+
+test('title: the parents page needs three seconds of holding', () => {
+  const picked: unknown[] = [];
+  const title = new TitleScreen([], (p) => picked.push(p));
+  title.handle(input({ dz: 1 }));
+  title.handle(input({ press: 'do' }));
+  const hold = (seconds: number) => title.handle(input({ held: new Set(['do'] as const), seconds }));
+  for (let i = 0; i < 28; i++) hold(0.1);
+  title.handle(input());
+  for (let i = 0; i < 5; i++) hold(0.1);
+  expect(picked).toEqual([]);
+  for (let i = 0; i < 26; i++) hold(0.1);
+  expect(picked).toEqual(['parents']);
+});
+
+test('pause: volume steps are remembered', () => {
+  const settings = new Settings();
+  const picked: unknown[] = [];
+  const pause = new PauseScreen(settings, (p) => picked.push(p));
+  const music = settings.music;
+  while (pause.el.querySelector<HTMLElement>('.selected')!.dataset.id !== 'music') pause.handle(input({ dx: 1 }));
+  pause.handle(input({ press: 'do' }));
+  expect(settings.music).not.toBe(music);
+  expect(new Settings().music).toBe(settings.music);
+});
+
+test('settings survive a browser that refuses storage', () => {
+  vi.stubGlobal('localStorage', { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } });
+  const settings = new Settings();
+  settings.set('music', 0);
+  expect(settings.music).toBe(0);
+  vi.unstubAllGlobals();
+});
+
+test('every picture button also has words', () => {
+  const world = createWorld(1);
+  world.ideas = ['sunflower', 'strawberry', 'pumpkin', 'sprinkler'];
+  const screens = [
+    new ShopScreen(() => world, () => {}, 0),
+    new IdeaTreeScreen(() => world, () => {}, 0),
+    new WardrobeScreen(testAvatar('a'), [], portraits, () => {}),
+    new CharacterScreen([], new Set(), portraits, () => {}),
+    new TitleScreen([], () => {}),
+    new PauseScreen(new Settings(), () => {}),
+  ];
+  const words = new Set<string>(Object.values(TEXT));
+  for (const screen of screens)
+    for (const button of buttons(screen.el)) expect(words, button.dataset.id).toContain(button.getAttribute('aria-label'));
+});

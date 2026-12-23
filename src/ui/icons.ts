@@ -1,0 +1,77 @@
+/** Small hand-made pictures, 48 by 48. */
+const circle = (x: number, y: number, r: number, fill: string) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const path = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
+const line = (d: string, color: string, width = 4) =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const petals = (x: number, y: number, r: number, count: number, size: number, fill: string) =>
+  Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * Math.PI * 2;
+    return circle(+(x + Math.sin(a) * r).toFixed(1), +(y - Math.cos(a) * r).toFixed(1), size, fill);
+  }).join('');
+const INK = '#5b4636';
+const GOLD = '#ffc93c';
+const LEAF = '#5fb548';
+const BLUE = '#38a8e0';
+const RED = '#e4572e';
+const can = (x = 0) =>
+  line(`M${28 + x} 17a8 8 0 0 1 10 9`, '#2b86a8', 3) + path(`M${14 + x} 18h18l3 22h-24z`, '#4cc9f0') + line(`M${13 + x} 28L${4 + x} 18`, '#4cc9f0', 5);
+const shirt = (fill: string) => path('M16 8l-12 8 5 9 5-3v18h20V22l5 3 5-9-12-8a8 6 0 0 1-16 0z', fill);
+const pad = path('M14 15h20c7 0 10 8 11 15 1 6-5 8-9 3l-3-4H15l-3 4c-4 5-10 3-9-3 1-7 4-15 11-15z', '#6b7a8f') + line('M15 19v7M11.500 22.500h7', '#fff', 3) + circle(33, 20, 2.500, GOLD) + circle(37, 25, 2.500, RED);
+
+const ICONS = {
+  carrot: path('M24 6c-3 3-3 8 0 12 3-4 3-9 0-12zM15 9c0 5 3 9 8 10-1-6-4-9-8-10zM33 9c-4 1-7 4-8 10 5-1 8-5 8-10z', LEAF) + path('M14 20c4-4 16-4 20 0 0 9-6 19-10 24-4-5-10-15-10-24z', '#f58220') + line('M19 26h6M24 33h4', '#d96a10', 2),
+  sunflower: petals(24, 24, 13, 10, 6.500, '#ffd02e') + circle(24, 24, 10, '#6b4226'),
+  strawberry: path('M24 44C14 38 8 28 10 19c4-6 24-6 28 0 2 9-4 19-14 25z', '#e63946') + path('M24 18l-10-4 7-2 3-7 3 7 7 2z', LEAF) + [[18, 24], [30, 24], [24, 30], [20, 34], [29, 34]].map(([x, y]) => circle(x!, y!, 1.500, '#ffe08a')).join(''),
+  pumpkin: path('M22 6h5v9h-5z', '#3f8f3a') + `<ellipse cx="14" cy="28" rx="10" ry="13" fill="#e56f10"/><ellipse cx="34" cy="28" rx="10" ry="13" fill="#e56f10"/><ellipse cx="24" cy="28" rx="10" ry="15" fill="#f7821b"/>`,
+  sprinkler: path('M20 24h8v14h-8z', '#8d99ae') + path('M13 38h22v5H13z', '#5c6b7a') + line('M12 21h24', '#4cc9f0', 6) + circle(24, 21, 4, GOLD) + [[6, 14], [12, 9], [36, 9], [42, 14], [4, 22], [44, 22]].map(([x, y]) => circle(x!, y!, 2.500, BLUE)).join(''),
+  can: can(2),
+  bigCan: can(4) + [[4, 10], [10, 8], [3, 25]].map(([x, y]) => circle(x!, y!, 3, BLUE)).join(''),
+  bigField: [[4, 6], [26, 6], [4, 27], [26, 27]].map(([x, y]) => `<rect x="${x}" y="${y}" width="18" height="17" rx="3" fill="#a06a3f"/>` + line(`M${x! + 9} ${y! + 13}v-7M${x! + 9} ${y! + 9}l4-4`, LEAF, 3)).join(''),
+  seedBag: path('M13 14h22l4 26c-8 4-22 4-30 0z', '#d9a566') + path('M15 6l18 0-3 9H18z', '#c08a4a') + line('M16 15h16', RED, 3) + [[18, 27], [25, 24], [30, 30], [22, 34]].map(([x, y]) => circle(x!, y!, 2.500, '#6b4226')).join(''),
+  coin: circle(24, 24, 19, '#e09f1f') + circle(24, 24, 15.500, GOLD) + path('M24 13l3.300 7 7.700 1-5.600 5.300 1.400 7.700-6.800-3.700-6.800 3.700 1.400-7.700L13 21l7.700-1z', '#fff3b0'),
+  basket: line('M12 22a12 13 0 0 1 24 0', '#a86f3f') + path('M6 21h36l-5 21H11z', '#c98a4b') + line('M12 28h24M13 35h22', '#a86f3f', 2.500),
+  drop: path('M24 5c8 11 13 17 13 25a13 13 0 0 1-26 0c0-8 5-14 13-25z', BLUE) + path('M17 30a7 7 0 0 0 7 7', 'none') + line('M17 30a7 7 0 0 0 5 7', '#fff', 3),
+  sprout: path('M23 26h3v16h-3z', LEAF) + path('M24 28C10 28 8 18 8 12c10 0 16 6 16 16zM25 24c0-9 6-14 15-14 0 8-4 14-15 14z', LEAF),
+  shop: path('M7 20h34v22H7z', '#fff3dc') + path('M4 8h40l2 12H2z', RED) + path('M12 8h8l-1 12h-9zM28 8h8l2 12h-9z', '#fff') + path('M19 28h10v14H19z', '#a86f3f'),
+  ideas: path('M20 30h8l3 14H17z', '#7d4f2b') + circle(14, 23, 10, '#6bbb5b') + circle(34, 23, 10, '#6bbb5b') + circle(24, 15, 12, '#7cc96a') + circle(15, 22, 3.500, '#ff8fab') + circle(25, 13, 3.500, GOLD) + circle(33, 23, 3.500, '#4cc9f0'),
+  bed: path('M31 6a16 16 0 1 0 11 25A15 15 0 0 1 31 6z', '#f5d76e') + line('M33 14h7l-7 8h7', '#8fa6ff', 3),
+  wardrobe: shirt('#d95d8a') + path('M24 20l2 4 4.500.500-3.300 3 1 4.500-4.200-2.300-4.200 2.300 1-4.500-3.300-3 4.500-.500z', GOLD),
+  talk: path('M6 8h36a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H24l-10 9v-9H6a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z', '#fff') + [14, 24, 34].map((x) => circle(x, 21, 3.500, INK)).join(''),
+  hand: line('M15 24V11M22 22V7M29 22V9M36 26V15', '#f6cba6', 6) + path('M12 22h27v8c0 9-6 14-13 14-8 0-14-7-19-16 2-4 5-3 8 1z', '#f6cba6'),
+  heart: path('M24 42C8 31 4 23 6 15 9 5 21 6 24 14 27 6 39 5 42 15c2 8-2 16-18 27z', '#ff6b8b'),
+  plus: line('M24 9v30M9 24h30', LEAF, 9),
+  dice: `<rect x="7" y="7" width="34" height="34" rx="8" fill="#7b5ea7"/>` + [[16, 16], [32, 16], [24, 24], [16, 32], [32, 32]].map(([x, y]) => circle(x!, y!, 3.500, '#fff')).join(''),
+  tick: circle(24, 24, 20, LEAF) + line('M14 25l7 7 13-15', '#fff', 6),
+  back: circle(24, 24, 20, '#f3a712') + line('M33 24H15M22 16l-8 8 8 8', '#fff', 5),
+  giveBack: line('M38 30a14 14 0 1 1-4-14', '#f3a712', 6) + path('M40 6v15H25z', '#f3a712'),
+  play: circle(24, 24, 20, LEAF) + path('M19 14l16 10-16 10z', '#fff'),
+  leave: path('M8 5h22v38H8z', '#a86f3f') + circle(25, 25, 2.500, GOLD) + line('M33 24h11M39 18l6 6-6 6', RED, 4),
+  music: line('M18 36V11l20-4v24', INK, 4) + circle(13, 36, 6, '#7b5ea7') + circle(33, 32, 6, '#7b5ea7'),
+  sound: path('M6 18h9l11-9v30l-11-9H6z', '#3a6ea5') + line('M32 17a10 10 0 0 1 0 14M37 11a18 18 0 0 1 0 26', '#3a6ea5', 4),
+  home: path('M4 24L24 6l20 18-4 4L24 14 8 28z', RED) + path('M10 26L24 14l14 12v16H10z', '#fff0d2') + path('M20 29h9v13h-9z', '#2a9d8f'),
+  gear: petals(24, 24, 15, 8, 5, '#8d99ae') + circle(24, 24, 14, '#8d99ae') + circle(24, 24, 6, '#fff'),
+  sad: path('M12 38a10 10 0 0 1 0-19 13 13 0 0 1 25-1 10 10 0 0 1 0 20z', '#b8c4d4') + circle(19, 26, 2.500, INK) + circle(29, 26, 2.500, INK) + line('M19 34a6 5 0 0 1 10 0', INK, 3),
+  pad,
+  padLost: pad + line('M7 7l34 34', RED, 5),
+  notSaving: path('M6 6h30l6 6v30H6z', '#8d99ae') + path('M13 6h18v12H13zM12 26h24v16H12z', '#fff') + line('M8 8l32 32', RED, 5),
+  sun: petals(24, 24, 17, 8, 3.500, '#ffb52e') + circle(24, 24, 11.500, GOLD),
+  moon: path('M31 5a19 19 0 1 0 12 27A17 17 0 0 1 31 5z', '#f5e6a8'),
+  skin: circle(24, 24, 18, '#e8b088') + line('M16 28a9 8 0 0 0 16 0', INK, 3) + circle(18, 20, 2.500, INK) + circle(30, 20, 2.500, INK),
+  face: circle(24, 24, 18, '#ffe08a') + line('M14 21a4 4 0 0 1 7 0M27 21a4 4 0 0 1 7 0', INK, 3) + path('M15 27h18a9 10 0 0 1-18 0z', '#b3423a'),
+  hair: circle(24, 27, 14, '#f6cba6') + path('M8 28C6 12 16 5 25 5s18 7 15 23c-3-3-4-8-5-11-6 3-16 3-22 1-1 3-2 7-5 10z', '#6b4226'),
+  top: shirt('#4cc9f0'),
+  bottom: path('M12 6h24l3 36H27l-3-22-3 22H9z', '#3a6ea5'),
+  shoes: path('M8 14h13v12c8 2 18 3 19 12H8z', RED) + path('M7 37h34v5H7z', '#fff') + line('M22 22l4-3M26 25l4-3', '#fff', 2.500),
+  hat: path('M12 30c0-16 24-16 24 0z', '#f0d080') + `<ellipse cx="24" cy="32" rx="21" ry="6" fill="#e8c570"/>` + line('M13 28c6 2 16 2 22 0', RED, 4),
+  extra: line('M19 24a5 5 0 0 1 10 0M4 20l3 2M44 20l-3 2', INK, 3) + [13, 35].map((x) => `<circle cx="${x}" cy="25" r="8" fill="#cdefff" stroke="${INK}" stroke-width="3.500"/>`).join(''),
+  none: `<circle cx="24" cy="24" r="16" fill="none" stroke="#c9b79c" stroke-width="5"/>` + line('M13 35l22-22', '#c9b79c', 5),
+  up: path('M24 10l16 22H8z', '#f3a712'),
+  down: path('M24 38L8 16h32z', '#f3a712'),
+  save: line('M24 6v22M14 19l10 10 10-10M8 40h32', '#3a6ea5', 5),
+  load: line('M24 30V8M14 17L24 7l10 10M8 40h32', '#3a6ea5', 5),
+  bin: path('M10 14h28l-3 30H13z', RED) + path('M7 8h34v5H7zM19 4h10v5H19z', '#b3423a') + line('M19 21v15M29 21v15', '#fff', 3),
+  present: path('M7 20h34v23H7z', '#ff8fab') + path('M4 12h40v9H4z', '#ff6b8b') + path('M21 12h6v31h-6z', GOLD) + line('M24 12c-10-12-15 0 0 0 15 0 10-12 0 0', GOLD, 4),
+} as const;
+
+export type IconName = keyof typeof ICONS;
+export const icon = (name: IconName): string => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[name]}</svg>`;

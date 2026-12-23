@@ -1,38 +1,62 @@
-import './style.css';
-import { randomAvatar } from './data/avatars';
-import { Game } from './game';
+import './ui/style.css';
+import { App } from './app';
+import { TEXT } from './data/en';
 import { InputManager } from './input/manager';
+import { PortraitStudio } from './render/portraits';
 import { VillageScene } from './render/scene';
-import type { Slot } from './sim/types';
-import { createWorld } from './sim/world';
+import { acquireWindowLock } from './save/session';
+import { SaveStore } from './save/store';
+import { Settings } from './settings';
+import { el, picture } from './ui/dom';
+import { icon, type IconName } from './ui/icons';
 
-const scene = new VillageScene(document.querySelector<HTMLCanvasElement>('#view')!);
-const input = new InputManager(window, () => navigator.getGamepads());
-const game = new Game(createWorld(Date.now()), scene, input);
+const root = document.querySelector<HTMLElement>('#overlay')!;
 
-if (new URLSearchParams(location.search).has('test')) {
-  Object.assign(window, {
-    __village: {
-      world: () => game.world,
-      advance: (steps: number) => {
-        for (let i = 0; i < steps; i++) game.step();
-      },
-      calls: () => scene.renderer.info.render.calls,
-    },
-  });
+function showMessage(name: IconName, text: string) {
+  root.replaceChildren(el('div', 'panel message-page', picture(icon(name)), el('span', 'label', text)));
 }
 
-function frame(now: number) {
-  const state = input.poll();
-  for (const device of state.joinRequests) {
-    const slot = ([0, 1] as Slot[]).find((s) => !game.slots().includes(s));
-    if (slot === undefined) break;
-    input.assign(device, slot);
-    game.send({ type: 'join', slot, avatar: randomAvatar(Math.random, crypto.randomUUID()) });
-    game.loop.paused = false;
+function makeScene(): VillageScene | null {
+  try {
+    return new VillageScene(document.querySelector<HTMLCanvasElement>('#view')!);
+  } catch (error) {
+    console.warn(error);
+    return null;
   }
-  game.control(state.slots);
-  game.loop.frame(now);
+}
+
+async function start() {
+  if (!(await acquireWindowLock())) return showMessage('home', TEXT.alreadyOpen);
+  const scene = makeScene();
+  if (!scene) return showMessage('sad', TEXT.noGraphics);
+  const store = await SaveStore.open().catch((error: unknown) => {
+    console.warn('No storage', error);
+    return null;
+  });
+  const input = new InputManager(window, () => navigator.getGamepads());
+  const settings = new Settings();
+  const app = new App({ root, scene, input, store, settings, portraits: new PortraitStudio() });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void app.save();
+  });
+  if (new URLSearchParams(location.search).has('test')) {
+    Object.assign(window, {
+      __village: {
+        world: () => app.world,
+        advance: (steps: number) => {
+          for (let i = 0; i < steps; i++) app.game.step();
+        },
+        calls: () => scene.renderer.info.render.calls,
+      },
+    });
+  }
+  const frame = (now: number) => {
+    app.frame(now);
+    requestAnimationFrame(frame);
+  };
+  await app.showTitle();
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+
+void start();

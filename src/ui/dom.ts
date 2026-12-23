@@ -1,0 +1,27 @@
+type Child = Node | string | null;
+
+/** Makes an element. Text children are always text, never markup. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: Child[]): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  for (const child of children) if (child !== null) element.append(child);
+  return element;
+}
+
+/** A picture made of our own markup. */
+export function picture(svg: string, className = 'icon'): HTMLElement {
+  const element = el('span', className);
+  element.innerHTML = svg;
+  return element;
+}
+
+export function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/** Restarts a CSS animation class. */
+export function animate(element: HTMLElement, className: string): void {
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+}

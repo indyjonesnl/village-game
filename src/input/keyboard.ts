@@ -53,8 +53,9 @@ export class Keyboard {
     const active = (codes: Set<string>) => new Set([...codes].map((code) => KEYS[id][code]));
     const down = active(this.down);
     const tapped = active(this.tapped);
-    const x = Number(down.has('right')) - Number(down.has('left'));
-    const z = Number(down.has('down')) - Number(down.has('up'));
+    const going = (action: Action) => Number(down.has(action) || tapped.has(action));
+    const x = going('right') - going('left');
+    const z = going('down') - going('up');
     const length = Math.max(1, Math.hypot(x, z));
     return {
       id,
