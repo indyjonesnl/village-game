@@ -1,0 +1,153 @@
+import * as THREE from 'three';
+import type { GameEvent } from '../sim/step';
+import type { Slot, World } from '../sim/types';
+import { FieldView } from './crops';
+import { daylight } from './daylight';
+import { People } from './people';
+import { Props, setHidden } from './props';
+import { type View, viewports } from './views';
+
+const CAMERA_OFFSET = new THREE.Vector3(0, 7.6, 8);
+const PICTURE = { width: 320, height: 180 };
+
+/** Draws the village, once for each player. Only reads the world. */
+export class VillageScene {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly people = new People();
+  private readonly field = new FieldView();
+  private readonly props = new Props();
+  private readonly sun = new THREE.DirectionalLight('#ffffff', 2.4);
+  private readonly sky = new THREE.HemisphereLight('#ffffff', '#9ac47a', 1.6);
+  private readonly cameras = [0, 1].map(() => new THREE.PerspectiveCamera(45, 1, 0.5, 90));
+  private readonly focus = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly started = [false, false];
+  private readonly pictureCamera = new THREE.PerspectiveCamera(42, PICTURE.width / PICTURE.height, 0.5, 90);
+  private views = new Map<Slot, View>();
+  private width = 1;
+  private height = 1;
+  private time = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.info.autoReset = false;
+    this.sun.position.set(-14, 26, 16);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 70 });
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.04;
+    this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.field.group, this.people.group);
+    this.pictureCamera.position.set(-2, 11, 13);
+    this.pictureCamera.lookAt(-2, 0, -2);
+  }
+
+  onEvent(event: GameEvent): void {
+    this.people.onEvent(event);
+  }
+
+  update(world: World, seconds: number): void {
+    this.time += seconds;
+    const light = daylight(world.clock);
+    this.scene.background = light.sky;
+    (this.scene.fog as THREE.Fog).color.copy(light.sky);
+    this.sun.color.copy(light.sun);
+    this.sun.intensity = 2.4 * light.strength;
+    this.sky.intensity = 1.6 * light.strength + 0.15;
+    this.props.update(world, this.time, light.lamps);
+    this.field.update(world, this.time);
+    this.people.update(world, seconds);
+    for (const slot of [0, 1] as Slot[]) this.follow(slot, seconds);
+  }
+
+  private follow(slot: Slot, seconds: number): void {
+    const target = this.people.position(`player${slot}`);
+    if (!target) {
+      this.started[slot] = false;
+      return;
+    }
+    const focus = this.focus[slot]!;
+    if (this.started[slot]) focus.lerp(target, 1 - Math.exp(-7 * seconds));
+    else focus.copy(target);
+    this.started[slot] = true;
+    const camera = this.cameras[slot]!;
+    camera.position.copy(focus).add(CAMERA_OFFSET);
+    camera.lookAt(focus.x, 0.6, focus.z);
+  }
+
+  /** Draws the given players' views, or the whole village when nobody has joined. */
+  draw(slots: Slot[]): void {
+    this.fitCanvas();
+    this.renderer.info.reset();
+    this.renderer.shadowMap.needsUpdate = true;
+    this.views.clear();
+    if (slots.length === 0) {
+      this.pictureCamera.aspect = this.width / this.height;
+      this.pictureCamera.updateProjectionMatrix();
+      this.render(this.pictureCamera, { x: 0, y: 0, width: this.width, height: this.height }, null);
+      return;
+    }
+    const areas = viewports(slots.length === 2 ? 2 : 1, this.width, this.height);
+    slots.forEach((slot, i) => {
+      const view = areas[i]!;
+      const camera = this.cameras[slot]!;
+      camera.aspect = view.width / view.height;
+      camera.fov = camera.aspect < 1.2 ? 52 : 45;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      this.views.set(slot, view);
+      this.render(camera, view, this.people.position(`player${slot}`));
+    });
+  }
+
+  private render(camera: THREE.PerspectiveCamera, view: View, player: THREE.Vector3 | null): void {
+    for (const occluder of this.props.occluders) {
+      const hides =
+        player !== null &&
+        Math.abs(player.x - occluder.x) < occluder.halfWidth + 0.3 &&
+        player.z < occluder.front &&
+        occluder.front - player.z < occluder.height;
+      setHidden(occluder, hides);
+    }
+    this.renderer.setScissorTest(true);
+    this.renderer.setViewport(view.x, view.y, view.width, view.height);
+    this.renderer.setScissor(view.x, view.y, view.width, view.height);
+    this.renderer.render(this.scene, camera);
+  }
+
+  private fitCanvas(): void {
+    const { clientWidth, clientHeight } = this.canvas;
+    if (clientWidth === this.width && clientHeight === this.height) return;
+    this.width = Math.max(1, clientWidth);
+    this.height = Math.max(1, clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(this.width, this.height, false);
+  }
+
+  /** Where a point in the village is on screen for one player, in page pixels. */
+  screenPosition(slot: Slot, x: number, y: number, z: number): { x: number; y: number } | null {
+    const view = this.views.get(slot);
+    if (!view) return null;
+    const point = new THREE.Vector3(x, y, z).project(this.cameras[slot]!);
+    return { x: view.x + ((point.x + 1) / 2) * view.width, y: view.y + ((1 - point.y) / 2) * view.height };
+  }
+
+  /** A small picture of the village for its save. */
+  takePicture(): string {
+    const small = document.createElement('canvas');
+    small.width = PICTURE.width;
+    small.height = PICTURE.height;
+    this.fitCanvas();
+    this.pictureCamera.aspect = PICTURE.width / PICTURE.height;
+    this.pictureCamera.updateProjectionMatrix();
+    const view = { x: 0, y: 0, width: PICTURE.width, height: PICTURE.height };
+    this.render(this.pictureCamera, view, null);
+    const ratio = this.renderer.getPixelRatio();
+    const top = this.canvas.height - PICTURE.height * ratio;
+    small.getContext('2d')!.drawImage(this.canvas, 0, top, PICTURE.width * ratio, PICTURE.height * ratio, 0, 0, PICTURE.width, PICTURE.height);
+    return small.toDataURL('image/jpeg', 0.75);
+  }
+}

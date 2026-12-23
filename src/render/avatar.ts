@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, SHOES, SKINS, TOPS } from '../data/avatars';
 import type { Avatar } from '../sim/types';
+import { ball, block, cone, dome, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer'] as const;
 export type Pose = (typeof POSES)[number];
@@ -14,16 +14,6 @@ export interface AvatarModel {
   dispose(): void;
 }
 
-type Triple = [number, number, number];
-interface Placement {
-  at?: Triple;
-  turn?: Triple;
-  size?: Triple | number;
-}
-
-/** One material for everybody; the colours are in the vertices. */
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
-
 const HIP = 0.42;
 const NECK = 0.42;
 const HEAD_Y = 0.27;
@@ -32,57 +22,9 @@ const DARK = '#2b2b33';
 const WHITE = '#ffffff';
 const GOLD = '#ffc93c';
 
-/** Collects simple shapes per joint and melts them into one mesh each. */
-class Shaper {
-  private parts = new Map<Joint, THREE.BufferGeometry[]>();
-
-  add(joint: Joint, shape: THREE.BufferGeometry, color: string, { at = [0, 0, 0], turn = [0, 0, 0], size = 1 }: Placement = {}) {
-    const scale = typeof size === 'number' ? new THREE.Vector3(size, size, size) : new THREE.Vector3(...size);
-    shape.applyMatrix4(
-      new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), scale),
-    );
-    const { r, g, b } = new THREE.Color(color);
-    const count = shape.getAttribute('position').count;
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
-    shape.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    shape.deleteAttribute('uv');
-    const list = this.parts.get(joint) ?? [];
-    list.push(shape);
-    this.parts.set(joint, list);
-  }
-
-  mesh(joint: Joint): THREE.Mesh {
-    const shapes = this.parts.get(joint) ?? [];
-    const merged = mergeGeometries(shapes);
-    for (const shape of shapes) shape.dispose();
-    const mesh = new THREE.Mesh(merged, material);
-    mesh.castShadow = true;
-    return mesh;
-  }
-}
-
-const ball = (r: number, detail = 14) => new THREE.SphereGeometry(r, detail, Math.ceil(detail * 0.7));
-const dome = (r: number, reach = 0.5) => new THREE.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI * reach);
-const tube = (top: number, bottom: number, height: number, sides = 14) => new THREE.CylinderGeometry(top, bottom, height, sides);
-const pill = (r: number, length: number) => new THREE.CapsuleGeometry(r, length, 4, 10);
-const ring = (r: number, thick: number, arc = Math.PI * 2) => new THREE.TorusGeometry(r, thick, 7, 18, arc);
-/** A five-pointed star lying flat against the chest. */
-function star(r: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape(
-    Array.from({ length: 10 }, (_, i) => {
-      const a = (i / 10) * Math.PI * 2;
-      return new THREE.Vector2(Math.sin(a), Math.cos(a)).multiplyScalar(i % 2 ? r * 0.45 : r);
-    }),
-  );
-  return mergeVertices(new THREE.ExtrudeGeometry(shape, { depth: 0.015, bevelEnabled: false }));
-}
-const cone = (r: number, height: number, sides = 14) => new THREE.ConeGeometry(r, height, sides);
-const block = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-
 const pickColor = (index: number) => COLORS[index % COLORS.length]!;
 
-function addFace(s: Shaper, face: number, skin: string) {
+function addFace(s: Shaper<Joint>, face: number, skin: string) {
   const front = HEAD_R - 0.015;
   const eye = (x: number, size: Triple) => s.add('head', ball(0.036, 10), DARK, { at: [x, HEAD_Y + 0.02, front - 0.02], size });
   const both = (put: (x: number) => void) => [-0.11, 0.11].forEach(put);
@@ -105,7 +47,7 @@ function addFace(s: Shaper, face: number, skin: string) {
 }
 
 /** Hair above the hat line is left out under a hat. */
-function addHair(s: Shaper, hair: number, color: string, underHat: boolean) {
+function addHair(s: Shaper<Joint>, hair: number, color: string, underHat: boolean) {
   const cap = { at: [0, HEAD_Y + 0.015, -0.02] as Triple, turn: [-0.35, 0, 0] as Triple };
   s.add('head', dome(HEAD_R + 0.02, 0.52), color, cap);
   if (hair === 1) {
@@ -134,7 +76,7 @@ function addHair(s: Shaper, hair: number, color: string, underHat: boolean) {
       s.add('head', cone(0.09, 0.22, 8), color, { at: [x, HEAD_Y + 0.33 - Math.abs(x) * 0.4, z], turn: [lean, 0, -x * 3] });
 }
 
-function addHat(s: Shaper, hat: NonNullable<Avatar['hat']>, color: string) {
+function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string) {
   const y = HEAD_Y + 0.12;
   const put = (shape: THREE.BufferGeometry, c: string, at: Triple, turn: Triple = [0, 0, 0], size: Triple | number = 1) =>
     s.add('head', shape, c, { at, turn, size });
@@ -198,7 +140,7 @@ function addHat(s: Shaper, hat: NonNullable<Avatar['hat']>, color: string) {
   }
 }
 
-function addTop(s: Shaper, top: number, color: string, skin: string) {
+function addTop(s: Shaper<Joint>, top: number, color: string, skin: string) {
   const long = top === 2 || top === 5;
   s.add('torso', tube(0.17, 0.215, NECK - 0.04), color, { at: [0, (NECK - 0.04) / 2, 0], size: [1, 1, 0.8] });
   s.add('torso', dome(0.17), color, { at: [0, NECK - 0.05, 0], size: [1.05, 0.4, 0.82] });
@@ -222,7 +164,7 @@ function addTop(s: Shaper, top: number, color: string, skin: string) {
   }
 }
 
-function addBottom(s: Shaper, bottom: number, color: string, skin: string) {
+function addBottom(s: Shaper<Joint>, bottom: number, color: string, skin: string) {
   s.add('torso', ball(0.205), color, { at: [0, 0.015, 0], size: [1, 0.55, 0.82] });
   for (const leg of ['legL', 'legR'] as const) {
     s.add(leg, pill(0.062, 0.22), skin, { at: [0, -0.2, 0] });
@@ -239,7 +181,7 @@ function addBottom(s: Shaper, bottom: number, color: string, skin: string) {
   }
 }
 
-function addShoes(s: Shaper, shoes: number, color: string) {
+function addShoes(s: Shaper<Joint>, shoes: number, color: string) {
   for (const leg of ['legL', 'legR'] as const) {
     const sole = (c: string, y: number) => s.add(leg, block(0.13, 0.03, 0.22), c, { at: [0, y, 0.035] });
     if (shoes === 2) {
@@ -253,7 +195,7 @@ function addShoes(s: Shaper, shoes: number, color: string) {
   }
 }
 
-function addExtra(s: Shaper, extra: number, color: string) {
+function addExtra(s: Shaper<Joint>, extra: number, color: string) {
   if (extra === 0) {
     for (const x of [-0.11, 0.11]) s.add('head', ring(0.075, 0.013), DARK, { at: [x, HEAD_Y + 0.02, HEAD_R + 0.005] });
     s.add('head', block(0.07, 0.014, 0.014), DARK, { at: [0, HEAD_Y + 0.03, HEAD_R + 0.015] });
@@ -274,7 +216,7 @@ function addExtra(s: Shaper, extra: number, color: string) {
 }
 
 export function buildAvatar(look: Avatar): AvatarModel {
-  const s = new Shaper();
+  const s = new Shaper<Joint>();
   const skin = SKINS[look.skin % SKINS.length]!;
   const topColor = pickColor(look.topColor);
   const accent = pickColor(look.bottomColor + 3);

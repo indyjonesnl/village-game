@@ -1,0 +1,329 @@
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { IDEAS } from '../data/ideas';
+import { BOUND, HOUSES, type HouseId, PLACES, POND, SHOP, SPOTS, TREES } from '../data/layout';
+import { ideaStatus } from '../sim/ideas';
+import type { IdeaId, World } from '../sim/types';
+import { ball, block, cone, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
+
+const WOOD = '#a86f3f';
+const DARK_WOOD = '#7d4f2b';
+const CREAM = '#fff3dc';
+const GLASS = '#9fd8ee';
+
+/** Something tall that turns see-through when it hides a player. */
+export interface Occluder {
+  mesh: THREE.Mesh;
+  x: number;
+  z: number;
+  halfWidth: number;
+  front: number;
+  height: number;
+}
+
+const ghost = paint.clone();
+ghost.transparent = true;
+ghost.opacity = 0.3;
+ghost.depthWrite = false;
+
+export function setHidden(occluder: Occluder, hidden: boolean): void {
+  occluder.mesh.material = hidden ? ghost : paint;
+}
+
+const HOUSE_COLORS: Record<HouseId, { wall: string; roof: string; door: string }> = {
+  players: { wall: '#fff0d2', roof: '#e4572e', door: '#2a9d8f' },
+  shopkeeper: { wall: '#d8f0f5', roof: '#3a6ea5', door: '#f3a712' },
+  gardener: { wall: '#eaf5cf', roof: '#5aa845', door: '#a86f3f' },
+  child: { wall: '#ffe0ea', roof: '#d95d8a', door: '#7b5ea7' },
+  newcomer: { wall: '#eee3fa', roof: '#7b5ea7', door: '#ffd93d' },
+};
+
+/** A gable roof with its triangle facing the camera. */
+function roof(width: number, height: number, depth: number): THREE.BufferGeometry {
+  const triangle = new THREE.Shape([new THREE.Vector2(-width / 2, 0), new THREE.Vector2(width / 2, 0), new THREE.Vector2(0, height)]);
+  return mergeVertices(new THREE.ExtrudeGeometry(triangle, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2));
+}
+
+/** Pools of light: bright in the middle, fading to nothing. */
+function glowPools(pools: [x: number, z: number, radius: number][]): THREE.BufferGeometry {
+  return mergeGeometries(
+    pools.map(([x, z, radius]) => {
+      const pool = new THREE.CircleGeometry(radius, 32).rotateX(-Math.PI / 2).translate(x, 0.04, z);
+      const colors = new Float32Array(pool.getAttribute('position').count * 3);
+      colors.set(new THREE.Color('#ffd27a').toArray(), 0);
+      pool.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      return pool;
+    }),
+  );
+}
+
+function house(id: HouseId, w: number, d: number): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
+  const { wall, roof: tiles, door } = HOUSE_COLORS[id];
+  const s = new Shaper<'solid' | 'windows'>();
+  const front = d / 2;
+  s.add('solid', block(w, 2.1, d), wall, { at: [0, 1.05, 0] });
+  s.add('solid', block(w + 0.1, 0.25, d + 0.1), '#c9b79c', { at: [0, 0.12, 0] });
+  s.add('solid', roof(w + 0.9, 1.6, d + 0.7), tiles, { at: [0, 2.05, 0] });
+  s.add('solid', block(0.45, 0.9, 0.45), '#c96f4a', { at: [w * 0.28, 3, -0.6] });
+  s.add('solid', block(0.9, 1.5, 0.08), door, { at: [0, 0.8, front + 0.03] });
+  s.add('solid', new THREE.CylinderGeometry(0.45, 0.45, 0.08, 18), door, { at: [0, 1.5, front + 0.03], turn: [Math.PI / 2, 0, 0] });
+  s.add('solid', ball(0.055, 8), '#ffc93c', { at: [0.28, 0.85, front + 0.1] });
+  for (const x of [-w * 0.32, w * 0.32]) {
+    s.add('solid', block(0.95, 0.95, 0.08), CREAM, { at: [x, 1.2, front + 0.01] });
+    s.add('solid', block(1, 0.22, 0.24), DARK_WOOD, { at: [x, 0.62, front + 0.12] });
+    for (let i = -1; i <= 1; i++) s.add('solid', ball(0.11, 8), ['#ff8fab', '#ffd93d', '#e4572e'][i + 1]!, { at: [x + i * 0.28, 0.8, front + 0.14] });
+    s.add('windows', block(0.75, 0.75, 0.06), GLASS, { at: [x, 1.2, front + 0.04] });
+    s.add('solid', block(0.06, 0.75, 0.04), CREAM, { at: [x, 1.2, front + 0.09] });
+    s.add('solid', block(0.75, 0.06, 0.04), CREAM, { at: [x, 1.2, front + 0.09] });
+  }
+  return { solid: s.mesh('solid'), windows: s.geometry('windows') };
+}
+
+function shopMesh(): THREE.Mesh {
+  const s = new Shaper<'shop'>();
+  const add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple) => s.add('shop', shape, color, { at, turn });
+  const { w, d } = SHOP;
+  add(block(w, 2.5, d - 1), CREAM, [0, 1.25, -0.5]);
+  add(block(w + 0.3, 0.3, d - 0.6), '#2a9d8f', [0, 2.6, -0.5]);
+  add(block(w - 1.4, 0.95, 0.7), WOOD, [0, 0.48, 1.6]);
+  add(block(w - 1.1, 0.1, 0.95), '#c78a52', [0, 1, 1.6]);
+  for (let i = 0; i < 8; i++) add(block(w / 8, 0.09, 1.7), i % 2 ? '#ffffff' : '#e4572e', [-w / 2 + (i + 0.5) * (w / 8), 2.05, 1.05], [0.42, 0, 0]);
+  for (const x of [-w / 2 + 0.15, w / 2 - 0.15]) add(tube(0.06, 0.06, 1.75, 8), WOOD, [x, 0.88, 1.8]);
+  for (let i = 0; i < 4; i++) {
+    const x = -1.7 + i * 1.13;
+    add(block(0.85, 0.18, 0.6), DARK_WOOD, [x, 1.12, 1.6]);
+    for (let j = 0; j < 5; j++) add(ball(0.12, 8), ['#f58220', '#ffd02e', '#e63946', '#f7821b'][i]!, [x - 0.26 + (j % 3) * 0.26, 1.27, 1.48 + Math.floor(j / 3) * 0.22]);
+  }
+  // A big coin above the roof says "shop" without words.
+  add(new THREE.CylinderGeometry(0.6, 0.6, 0.14, 24), '#ffc93c', [0, 3.35, 0.3], [Math.PI / 2, 0, 0]);
+  add(ring(0.5, 0.05), '#e09f1f', [0, 3.35, 0.38]);
+  add(star(0.32), '#fff3b0', [0, 3.35, 0.37]);
+  return s.mesh('shop');
+}
+
+function treeShape(kind: number): THREE.BufferGeometry {
+  const s = new Shaper<'t'>().add('t', tube(0.16, 0.26, 1.2, 9), DARK_WOOD, { at: [0, 0.6, 0] });
+  if (kind === 0) {
+    s.add('t', ball(0.95, 12), '#5fae4b', { at: [0, 1.95, 0] });
+    s.add('t', ball(0.65, 10), '#74c25a', { at: [0.5, 2.35, 0.25] });
+    s.add('t', ball(0.6, 10), '#4f9a40', { at: [-0.55, 1.75, 0.2] });
+  } else for (let i = 0; i < 3; i++) s.add('t', cone(1.05 - i * 0.24, 1.15, 12), ['#3f8f4a', '#4a9f54', '#59b062'][i]!, { at: [0, 1.45 + i * 0.65, 0] });
+  return s.geometry('t');
+}
+
+/** Blossom places on the Idea Tree, in the order of IDEAS. */
+export const BLOSSOMS: Record<IdeaId, Triple> = {
+  sunflower: [-0.95, 2.25, 1.35],
+  bigCan: [0.95, 2.25, 1.35],
+  strawberry: [-1.55, 3.0, 1.0],
+  bigField: [-0.55, 3.15, 1.4],
+  seedBag: [0.45, 3.2, 1.4],
+  sprinkler: [1.55, 3.0, 1.0],
+  pumpkin: [-1.05, 3.85, 0.85],
+};
+const BLOSSOM_COLORS: Record<IdeaId, string> = {
+  sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b',
+  seedBag: '#ff8fab', sprinkler: '#5ad1c8', pumpkin: '#f7821b',
+};
+
+function ideaTreeMesh(): THREE.Mesh {
+  const s = new Shaper<'t'>();
+  s.add('t', tube(0.4, 0.75, 2, 12), DARK_WOOD, { at: [0, 1, 0] });
+  for (const side of [-1, 1]) s.add('t', pill(0.16, 1), DARK_WOOD, { at: [side * 0.6, 1.9, 0.2], turn: [0, 0, -side * 0.9] });
+  for (const [x, y, z, r, c] of [
+    [0, 3.2, 0, 1.4, '#7cc96a'], [-1.2, 2.8, 0, 1.05, '#6bbb5b'], [1.2, 2.8, 0, 1.05, '#6bbb5b'],
+    [-0.7, 3.9, -0.1, 0.95, '#8ad678'], [0.7, 3.9, -0.1, 0.95, '#8ad678'],
+  ] as const) s.add('t', ball(r, 16), c, { at: [x, y, z] });
+  return s.mesh('t');
+}
+
+function furniture(): THREE.Mesh {
+  const s = new Shaper<'f'>();
+  const { bed, wardrobe, crate } = PLACES;
+  const at = (p: { x: number; z: number }, x: number, y: number, z: number): Triple => [p.x + x, y, p.z + z];
+  s.add('f', block(1.2, 0.3, 1.8), WOOD, { at: at(bed, 0, 0.2, 0) });
+  s.add('f', block(1.1, 0.2, 1.7), '#ffffff', { at: at(bed, 0, 0.42, 0) });
+  s.add('f', block(1.14, 0.12, 1.1), '#4cc9f0', { at: at(bed, 0, 0.5, 0.31) });
+  for (let i = 0; i < 6; i++) s.add('f', ball(0.07, 8), '#ffd93d', { at: at(bed, -0.35 + (i % 3) * 0.35, 0.55, 0.1 + Math.floor(i / 3) * 0.4), size: [1, 0.3, 1] });
+  s.add('f', block(0.7, 0.14, 0.38), '#fff3dc', { at: at(bed, 0, 0.56, -0.58) });
+  s.add('f', block(1.2, 0.95, 0.12), WOOD, { at: at(bed, 0, 0.48, -0.92) });
+
+  s.add('f', block(1.2, 1.7, 0.55), '#d95d8a', { at: at(wardrobe, 0, 0.9, 0) });
+  s.add('f', block(1.35, 0.12, 0.68), '#a83f66', { at: at(wardrobe, 0, 1.8, 0) });
+  s.add('f', block(0.04, 1.5, 0.02), '#a83f66', { at: at(wardrobe, 0, 0.9, 0.29) });
+  s.add('f', block(0.42, 1.2, 0.03), '#bfe9f5', { at: at(wardrobe, 0.3, 0.95, 0.28) });
+  for (const x of [-0.08, 0.07]) s.add('f', ball(0.04, 8), '#ffc93c', { at: at(wardrobe, x, 0.9, 0.31) });
+  s.add('f', star(0.17), '#ffc93c', { at: at(wardrobe, -0.3, 1.05, 0.28) });
+
+  for (const [y, w] of [[0.12, 1.1], [0.36, 1.1], [0.6, 1.1]] as const) {
+    s.add('f', block(w, 0.18, 0.08), WOOD, { at: at(crate, 0, y, 0.4) });
+    s.add('f', block(w, 0.18, 0.08), WOOD, { at: at(crate, 0, y, -0.4) });
+    for (const x of [-0.5, 0.5]) s.add('f', block(0.08, 0.18, 0.8), WOOD, { at: at(crate, x, y, 0) });
+  }
+  s.add('f', block(1, 0.08, 0.75), DARK_WOOD, { at: at(crate, 0, 0.06, 0) });
+  s.add('f', tube(0.04, 0.04, 1.5, 8), DARK_WOOD, { at: at(crate, 0.5, 0.75, -0.4) });
+  s.add('f', new THREE.CylinderGeometry(0.28, 0.28, 0.08, 20), '#ffc93c', { at: at(crate, 0.5, 1.6, -0.36), turn: [Math.PI / 2, 0, 0] });
+  s.add('f', ring(0.23, 0.025), '#e09f1f', { at: at(crate, 0.5, 1.6, -0.31) });
+  const mesh = s.mesh('f');
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Everything flat: grass, paths, pond. */
+function ground(): THREE.Group {
+  const group = new THREE.Group();
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 140).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8fcf6b', roughness: 1 }));
+  const s = new Shaper<'flat'>();
+  const path = '#ecd3a0';
+  SPOTS.forEach((from, i) => {
+    s.add('flat', new THREE.CircleGeometry(0.75, 24), path, { at: [from.x, 0.012, from.z], turn: [-Math.PI / 2, 0, 0] });
+    for (const n of from.next) {
+      if (n < i) continue;
+      const to = SPOTS[n]!;
+      const length = Math.hypot(to.x - from.x, to.z - from.z);
+      const plank = new THREE.PlaneGeometry(1.5, length).rotateX(-Math.PI / 2).rotateY(Math.atan2(to.x - from.x, to.z - from.z));
+      s.add('flat', plank, path, { at: [(from.x + to.x) / 2, 0.012, (from.z + to.z) / 2] });
+    }
+  });
+  s.add('flat', new THREE.CircleGeometry(POND.r + 0.25, 32), '#f1dfb4', { at: [POND.x, 0.014, POND.z], turn: [-Math.PI / 2, 0, 0] });
+  s.add('flat', new THREE.CircleGeometry(POND.r - 0.1, 32), '#5cc4e8', { at: [POND.x, 0.02, POND.z], turn: [-Math.PI / 2, 0, 0] });
+  for (const [x, z, r] of [[-1, 0.8, 0.4], [0.9, -0.7, 0.32], [0.3, 1.5, 0.26]] as const)
+    s.add('flat', new THREE.CircleGeometry(r, 16, 0.4, 5.6), '#5aa845', { at: [POND.x + x, 0.03, POND.z + z], turn: [-Math.PI / 2, 0, 0] });
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.399;
+    const r = 3 + Math.sqrt(i / 90) * 22;
+    const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+    s.add('flat', new THREE.CircleGeometry(0.4 + (i % 5) * 0.16, 9), i % 3 ? '#86c863' : '#9ad877', { at: [x, 0.006, z], turn: [-Math.PI / 2, 0, 0] });
+  }
+  const flat = s.mesh('flat');
+  flat.castShadow = false;
+  for (const mesh of [grass, flat]) mesh.receiveShadow = true;
+  group.add(grass, flat);
+  return group;
+}
+
+function hedgeAndFlowers(): THREE.Mesh {
+  const s = new Shaper<'h'>();
+  const edge = BOUND + 0.7;
+  for (let i = 0; i <= 26; i++) {
+    const p = -edge + (i / 26) * edge * 2;
+    const r = 0.95 + (i % 3) * 0.12;
+    const c = ['#4f9a40', '#5aa84a', '#478f3b'][i % 3]!;
+    for (const [x, z] of [[p, -edge], [p, edge], [-edge, p], [edge, p]] as const) s.add('h', ball(r, 9), c, { at: [x, 0.45, z], size: [1, 0.95, 1] });
+  }
+  const colors = ['#ff8fab', '#ffd93d', '#ffffff', '#b79cff'];
+  for (let i = 0; i < 70; i++) {
+    const a = i * 2.399;
+    const r = 8 + (i / 70) * 10;
+    const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+    const taken = [...HOUSES, SHOP].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
+    if (taken || Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || Math.abs(x) > BOUND - 1 || Math.abs(z) > BOUND - 1) continue;
+    if (x > -9.4 && x < -2.6 && z > -2.4 && z < 7.4) continue;
+    s.add('h', tube(0.015, 0.015, 0.22, 5), '#5aa845', { at: [x, 0.11, z] });
+    s.add('h', ball(0.09, 7), colors[i % 4]!, { at: [x, 0.24, z], size: [1, 0.6, 1] });
+  }
+  const mesh = s.mesh('h');
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+const LAMPS: [number, number][] = [[2, -3], [8.2, 1.6], [-2, 9], [-12.6, -2.2], [8.4, 14.8], [1.6, 5]];
+
+/** The village without people and crops. */
+export class Props {
+  readonly group = new THREE.Group();
+  readonly occluders: Occluder[] = [];
+  private readonly lit = new THREE.MeshBasicMaterial({ color: '#ffe08a' });
+  private readonly unlit = new THREE.MeshStandardMaterial({ color: GLASS, roughness: 0.3 });
+  private readonly bulbOff = new THREE.MeshStandardMaterial({ color: '#fff6df' });
+  private readonly windows = new Map<HouseId, THREE.Mesh>();
+  private readonly bulbs: THREE.Mesh;
+  private readonly glow: THREE.Mesh;
+  private readonly blossoms: THREE.InstancedMesh;
+
+  constructor() {
+    this.group.add(ground(), hedgeAndFlowers(), furniture());
+    for (const { id, x, z, w, d } of HOUSES) {
+      const { solid, windows } = house(id, w, d);
+      const panes = new THREE.Mesh(windows, this.unlit);
+      solid.add(panes);
+      this.windows.set(id, panes);
+      this.addOccluder(solid, x, z, w / 2 + 0.4, d / 2, 3.6);
+    }
+    this.addOccluder(shopMesh(), SHOP.x, SHOP.z, SHOP.w / 2, SHOP.d / 2, 3.4);
+    this.addOccluder(ideaTreeMesh(), PLACES.ideaTree.x, PLACES.ideaTree.z, 2.1, 1, 4.6);
+    const shapes = [treeShape(0), treeShape(1)];
+    TREES.forEach((tree, i) => {
+      const mesh = new THREE.Mesh(shapes[i % 2], paint);
+      mesh.castShadow = true;
+      mesh.scale.setScalar(1 + (i % 3) * 0.12);
+      this.addOccluder(mesh, tree.x, tree.z, 0.9, 0.6, 3.1);
+    });
+
+    const forest = new THREE.InstancedMesh(shapes[1]!, paint, 90);
+    const at = new THREE.Object3D();
+    for (let i = 0; i < 90; i++) {
+      const side = i % 4;
+      const along = -34 + ((i * 7.3) % 68);
+      const away = 22.5 + ((i * 3.7) % 9);
+      at.position.set(side < 2 ? along : side === 2 ? away : -away, 0, side === 0 ? -away : side === 1 ? away + 4 : along);
+      at.scale.setScalar(1.1 + ((i * 1.3) % 0.8));
+      at.updateMatrix();
+      forest.setMatrixAt(i, at.matrix);
+    }
+    forest.computeBoundingSphere();
+    this.group.add(forest);
+
+    const lamp = new Shaper<'post' | 'bulb'>();
+    for (const [x, z] of LAMPS) {
+      lamp.add('post', tube(0.05, 0.08, 1.9, 8), '#4a5568', { at: [x, 0.95, z] });
+      lamp.add('post', cone(0.24, 0.2, 10), '#4a5568', { at: [x, 2.25, z] });
+      lamp.add('bulb', ball(0.17, 12), '#ffffff', { at: [x, 2.02, z] });
+    }
+    this.bulbs = new THREE.Mesh(lamp.geometry('bulb'), this.bulbOff);
+    this.glow = new THREE.Mesh(
+      glowPools([
+        ...LAMPS.map(([x, z]) => [x, z, 3.4] as [number, number, number]),
+        ...HOUSES.filter((h) => h.id !== 'newcomer').map((h) => [h.x, h.z + h.d / 2 + 0.6, 2.6] as [number, number, number]),
+      ]),
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    this.group.add(lamp.mesh('post'), this.bulbs, this.glow);
+
+    const flower = new Shaper<'b'>().add('b', ball(0.13, 10), '#ffffff', { at: [0, 0, 0.06] });
+    for (let i = 0; i < 6; i++) flower.add('b', ball(0.16, 8), '#e8e8e8', { at: [Math.sin((i * Math.PI) / 3) * 0.2, Math.cos((i * Math.PI) / 3) * 0.2, 0], size: [1, 1, 0.5] });
+    this.blossoms = new THREE.InstancedMesh(flower.geometry('b'), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), IDEAS.length);
+    this.blossoms.position.set(PLACES.ideaTree.x, 0, PLACES.ideaTree.z);
+    this.group.add(this.blossoms);
+  }
+
+  private addOccluder(mesh: THREE.Mesh, x: number, z: number, halfWidth: number, halfDepth: number, height: number): void {
+    mesh.position.set(x, 0, z);
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+    this.occluders.push({ mesh, x, z, halfWidth, front: z + halfDepth, height });
+  }
+
+  update(world: World, time: number, lamps: boolean): void {
+    this.bulbs.material = lamps ? this.lit : this.bulbOff;
+    this.glow.visible = lamps;
+    for (const [id, panes] of this.windows) panes.material = lamps && (id !== 'newcomer' || world.arrival === 'done') ? this.lit : this.unlit;
+    const at = new THREE.Object3D();
+    const color = new THREE.Color();
+    IDEAS.forEach((idea, i) => {
+      const status = ideaStatus(world, idea.id);
+      const progress = Math.min(1, world.deeds[idea.deed] / idea.count);
+      const size = { owned: 1.25, full: 1.05 + Math.sin(time * 5) * 0.16, filling: 0.4 + progress * 0.45, silhouette: 0.35, hidden: 0.0001 }[status];
+      at.position.set(...BLOSSOMS[idea.id]);
+      at.rotation.set(-0.35, 0, status === 'owned' ? Math.sin(time + i) * 0.15 : 0);
+      at.scale.setScalar(size);
+      at.updateMatrix();
+      this.blossoms.setMatrixAt(i, at.matrix);
+      if (status === 'owned') color.set(BLOSSOM_COLORS[idea.id]);
+      else color.set({ full: '#ffe45e', filling: '#ffc4d6', silhouette: '#7f9a78', hidden: '#000000' }[status]);
+      this.blossoms.setColorAt(i, color);
+    });
+    this.blossoms.instanceMatrix.needsUpdate = true;
+    this.blossoms.instanceColor!.needsUpdate = true;
+  }
+}
