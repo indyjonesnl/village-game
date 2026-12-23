@@ -4,7 +4,7 @@ import { TEXT } from '../data/en';
 import { animalById } from '../sim/animals';
 import type { Command } from '../sim/step';
 import type { CropId, Slot, World } from '../sim/types';
-import { el, picture, setText } from './dom';
+import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
 import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
@@ -14,6 +14,7 @@ export class AnimalCard implements Screen {
   private readonly grid = new MenuGrid([], 4);
   private readonly name = el('span', 'number');
   private readonly hearts = el('span', 'hearts');
+  private readonly offered = new Set<CropId>();
   private shown = '';
   private sure = false;
   private leaving = false;
@@ -35,7 +36,9 @@ export class AnimalCard implements Screen {
     const world = this.world();
     const animal = animalById(world, this.id);
     if (!animal) return;
-    const food = animal.fed ? [] : CROP_IDS.filter((crop) => world.basket[crop].normal > 0);
+    for (const crop of CROP_IDS) if (this.edible(crop)) this.offered.add(crop);
+    // Food that runs out stays in its place: otherwise the selection would slide on to another button.
+    const food = CROP_IDS.filter((crop) => this.offered.has(crop));
     const state = JSON.stringify([animal.name, animal.petted, animal.fed, food.map((crop) => world.basket[crop].normal), this.sure]);
     if (state === this.shown) return;
     this.shown = state;
@@ -48,13 +51,17 @@ export class AnimalCard implements Screen {
         id: crop,
         icon: crop,
         label: TEXT[crop],
-        enabled: true,
+        enabled: this.edible(crop),
         extra: el('div', 'facts', el('span', 'stock', String(world.basket[crop].normal)), crop === favourite ? picture(icon('heart'), 'icon gives') : null),
       })),
       { id: 'name', icon: 'dice', label: TEXT.otherName, enabled: true },
       { id: 'giveBack', icon: this.sure ? 'sad' : 'giveBack', label: this.sure ? TEXT.giveBackSure : TEXT.giveBack, enabled: true },
       backItem(this.backButton()),
     ]);
+  }
+
+  private edible(crop: CropId): boolean {
+    return !animalById(this.world(), this.id)?.fed && this.world().basket[crop].normal > 0;
   }
 
   private choose(id: string): void {
@@ -70,7 +77,10 @@ export class AnimalCard implements Screen {
       const names = ANIMAL_NAMES.filter((name) => !this.world().animals.some((a) => a.name === name));
       this.send({ type: 'rename', slot, animal, name: names[Math.floor(Math.random() * names.length)]! });
       return;
-    } else if (id !== 'back') this.send({ type: 'feed', slot, animal, crop: id as CropId });
+    } else if (id !== 'back') {
+      if (!this.edible(id as CropId)) return animate(this.grid.button(id)!, 'wobble');
+      this.send({ type: 'feed', slot, animal, crop: id as CropId });
+    }
     this.leaving = true;
   }
 

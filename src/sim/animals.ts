@@ -146,22 +146,30 @@ export function moveAnimals(world: World): void {
   }
 }
 
+/** How likely this animal's next good is golden. */
+function luck(world: World, a: Animal): number {
+  const calm = world.animals.filter((o) => o.kind === 'capybara' && Math.hypot(o.x - a.x, o.z - a.z) <= CAPYBARA_REACH);
+  const company = calm.length === 0 ? 0 : LUCK.capybara + (calm.some((o) => o.fed) ? LUCK.fedCapybara : 0);
+  return LUCK.always + (a.petted ? LUCK.petted : 0) + [0, LUCK.fed, LUCK.favourite][a.fed]! + company;
+}
+
 /** Every morning: eggs, wool, and a fresh day of care. */
 export function animalMorning(world: World): void {
   for (const a of world.animals) {
     const { good } = ANIMALS[a.kind];
+    if (!good) continue;
     a.days++;
-    if (good && a.days >= good.mornings && world.goods.length < MAX_GOODS) {
-      const friend = world.animals.some((o) => o.kind === 'capybara' && Math.hypot(o.x - a.x, o.z - a.z) <= CAPYBARA_REACH);
-      const chance = LUCK.always + (a.petted ? LUCK.petted : 0) + [0, LUCK.fed, LUCK.favourite][a.fed]! + (friend ? LUCK.capybara : 0);
-      const behind = { x: a.x - Math.sin(a.facing) * 0.5, z: a.z - Math.cos(a.facing) * 0.5 };
-      const { x, z } = animalFree(world, behind.x, behind.z) ? behind : a;
+    const chance = luck(world, a);
+    // Whatever finds no place on the grass waits inside the animal.
+    for (let i = 0; a.days >= good.mornings && world.goods.length < MAX_GOODS; i++) {
+      const angle = a.facing + Math.PI + i * 1.3;
+      const spot = { x: a.x + Math.sin(angle) * 0.5, z: a.z + Math.cos(angle) * 0.5 };
+      const { x, z } = animalFree(world, spot.x, spot.z) ? spot : a;
       world.goods.push({ id: good.id, golden: nextRandom(world) < chance, x, z });
-      a.days = 0;
+      a.days -= good.mornings;
     }
-    a.petted = false;
-    a.fed = 0;
   }
+  for (const a of world.animals) Object.assign(a, { petted: false, fed: 0 });
 }
 
 /** Picks up everything at the players' feet. */

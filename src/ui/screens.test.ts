@@ -159,6 +159,24 @@ test('animal card: feed what is in the basket, never the golden ones', () => {
   expect([world.animals[0]!.fed, world.basket.sunflower.normal]).toEqual([2, 1]);
 });
 
+test('animal card: when the other child feeds it or sells the food, the selection never slides to another button', () => {
+  for (const happens of ['feed', 'sell'] as const) {
+    const { world, screen } = card();
+    world.basket.carrot.normal = 1;
+    screen.refresh();
+    screen.handle(input({ dx: 1 }));
+    screen.handle(input({ dx: 1 }));
+    const selected = () => screen.el.querySelector<HTMLElement>('.selected')!.dataset.id;
+    expect(selected()).toBe('sunflower');
+    step(world, [happens === 'feed' ? { type: 'feed', slot: 0, animal: 1, crop: 'carrot' } : { type: 'sell', slot: 0, crop: 'all' }]);
+    screen.refresh();
+    expect(selected()).toBe('sunflower');
+    const { name } = world.animals[0]!;
+    for (let i = 0; i < 4; i++) expect(screen.handle(input({ press: 'do' }))).toBe('stay');
+    expect(world.animals).toMatchObject([{ name }]);
+  }
+});
+
 test('animal card: another name, come along, and giving back asks twice', () => {
   const { world, screen } = card();
   const before = world.animals[0]!.name;

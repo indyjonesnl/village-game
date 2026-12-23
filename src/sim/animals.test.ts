@@ -187,6 +187,37 @@ test('goods never pile up without end', () => {
   expect(w.goods.length).toBeLessThanOrEqual(60);
 });
 
+test('what did not fit on the grass waits inside the animal', () => {
+  const w = village(...Array.from({ length: 12 }, () => 'chicken' as const));
+  for (let i = 0; i < 10; i++) toMorning(w);
+  expect(w.goods).toHaveLength(60);
+  w.goods = [];
+  toMorning(w);
+  expect(w.goods).toHaveLength(60);
+  w.goods = [];
+  toMorning(w);
+  expect(w.goods, '12 chickens laid 144 eggs in 12 mornings').toHaveLength(144 - 60 - 60);
+  w.goods = [];
+  toMorning(w);
+  expect(w.goods, 'and then it is back to one each').toHaveLength(12);
+});
+
+test('feeding a capybara helps its neighbours', () => {
+  const golden = (fed: 0 | 2) => {
+    const w = village('capybara', 'chicken');
+    let count = 0;
+    for (let i = 0; i < 600; i++) {
+      w.goods = [];
+      w.animals.forEach((a, n) => Object.assign(a, { x: LAWN.x + n, z: LAWN.z }));
+      w.animals[0]!.fed = fed;
+      toMorning(w);
+      count += Number(w.goods[0]!.golden);
+    }
+    return count;
+  };
+  expect(golden(2)).toBeGreaterThan(golden(0) + 60);
+});
+
 test('two wild children with animals and fences break nothing', { timeout: 60_000 }, () => {
   for (let seed = 1; seed <= 5; seed++) {
     const w = createWorld(seed);

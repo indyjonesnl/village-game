@@ -25,7 +25,7 @@ export const FENCE_PRICE = 5;
 export const MAX_FENCES = 200;
 
 /** Chances for golden goods. Care only ever adds to them. */
-export const LUCK = { always: 0.1, petted: 0.1, fed: 0.15, favourite: 0.3, capybara: 0.25 };
+export const LUCK = { always: 0.1, petted: 0.1, fed: 0.15, favourite: 0.3, capybara: 0.25, fedCapybara: 0.2 };
 
 export const ANIMAL_NAMES = [
   'Pip', 'Mochi', 'Button', 'Waffle', 'Poppy', 'Bean', 'Noodle', 'Clover', 'Biscuit', 'Daisy', 'Pebble', 'Toffee',

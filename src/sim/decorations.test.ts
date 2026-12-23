@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { DECO_KINDS, DECORATIONS, SHOP_DECOS } from '../data/decorations';
-import { PLACES, SPOTS } from '../data/layout';
+import { PLACES, SPOTS, tileCenter } from '../data/layout';
 import { readSave } from '../save/format';
 import { canDecorate, decoSpot, seatPlace } from './decorations';
 import { canFence } from './fences';
@@ -78,6 +78,22 @@ test('without a chosen piece do opens the box, and changing hands forgets the ch
   expect(p.deco).toBe('bush');
   step(w, [{ type: 'chooseDeco', slot: 0, kind: 'fountain' }]);
   expect(p.deco, 'not in the box').toBe('bush');
+});
+
+test('with the box in hand a child can still harvest, greet and pet', () => {
+  const { w, p } = village('bush');
+  p.deco = null;
+  w.tiles[0]!.crop = { id: 'carrot', growth: 1e6, wetGrowth: 0 };
+  const { x, z } = tileCenter(w.tiles[0]!);
+  Object.assign(p, { x, z });
+  expect(findTarget(w, 0)).toEqual({ kind: 'tile', index: 0, action: 'harvest' });
+  p.deco = 'bush';
+  expect(findTarget(w, 0), 'nothing can be placed here').toEqual({ kind: 'tile', index: 0, action: 'harvest' });
+  Object.assign(p, LAWN, { facing: 0, deco: null });
+  w.villagers = [{ id: 'child', x: LAWN.x, z: LAWN.z + 1, facing: 0, spot: 5, waitTicks: 99, seat: null }];
+  expect(findTarget(w, 0)).toEqual({ kind: 'villager', id: 'child' });
+  p.deco = 'bush';
+  expect(findTarget(w, 0), 'a chosen piece goes first').toMatchObject({ kind: 'placeDeco' });
 });
 
 test('pieces fit on open grass only, never through each other or a fence', () => {

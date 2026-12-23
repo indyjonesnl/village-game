@@ -60,7 +60,7 @@ export const basketValue = (world: World): number =>
   PRODUCT_IDS.reduce((sum, id) => sum + (world.basket[id].normal + world.basket[id].golden * GOLDEN_FACTOR) * sellPrice(id), 0);
 
 /** What the next one of this crop earns: ordinary ones go first, golden ones are kept longest. */
-export const nextValue = (world: World, id: ProductId): number => sellPrice(id) * (world.basket[id].normal > 0 ? 1 : GOLDEN_FACTOR);
+export const nextValue = (world: World, id: ProductId): number => sellPrice(id) * (world.basket[id].normal === 0 && world.basket[id].golden > 0 ? GOLDEN_FACTOR : 1);
 
 /** Sells a single one and returns the coins earned. */
 export function sellOne(world: World, id: ProductId): number {

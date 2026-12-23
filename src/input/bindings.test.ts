@@ -23,6 +23,14 @@ test('both players may use the same key for pause', () => {
   expect(rebind(keys, 'keysA', 'pause', 'Escape')).toEqual(defaultKeys());
 });
 
+test('moving a shared pause key onto a used key leaves no key with two meanings', () => {
+  for (const id of ['keysA', 'keysB'] as const) {
+    const keys = rebind(rebind(defaultKeys(), 'keysA', 'hop', 'KeyF'), id, 'pause', 'KeyF');
+    expect([keys.keysA.pause, keys.keysB.pause, keys.keysA.hop]).toEqual(['KeyF', 'KeyF', 'Escape']);
+    expect(readKeys(keys)).toEqual(keys);
+  }
+});
+
 test('keys the browser or computer needs cannot be used', () => {
   for (const code of ['F5', 'F11', 'MetaLeft', 'ControlLeft', 'AltRight', 'Tab', 'ContextMenu', '']) expect(canBind(code), code).toBe(false);
   for (const code of ['KeyP', 'Backspace', 'Numpad0', 'ShiftLeft', 'Escape']) expect(canBind(code), code).toBe(true);

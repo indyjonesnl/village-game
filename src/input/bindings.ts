@@ -32,6 +32,9 @@ export function rebind(keys: Keys, keyboard: KeyboardId, action: Action, code: s
       if (next[id][other] === code && !shared) next[id][other] = old;
     }
   next[keyboard][action] = code;
+  // The old key may still pause for the other player while someone else just got it: then pause moves for both.
+  const taken = KEYBOARDS.some((id) => ACTIONS.some((other) => other !== 'pause' && next[id][other] === old));
+  if (action === 'pause' && taken) for (const id of KEYBOARDS) if (next[id].pause === old) next[id].pause = code;
   return next;
 }
 

@@ -83,7 +83,6 @@ export function findTarget(world: World, slot: Slot): Target {
       const spot = decoSpot(player, player.deco);
       if (canDecorate(world, player.deco, spot.gx, spot.gz, spot.turn)) return { kind: 'placeDeco', deco: player.deco, ...spot };
     }
-    return { kind: 'decoBox' };
   }
   world.tiles.forEach((tile, index) => {
     const action = tileAction(world, player, index);
@@ -94,5 +93,6 @@ export function findTarget(world: World, slot: Slot): Target {
   for (const a of world.animals) if (a.follow === null) consider({ kind: 'animal', id: a.id, action: a.petted ? 'card' : 'pet' }, a, 0.3);
   for (const d of world.decorations) if (DECORATIONS[d.kind].seats && freeSeat(world, d, player)) consider({ kind: 'deco', id: d.id, action: 'sit' }, { x: d.gx, z: d.gz }, 0.3, 0.3);
   if (!best && follower) return { kind: 'animal', id: follower.id, action: 'stay' };
-  return best;
+  // The box opens only where there is nothing else to do.
+  return best ?? (player.held === 'decoBox' ? { kind: 'decoBox' } : null);
 }
