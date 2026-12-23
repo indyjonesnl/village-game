@@ -1,0 +1,53 @@
+# Village Game
+
+A cosy 3D village for one or two young players, in the browser. Grow things, sell them, get ideas, and make a place where everyone wants to live. Nothing can go wrong: playing well only gives extra.
+
+No reading needed, no accounts, no ads, no purchases, and nothing is sent anywhere.
+
+## Play
+
+Press the **Do** button to start. A second player joins at any time by pressing Do on another controller or the other half of the keyboard; the screen then splits.
+
+| | Xbox controller | Keyboard, player 1 | Keyboard, player 2 |
+|---|---|---|---|
+| Walk | Left stick or D-pad | W A S D | Arrow keys |
+| **Do** (plant, water, pick, talk, open) | A | E | Enter |
+| Hop, or go back in a menu | B | Space | Right Shift |
+| Choose what to hold | LB / RB | Q / R | , / . |
+| Pause | Menu | Esc | Esc |
+
+The picture above your character shows what Do will do.
+
+## Put it on the desktop or taskbar
+
+Open the game in Chrome, Edge or Brave and choose **Install** in the address bar (or menu > Cast, save and share > Install page as app). It then has its own icon and window. After the first visit it also works without internet. A new version is used the next time the game is opened.
+
+## Saving
+
+The game saves by itself, in this browser on this computer. Clearing the browser's site data also clears the villages. To keep a copy or move a village to another computer: title screen > **parents** button > **Save a copy**, and **Open a copy** on the other computer.
+
+Names of characters are optional and stay on the computer.
+
+## Develop
+
+Needs Node 24 or newer.
+
+```sh
+npm install
+npm run dev          # play while changing things
+npm test             # rules, saving, input, menus
+npx playwright install chromium
+npm run test:e2e     # the real game in a browser
+npm run build        # makes dist/
+```
+
+- `src/data`: prices, times, the Idea Tree, the map, clothes and texts. Tune the game here.
+- `src/sim`: the rules. No browser or drawing code; everything is tested without graphics.
+- `src/render`, `src/ui`, `src/audio`, `src/input`, `src/save`: what you see, hear, press and keep.
+- `dev/`: a character sheet, screenshots and a speed measurement.
+
+All shapes, pictures and sounds are made by code in this repository.
+
+## Publish
+
+A push to `main` runs all tests and then publishes to GitHub Pages (repository settings > Pages > source: **GitHub Actions**). The game expects the address to end in `/village-game/`.
