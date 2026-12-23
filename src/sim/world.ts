@@ -1,3 +1,4 @@
+import { SPOTS } from '../data/layout';
 import { HOUR } from './time';
 import type { Tile, World } from './types';
 
@@ -38,6 +39,13 @@ export function createWorld(seed: number): World {
     gifts: [],
     avatars: [],
     players: [],
-    villagers: ['shopkeeper', 'gardener', 'child'].map((id, spot) => ({ id, x: 0, z: 0, facing: 0, spot, waitTicks: 0 })),
+    villagers: ([['shopkeeper', 0], ['gardener', 9], ['child', 2]] as const).map(([id, spot]) => ({
+      id,
+      x: SPOTS[spot]!.x,
+      z: SPOTS[spot]!.z,
+      facing: 0,
+      spot,
+      waitTicks: 0,
+    })),
   };
 }

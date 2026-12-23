@@ -1,0 +1,71 @@
+import type { Tile } from '../sim/types';
+
+export interface Point {
+  x: number;
+  z: number;
+}
+export type Obstacle =
+  | { kind: 'box'; x: number; z: number; w: number; d: number }
+  | { kind: 'circle'; x: number; z: number; r: number };
+
+/** The village is a square from -BOUND to BOUND, in metres. The camera looks towards -z. */
+export const BOUND = 19;
+export const TILE = 1.5;
+export const FIELD_ORIGIN: Point = { x: -9, z: -2 };
+
+export const tileCenter = (tile: Pick<Tile, 'gx' | 'gz'>): Point => ({
+  x: FIELD_ORIGIN.x + (tile.gx + 0.5) * TILE,
+  z: FIELD_ORIGIN.z + (tile.gz + 0.5) * TILE,
+});
+
+export type HouseId = 'players' | 'shopkeeper' | 'gardener' | 'child' | 'newcomer';
+export const HOUSES: { id: HouseId; x: number; z: number; w: number; d: number }[] = [
+  { id: 'players', x: -10, z: -9, w: 5, d: 4 },
+  { id: 'shopkeeper', x: 13, z: -9, w: 4.5, d: 4 },
+  { id: 'gardener', x: 14, z: 0, w: 4.5, d: 4 },
+  { id: 'child', x: 13, z: 9, w: 4.5, d: 4 },
+  { id: 'newcomer', x: 5, z: 10, w: 4.5, d: 4 },
+];
+export const SHOP = { x: 6, z: -8, w: 6, d: 4 };
+export const POND = { x: -14, z: 12, r: 3 };
+export const TREES: Point[] = [
+  { x: -17, z: -3 }, { x: -16, z: 3 }, { x: 17, z: -15 }, { x: -4, z: -15 }, { x: 8, z: -15 },
+  { x: -17, z: -15 }, { x: 17, z: 5 }, { x: 3, z: 17 }, { x: -8, z: 16 }, { x: 17, z: 16 },
+];
+
+export const PLACES = {
+  crate: { x: -1.5, z: 1 },
+  shop: { x: 6, z: -5.6 },
+  ideaTree: { x: -1, z: -9 },
+  bed: { x: -11.6, z: -5.6 },
+  wardrobe: { x: -8.4, z: -6.6 },
+  emptyHouse: { x: 5, z: 13 },
+  spawn0: { x: 0, z: -2 },
+  spawn1: { x: 1.5, z: -2 },
+} satisfies Record<string, Point>;
+
+export const OBSTACLES: Obstacle[] = [
+  ...HOUSES.map(({ x, z, w, d }) => ({ kind: 'box' as const, x, z, w, d })),
+  { kind: 'box', ...SHOP },
+  { kind: 'box', ...PLACES.bed, w: 1.2, d: 1.8 },
+  { kind: 'box', ...PLACES.wardrobe, w: 1.2, d: 0.6 },
+  { kind: 'circle', ...PLACES.crate, r: 0.6 },
+  { kind: 'circle', ...PLACES.ideaTree, r: 1 },
+  { kind: 'circle', ...POND },
+  ...TREES.map((tree) => ({ kind: 'circle' as const, ...tree, r: 0.5 })),
+];
+
+/** Where villagers stroll. Neighbours are joined by straight, clear paths. */
+export const SPOTS: (Point & { next: number[] })[] = [
+  { x: 6, z: -4.4, next: [1, 4] },
+  { x: 0, z: -4, next: [0, 2, 7] },
+  { x: 0, z: 4, next: [1, 3, 5] },
+  { x: 10, z: 3, next: [2, 4, 6] },
+  { x: 10, z: -4, next: [0, 3] },
+  { x: 0, z: 14, next: [2, 6, 10] },
+  { x: 10, z: 14, next: [3, 5] },
+  { x: -6, z: -4, next: [1, 8] },
+  { x: -11, z: -3.2, next: [7, 9] },
+  { x: -11, z: 6, next: [8, 10] },
+  { x: -6, z: 9, next: [5, 9] },
+];
