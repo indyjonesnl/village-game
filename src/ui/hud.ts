@@ -23,7 +23,7 @@ const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   enjoy: { icon: 'heart', text: 'hintEnjoy' },
 };
 const HINT_SECONDS = 5;
-const PRESENT_SECONDS = 6;
+const CARD_SECONDS = 5;
 
 export const doButton = (device: DeviceId | null): string => (device === 'keysA' ? 'E' : device === 'keysB' ? '↵' : 'A');
 
@@ -58,8 +58,9 @@ export class Hud {
   private readonly bubble = el('div', 'bubble');
   private readonly notSaving = el('div', 'not-saving', picture(icon('notSaving')), el('span', 'label', TEXT.notSaving));
   private readonly purse = el('div', 'purse', picture(icon('coin')), this.coins);
-  private present: HTMLElement | null = null;
-  private presentLeft = 0;
+  /** Good news waits its turn. */
+  private readonly cards: HTMLElement[] = [];
+  private cardLeft = 0;
   private hint: { villager: string; left: number } | null = null;
   private shown = { held: '', action: '', choices: '', coins: 0 };
 
@@ -73,10 +74,22 @@ export class Hud {
     animate(this.bubble, 'pop');
   }
 
-  showPresent(coins: number): void {
-    this.present = el('div', 'present', picture(icon('present')), el('div', 'number', `+${coins}`), picture(icon('coin')), el('span', 'label', TEXT.welcomeBack));
-    this.presentLeft = PRESENT_SECONDS;
-    this.el.append(this.present);
+  /** Shows good news in the middle of the view for a moment. */
+  showCard(icons: IconName[], text: TextKey, number = ''): void {
+    const pictures = icons.map((name) => picture(icon(name)));
+    this.cards.push(el('div', 'card', ...pictures, number ? el('div', 'number', number) : null, el('span', 'label', TEXT[text])));
+  }
+
+  private runCards(seconds: number): void {
+    const card = this.cards[0];
+    if (!card) return;
+    if (card.parentElement !== this.el) {
+      this.el.append(card);
+      this.cardLeft = CARD_SECONDS;
+    } else if ((this.cardLeft -= seconds) <= 0) {
+      card.remove();
+      this.cards.shift();
+    }
   }
 
   setSaving(status: SaveStatus): void {
@@ -114,10 +127,7 @@ export class Hud {
     if (this.hint && (this.hint.left -= seconds) <= 0) this.hint = null;
     const speaker = this.hint && world.villagers.find((v) => v.id === this.hint!.villager);
     this.moveTo(this.bubble, speaker ? this.locate(this.slot, speaker.x, 2.1, speaker.z) : null);
-    if (this.present && (this.presentLeft -= seconds) <= 0) {
-      this.present.remove();
-      this.present = null;
-    }
+    this.runCards(seconds);
   }
 
   private showAction(world: World, target: Target, device: DeviceId | null): void {
@@ -132,7 +142,11 @@ export class Hud {
       this.shown.action = key;
       this.action.replaceChildren(picture(icon(name)), el('span', device?.startsWith('pad') ? 'key pad' : 'key', doButton(device)));
     }
-    this.moveTo(this.action, this.locate(this.slot, x, y, z));
+    const at = this.locate(this.slot, x, y, z);
+    const { left, top, width } = this.el.getBoundingClientRect();
+    // While everybody looks at the new neighbour, the target can be out of view.
+    const inView = at !== null && at.x > left - 40 && at.x < left + width + 40 && at.y > top - 40;
+    this.moveTo(this.action, inView ? at : null);
   }
 
   /** Places something by page position, or hides it. */

@@ -1,0 +1,57 @@
+import type { GameEvent } from '../sim/step';
+
+/** One tone: from one pitch to another, or a puff of noise. */
+export interface Note {
+  wave: OscillatorType | 'noise';
+  from: number;
+  to?: number;
+  at: number;
+  length: number;
+  gain: number;
+}
+
+const tune = (wave: Note['wave'], pitches: number[], gap: number, length: number, gain: number): Note[] =>
+  pitches.map((from, i) => ({ wave, from, at: i * gap, length, gain }));
+
+export const SOUNDS = {
+  plant: [{ wave: 'sine', from: 220, to: 330, at: 0, length: 0.12, gain: 0.5 }],
+  water: [{ wave: 'noise', from: 1800, to: 700, at: 0, length: 0.5, gain: 0.35 }, ...tune('sine', [900, 1150, 1000], 0.1, 0.07, 0.12)],
+  harvest: [{ wave: 'triangle', from: 300, to: 620, at: 0, length: 0.13, gain: 0.5 }, { wave: 'sine', from: 780, at: 0.1, length: 0.15, gain: 0.3 }],
+  golden: tune('triangle', [523, 659, 784, 1047, 1319], 0.08, 0.35, 0.4),
+  coins: tune('square', [988, 1319, 988, 1319, 1568], 0.07, 0.12, 0.12),
+  buy: tune('square', [784, 1047], 0.08, 0.12, 0.12),
+  back: tune('square', [1047, 784], 0.08, 0.12, 0.12),
+  idea: tune('triangle', [392, 523, 659, 784, 1047], 0.11, 0.45, 0.4),
+  place: [{ wave: 'sine', from: 180, to: 120, at: 0, length: 0.15, gain: 0.6 }, ...tune('sine', [1200, 1500], 0.12, 0.08, 0.15)],
+  pick: [{ wave: 'sine', from: 160, to: 360, at: 0, length: 0.14, gain: 0.5 }],
+  open: tune('sine', [523, 698], 0.06, 0.1, 0.25),
+  hello: tune('triangle', [440, 554], 0.09, 0.12, 0.25),
+  hop: [{ wave: 'sine', from: 280, to: 640, at: 0, length: 0.18, gain: 0.35 }],
+  sleep: tune('sine', [523, 440, 349, 262], 0.22, 0.5, 0.3),
+  morning: tune('triangle', [392, 440, 523, 659], 0.16, 0.4, 0.3),
+  gift: tune('triangle', [523, 523, 784, 1047], 0.13, 0.35, 0.4),
+  arrival: tune('triangle', [392, 523, 659, 784, 659, 784, 1047, 1319], 0.15, 0.5, 0.4),
+} satisfies Record<string, Note[]>;
+
+export type SoundName = keyof typeof SOUNDS;
+
+export function soundFor(event: GameEvent): SoundName {
+  switch (event.type) {
+    case 'planted': return 'plant';
+    case 'watered': return 'water';
+    case 'harvested': return event.golden ? 'golden' : 'harvest';
+    case 'sold': return 'coins';
+    case 'bought': return 'buy';
+    case 'soldBack': return 'back';
+    case 'ideaBought': return 'idea';
+    case 'sprinklerPlaced': return 'place';
+    case 'sprinklerPicked': return 'pick';
+    case 'openMenu': return 'open';
+    case 'greeted': case 'waved': return 'hello';
+    case 'hopped': return 'hop';
+    case 'wentToBed': return 'sleep';
+    case 'morning': return 'morning';
+    case 'gift': return 'gift';
+    case 'villagerArrived': return 'arrival';
+  }
+}

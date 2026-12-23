@@ -73,6 +73,19 @@ test.each(['asleep', 'awake'])('the newcomer arrives once, the morning after the
   expect(w.villagers).toHaveLength(1);
 });
 
+test('everybody gathers at the new house for ten seconds', () => {
+  const w = village(1);
+  w.villagers = createWorld(1).villagers;
+  placeSprinkler(w);
+  goToBed(w, 0);
+  const away = () => w.villagers.map((v) => Math.hypot(v.x - PLACES.emptyHouse.x, v.z - PLACES.emptyHouse.z));
+  expect(w.villagers).toHaveLength(4);
+  for (let i = 0; i < 190; i++) step(w, []);
+  expect(Math.max(...away())).toBeLessThan(3);
+  for (let i = 0; i < 2000; i++) step(w, []);
+  expect(Math.max(...away())).toBeGreaterThan(3);
+});
+
 test('placing the sprinkler a second time gives no second gift', () => {
   const w = village(1);
   placeSprinkler(w);

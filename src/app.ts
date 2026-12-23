@@ -213,7 +213,7 @@ export class App {
     if (!this.whole) this.game.loop.paused = false;
     if (this.present) {
       this.present = false;
-      this.halves.get(slot)?.hud.showPresent(WELCOME_COINS);
+      this.halves.get(slot)?.hud.showCard(['present', 'coin'], 'welcomeBack', `+${WELCOME_COINS}`);
       this.options.scene.everyoneWaves?.();
     }
     void this.save();
@@ -357,6 +357,8 @@ export class App {
   private handleEvents(events: GameEvent[]): void {
     for (const event of events) {
       if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
+      if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
+      if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard(['home', 'heart'], 'newFriend'));
       if (event.type !== 'openMenu') continue;
       const half = this.halves.get(event.slot);
       const world = () => this.world;

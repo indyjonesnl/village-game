@@ -1,0 +1,139 @@
+import * as THREE from 'three';
+import { PLACES, tileCenter } from '../data/layout';
+import type { GameEvent } from '../sim/step';
+import type { Slot, World } from '../sim/types';
+
+const LIMIT = 400;
+const MAX_COINS = 40;
+const PARTY = ['#ff6b8b', '#ffc93c', '#4cc9f0', '#7bc950', '#b79cff'];
+
+interface Bit {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  size: number;
+  age: number;
+  life: number;
+  gravity: number;
+  color: THREE.Color;
+}
+
+interface Burst {
+  count: number;
+  colors: string[];
+  speed: number;
+  up: number;
+  size: number;
+  life: number;
+  gravity?: number;
+  spread?: number;
+}
+
+/** Drops, sparkles, coins and confetti. Everything rises, falls and shrinks; nothing flashes. */
+export class Effects {
+  readonly mesh: THREE.InstancedMesh;
+  private bits: Bit[] = [];
+  private partyLeft = 0;
+  private readonly at = new THREE.Object3D();
+
+  constructor() {
+    this.mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshBasicMaterial(), LIMIT);
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+  }
+
+  get count(): number {
+    return this.bits.length;
+  }
+
+  private burst(x: number, y: number, z: number, b: Burst): void {
+    for (let i = 0; i < b.count && this.bits.length < LIMIT; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const out = b.speed * (0.4 + Math.random() * 0.6);
+      const spread = b.spread ?? 0.15;
+      this.bits.push({
+        x: x + Math.sin(a) * spread * Math.random(),
+        y,
+        z: z + Math.cos(a) * spread * Math.random(),
+        vx: Math.sin(a) * out,
+        vy: b.up * (0.6 + Math.random() * 0.6),
+        vz: Math.cos(a) * out,
+        size: b.size * (0.7 + Math.random() * 0.6),
+        age: 0,
+        life: b.life * (0.7 + Math.random() * 0.5),
+        gravity: b.gravity ?? 9,
+        color: new THREE.Color(b.colors[i % b.colors.length]),
+      });
+    }
+  }
+
+  onEvent(event: GameEvent, world: World): void {
+    const tile = (index: number) => tileCenter(world.tiles[index]!);
+    const above = (slot: Slot, burst: Burst) => {
+      const player = world.players.find((p) => p.slot === slot);
+      if (player) this.burst(player.x, 1.5, player.z, burst);
+    };
+    switch (event.type) {
+      case 'planted':
+        for (const i of event.tiles) this.burst(tile(i).x, 0.15, tile(i).z, { count: 7, colors: ['#8a5a35', '#a06a3f'], speed: 0.9, up: 1.8, size: 0.05, life: 0.45 });
+        break;
+      case 'watered':
+        for (const i of event.tiles) this.burst(tile(i).x, 0.9, tile(i).z, { count: 14, colors: ['#38b6ff', '#9fe0ff'], speed: 0.5, up: 0.6, size: 0.05, life: 0.6, spread: 0.45 });
+        break;
+      case 'harvested': {
+        const { x, z } = tile(event.tile);
+        if (event.golden) this.burst(x, 0.5, z, { count: 40, colors: ['#ffc93c', '#fff3b0', '#ffe066'], speed: 2, up: 4.5, size: 0.08, life: 1.3, gravity: 5 });
+        else this.burst(x, 0.4, z, { count: 14, colors: ['#7bc950', '#ffffff', '#ffe08a'], speed: 1.3, up: 2.8, size: 0.06, life: 0.7 });
+        break;
+      }
+      case 'sold':
+        this.burst(PLACES.crate.x, 0.8, PLACES.crate.z, { count: Math.min(MAX_COINS, 3 + Math.ceil(event.coins / 5)), colors: ['#ffc93c', '#ffdf70'], speed: 1.2, up: 5, size: 0.1, life: 1.1 });
+        break;
+      case 'ideaBought':
+        this.burst(PLACES.ideaTree.x, 3, PLACES.ideaTree.z + 1.3, { count: 50, colors: ['#ffc4d6', '#ffffff', '#ffe45e'], speed: 2.2, up: 2.5, size: 0.09, life: 1.8, gravity: 2.5, spread: 1.2 });
+        break;
+      case 'sprinklerPlaced': case 'sprinklerPicked': {
+        const { x, z } = tile(event.tile);
+        this.burst(x, 0.5, z, { count: 20, colors: ['#bdeafc', '#4cc9f0'], speed: 1.8, up: 2.6, size: 0.06, life: 0.8 });
+        break;
+      }
+      case 'gift':
+        for (const slot of [0, 1] as Slot[]) above(slot, { count: 35, colors: PARTY, speed: 2, up: 4, size: 0.07, life: 1.6, gravity: 4 });
+        break;
+      case 'greeted':
+        above(event.slot, { count: 4, colors: ['#ff6b8b'], speed: 0.4, up: 1.5, size: 0.07, life: 0.9, gravity: 0 });
+        break;
+      case 'villagerArrived':
+        this.partyLeft = 9;
+        break;
+    }
+  }
+
+  update(seconds: number): void {
+    if (this.partyLeft > 0) {
+      const before = Math.floor(this.partyLeft / 0.5);
+      this.partyLeft -= seconds;
+      if (Math.floor(this.partyLeft / 0.5) !== before)
+        this.burst(PLACES.emptyHouse.x + (Math.random() - 0.5) * 6, 3.4, PLACES.emptyHouse.z + 0.4, { count: 22, colors: PARTY, speed: 2.4, up: 3.4, size: 0.08, life: 2, gravity: 3.2 });
+    }
+    this.bits = this.bits.filter((bit) => (bit.age += seconds) < bit.life);
+    this.bits.forEach((bit, i) => {
+      bit.vy -= bit.gravity * seconds;
+      bit.x += bit.vx * seconds;
+      bit.y = Math.max(0.03, bit.y + bit.vy * seconds);
+      bit.z += bit.vz * seconds;
+      this.at.position.set(bit.x, bit.y, bit.z);
+      this.at.scale.setScalar(bit.size * (1 - (bit.age / bit.life) ** 3));
+      this.at.updateMatrix();
+      this.mesh.setMatrixAt(i, this.at.matrix);
+      this.mesh.setColorAt(i, bit.color);
+    });
+    this.mesh.count = this.bits.length;
+    this.mesh.visible = this.bits.length > 0;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+}

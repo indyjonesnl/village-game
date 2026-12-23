@@ -5,18 +5,27 @@ import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 import { FieldView } from './crops';
 import { daylight } from './daylight';
+import { Effects } from './effects';
 import { People } from './people';
+import { graphicsCard, QUALITY, type Quality } from './quality';
 import { Props, setHidden } from './props';
 import { type View, viewports } from './views';
 
 const CAMERA_OFFSET = new THREE.Vector3(0, 7.6, 8);
+/** How long everybody looks at the new neighbour. */
+const GLANCE_SECONDS = 5;
+const NEW_HOUSE = new THREE.Vector3(PLACES.emptyHouse.x, 0, PLACES.emptyHouse.z);
 const PICTURE = { width: 320, height: 180 };
 
 /** Draws the village, once for each player. Only reads the world. */
 export class VillageScene implements DrawTarget {
   readonly renderer: THREE.WebGLRenderer;
-  readonly scene = new THREE.Scene();
-  readonly people = new People();
+  private readonly scene = new THREE.Scene();
+  private readonly people = new People();
+  private readonly effects = new Effects();
+  private glanceLeft = 0;
+  private quality: Quality = 2;
+  private world: World | null = null;
   private readonly field = new FieldView();
   private readonly props = new Props();
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.4);
@@ -42,21 +51,42 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.field.group, this.people.group);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.field.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
 
   onEvent(event: GameEvent): void {
     this.people.onEvent(event);
+    if (this.world) this.effects.onEvent(event, this.world);
+    if (event.type === 'villagerArrived') this.celebrating = true;
   }
 
   everyoneWaves(): void {
     this.people.everyVillager('wave', 3);
   }
 
+  get graphicsCard(): string {
+    return graphicsCard(this.renderer.getContext());
+  }
+
+  get contextLost(): boolean {
+    return this.renderer.getContext().isContextLost();
+  }
+
+  setQuality(quality: Quality): void {
+    this.quality = quality;
+    const { shadows } = QUALITY[quality];
+    this.sun.castShadow = shadows > 0;
+    if (shadows > 0) this.sun.shadow.mapSize.set(shadows, shadows);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.width = 0;
+  }
+
   update(world: World, seconds: number): void {
     this.time += seconds;
+    this.world = world;
     const light = daylight(world.clock);
     this.scene.background = light.sky;
     (this.scene.fog as THREE.Fog).color.copy(light.sky);
@@ -66,11 +96,22 @@ export class VillageScene implements DrawTarget {
     this.props.update(world, this.time, light.lamps);
     this.field.update(world, this.time);
     this.people.update(world, seconds);
+    if (this.celebrating) {
+      // The newcomer exists only now, after the characters were updated.
+      this.celebrating = false;
+      this.glanceLeft = GLANCE_SECONDS;
+      this.people.everyVillager('cheer', 9);
+    }
+    this.glanceLeft = Math.max(0, this.glanceLeft - seconds);
+    this.effects.update(seconds);
     for (const slot of [0, 1] as Slot[]) this.follow(slot, seconds);
   }
 
+  private celebrating = false;
+
   private follow(slot: Slot, seconds: number): void {
-    const target = this.people.position(`player${slot}`);
+    const player = this.people.position(`player${slot}`);
+    const target = player && this.glanceLeft > 0 ? NEW_HOUSE : player;
     const focus = this.focus[slot]!;
     if (!target) {
       // Still choosing a character: look at the place where players appear.
@@ -130,7 +171,7 @@ export class VillageScene implements DrawTarget {
     if (clientWidth === this.width && clientHeight === this.height) return;
     this.width = Math.max(1, clientWidth);
     this.height = Math.max(1, clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[this.quality].pixelRatio));
     this.renderer.setSize(this.width, this.height, false);
   }
 

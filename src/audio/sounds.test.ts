@@ -1,0 +1,75 @@
+import { expect, test, vi } from 'vitest';
+import type { GameEvent } from '../sim/step';
+import { AudioEngine } from './engine';
+import { SOUNDS, soundFor } from './sounds';
+
+const EVENTS: GameEvent[] = [
+  { type: 'planted', slot: 0, tiles: [0] }, { type: 'watered', slot: 0, tiles: [0] },
+  { type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden: false },
+  { type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden: true },
+  { type: 'sold', slot: 0, coins: 5 }, { type: 'bought', slot: 0, item: 'sunflower' }, { type: 'soldBack', slot: 0, item: 'sunflower' },
+  { type: 'ideaBought', slot: 0, id: 'bigCan' }, { type: 'sprinklerPlaced', slot: 0, tile: 0 }, { type: 'sprinklerPicked', slot: 0, tile: 0 },
+  { type: 'openMenu', slot: 0, menu: 'shop' }, { type: 'greeted', slot: 0, villager: 'child', hint: 'sell' },
+  { type: 'waved', slot: 0 }, { type: 'hopped', slot: 0 }, { type: 'wentToBed', slot: 0 }, { type: 'morning' },
+  { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
+];
+
+/** Just enough of the browser's sound system to count what plays. */
+function fakeAudio() {
+  const started: { stop: () => void }[] = [];
+  const param = () => ({ value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn(), setTargetAtTime: vi.fn() });
+  const node = () => ({ connect: vi.fn((to: unknown) => to), disconnect: vi.fn(), gain: param(), frequency: param(), Q: param(), type: '' });
+  const source = () => {
+    const self = { ...node(), buffer: null, onended: null as null | (() => void), stop: vi.fn(), start: () => started.push({ stop: () => self.onended?.() }) };
+    return self;
+  };
+  const context = {
+    currentTime: 0, sampleRate: 8000, state: 'running', destination: {}, resume: vi.fn(async () => {}), suspend: vi.fn(async () => {}),
+    createGain: node, createBiquadFilter: node, createOscillator: source, createBufferSource: source,
+    createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+  };
+  return { context: context as unknown as AudioContext, started };
+}
+const volumes = { music: 0.4, sound: 0.7 };
+
+test('everything that happens can be heard, and golden sounds special', () => {
+  for (const event of EVENTS) expect(SOUNDS[soundFor(event)], event.type).toBeDefined();
+  expect(soundFor(EVENTS[2]!)).not.toBe(soundFor(EVENTS[3]!));
+});
+
+test('before the first button press there is silence, not an error', () => {
+  const make = vi.fn(() => fakeAudio().context);
+  const audio = new AudioEngine(volumes, make);
+  audio.play('coins');
+  audio.babble('child');
+  audio.update(false);
+  expect(make).not.toHaveBeenCalled();
+});
+
+test('a browser without sound still plays the game', () => {
+  const audio = new AudioEngine(volumes, () => {
+    throw new Error('no sound card');
+  });
+  audio.unlock();
+  audio.play('coins');
+});
+
+test('at most 12 sounds at once, and room again when they end', () => {
+  const { context, started } = fakeAudio();
+  const audio = new AudioEngine({ music: 0, sound: 1 }, () => context);
+  audio.unlock();
+  for (let i = 0; i < 50; i++) audio.play('hop');
+  expect(started).toHaveLength(12);
+  for (const sound of started) sound.stop();
+  audio.play('hop');
+  expect(started).toHaveLength(13);
+});
+
+test('at volume zero nothing is started', () => {
+  const { context, started } = fakeAudio();
+  const audio = new AudioEngine({ music: 0, sound: 0 }, () => context);
+  audio.unlock();
+  audio.play('coins');
+  audio.update(false);
+  expect(started).toHaveLength(0);
+});

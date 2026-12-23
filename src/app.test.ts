@@ -158,6 +158,19 @@ test('without storage the game can still be played, with a warning picture', asy
   expect(show(0)!.querySelector('.not-saving')!.classList.contains('shown')).toBe(true);
 });
 
+test('gifts and the new neighbour are shown to both children, one after the other', async () => {
+  await playTogether();
+  app.world.villagers = [];
+  app.world.arrival = 'pending';
+  app.world.clock = 2999;
+  await frame(3);
+  for (const slot of [0, 1]) expect(show(slot)!.querySelector('.card')!.textContent).toContain('friend');
+  await frame(120);
+  for (const slot of [0, 1]) expect(show(slot)!.querySelector('.card')!.textContent).toContain('hat');
+  await frame(120);
+  expect(root.querySelector('.card')).toBeNull();
+});
+
 test('coming back after days gives a present', async () => {
   await playTogether();
   const file = files.get(0)!;
@@ -167,5 +180,6 @@ test('coming back after days gives a present', async () => {
   await press(0);
   await press(0);
   expect(app.world.coins).toBe(21);
-  expect(root.querySelector('.present')).not.toBeNull();
+  expect(root.querySelector('.card')!.textContent).toContain('+20');
+  expect(root.querySelector('.card')).not.toBeNull();
 });

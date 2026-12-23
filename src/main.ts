@@ -1,11 +1,15 @@
 import './ui/style.css';
 import { App } from './app';
+import { AudioEngine } from './audio/engine';
+import { soundFor } from './audio/sounds';
 import { TEXT } from './data/en';
 import { InputManager } from './input/manager';
 import { PortraitStudio } from './render/portraits';
+import { QualityControl } from './render/quality';
 import { VillageScene } from './render/scene';
 import { acquireWindowLock } from './save/session';
 import { SaveStore } from './save/store';
+import { daylight } from './render/daylight';
 import { Settings } from './settings';
 import { el, picture } from './ui/dom';
 import { icon, type IconName } from './ui/icons';
@@ -35,10 +39,23 @@ async function start() {
   });
   const input = new InputManager(window, () => navigator.getGamepads());
   const settings = new Settings();
-  const app = new App({ root, scene, input, store, settings, portraits: new PortraitStudio() });
+  const app = new App({ root, scene, input, store, settings, portraits: new PortraitStudio(), graphicsCard: scene.graphicsCard });
+  const audio = new AudioEngine(settings);
+  const quality = new QualityControl();
+
+  app.onAnyPress = () => audio.unlock();
+  window.addEventListener('pointerdown', () => audio.unlock());
+  app.onEvents = (events) => {
+    for (const event of events) {
+      audio.play(soundFor(event));
+      if (event.type === 'greeted') audio.babble(event.villager);
+    }
+  };
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void app.save();
+    if (!document.hidden) return audio.wake();
+    void app.save();
+    audio.sleep();
   });
   if (new URLSearchParams(location.search).has('test')) {
     Object.assign(window, {
@@ -51,9 +68,15 @@ async function start() {
       },
     });
   }
+  let last = 0;
   const frame = (now: number) => {
-    app.frame(now);
     requestAnimationFrame(frame);
+    // The graphics card can be taken away for a moment; wait until it is back.
+    if (scene.contextLost) return;
+    if (last && quality.record(now - last)) scene.setQuality(quality.level);
+    last = now;
+    app.frame(now);
+    audio.update(daylight(app.world.clock).lamps);
   };
   await app.showTitle();
   requestAnimationFrame(frame);

@@ -12,6 +12,7 @@ export type Hint = 'ideas' | 'harvest' | 'water' | 'sell' | 'plant' | 'enjoy';
 const STROLL = 1.2 / STEPS_PER_SECOND;
 const STOP_DISTANCE = 2;
 const LOOK_DISTANCE = 3;
+const PARTY_TICKS = 10 * STEPS_PER_SECOND;
 
 /** The most useful thing to do right now. */
 export function hintFor(world: World): Hint {
@@ -36,6 +37,11 @@ function moveVillager(world: World, v: Villager): void {
     v.facing = towards;
     return;
   }
+  if (v.waitTicks > 0) {
+    v.waitTicks--;
+    if (near < LOOK_DISTANCE) v.facing = towards;
+    return;
+  }
   const goal = SPOTS[v.spot]!;
   const dx = goal.x - v.x;
   const dz = goal.z - v.z;
@@ -44,20 +50,26 @@ function moveVillager(world: World, v: Villager): void {
     v.x += (dx / distance) * STROLL;
     v.z += (dz / distance) * STROLL;
     v.facing = Math.atan2(dx, dz);
-    if (distance <= STROLL * 2) v.waitTicks = Math.round((3 + nextRandom(world) * 5) * STEPS_PER_SECOND);
     return;
   }
   v.x = goal.x;
   v.z = goal.z;
-  if (near < LOOK_DISTANCE) v.facing = towards;
-  if (v.waitTicks > 0) v.waitTicks--;
-  else v.spot = goal.next[Math.floor(nextRandom(world) * goal.next.length)]!;
+  v.waitTicks = Math.round((3 + nextRandom(world) * 5) * STEPS_PER_SECOND);
+  v.spot = goal.next[Math.floor(nextRandom(world) * goal.next.length)]!;
 }
 
 export function moveVillagers(world: World): void {
   for (const villager of world.villagers) moveVillager(world, villager);
 }
 
+/** The newcomer steps outside, with everybody around to say hello. */
 export function welcomeNewcomer(world: World): void {
-  world.villagers.push({ id: 'newcomer', ...PLACES.emptyHouse, facing: 0, spot: 6, waitTicks: 0 });
+  const { x, z } = PLACES.emptyHouse;
+  world.villagers.push({ id: 'newcomer', x, z, facing: 0, spot: 6, waitTicks: 0 });
+  world.villagers.forEach((villager, i) => {
+    villager.waitTicks = PARTY_TICKS;
+    if (villager.id === 'newcomer') return;
+    const side = (i - 1) * 1.5;
+    Object.assign(villager, { x: x + side, z: z + 1.8, spot: 6, facing: Math.atan2(-side, -1.8) });
+  });
 }

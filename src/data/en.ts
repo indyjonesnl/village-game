@@ -43,6 +43,8 @@ export const TEXT = {
   hintPlant: 'There is room for a new plant.',
   hintEnjoy: 'What a lovely day!',
   welcomeBack: 'We missed you!',
+  newHat: 'A new hat for you!',
+  newFriend: 'A new friend moved in!',
   download: 'Save a copy',
   upload: 'Open a copy',
   remove: 'Delete',
