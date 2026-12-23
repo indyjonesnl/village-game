@@ -1,0 +1,22 @@
+import type { Deeds, IdeaId } from '../sim/types';
+
+export interface Idea {
+  id: IdeaId;
+  needs: IdeaId | null;
+  deed: keyof Deeds;
+  count: number;
+  coins: number;
+}
+
+/** The Idea Tree. Add rows here to let it grow. */
+export const IDEAS: Idea[] = [
+  { id: 'sunflower', needs: null, deed: 'harvest', count: 3, coins: 0 },
+  { id: 'bigCan', needs: null, deed: 'water', count: 15, coins: 40 },
+  { id: 'strawberry', needs: 'sunflower', deed: 'harvest', count: 8, coins: 40 },
+  { id: 'bigField', needs: 'sunflower', deed: 'harvest', count: 12, coins: 60 },
+  { id: 'seedBag', needs: 'bigCan', deed: 'plant', count: 20, coins: 50 },
+  { id: 'pumpkin', needs: 'strawberry', deed: 'harvestStrawberry', count: 5, coins: 100 },
+  { id: 'sprinkler', needs: 'bigCan', deed: 'water', count: 40, coins: 120 },
+];
+
+export const SPRINKLER_PRICE = 40;

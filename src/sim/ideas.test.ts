@@ -1,0 +1,81 @@
+import { expect, test } from 'vitest';
+import { IDEAS } from '../data/ideas';
+import { plant } from './farming';
+import { buyIdea, ideaStatus } from './ideas';
+import { createWorld } from './world';
+
+const statuses = (w: ReturnType<typeof createWorld>) =>
+  Object.fromEntries(IDEAS.map((idea) => [idea.id, ideaStatus(w, idea.id)]));
+
+test('the tree matches the design', () => {
+  expect(IDEAS.map((i) => [i.id, i.needs, i.deed, i.count, i.coins])).toEqual([
+    ['sunflower', null, 'harvest', 3, 0],
+    ['bigCan', null, 'water', 15, 40],
+    ['strawberry', 'sunflower', 'harvest', 8, 40],
+    ['bigField', 'sunflower', 'harvest', 12, 60],
+    ['seedBag', 'bigCan', 'plant', 20, 50],
+    ['pumpkin', 'strawberry', 'harvestStrawberry', 5, 100],
+    ['sprinkler', 'bigCan', 'water', 40, 120],
+  ]);
+});
+
+test('a new village shows two ideas, their followers as silhouettes, and hides the rest', () => {
+  expect(statuses(createWorld(1))).toEqual({
+    sunflower: 'filling',
+    bigCan: 'filling',
+    strawberry: 'silhouette',
+    bigField: 'silhouette',
+    seedBag: 'silhouette',
+    sprinkler: 'silhouette',
+    pumpkin: 'hidden',
+  });
+});
+
+test('deeds count before an idea is visible', () => {
+  const w = createWorld(1);
+  w.deeds.water = 40;
+  w.coins = 40;
+  expect(buyIdea(w, 'bigCan')).toBe(true);
+  expect(ideaStatus(w, 'sprinkler')).toBe('full');
+});
+
+test('an idea needs its deed, its predecessor and its coins', () => {
+  const w = createWorld(1);
+  w.coins = 500;
+  expect(buyIdea(w, 'bigCan')).toBe(false);
+  w.deeds.water = 40;
+  expect(buyIdea(w, 'sprinkler')).toBe(false);
+  w.coins = 39;
+  expect(buyIdea(w, 'bigCan')).toBe(false);
+  expect([w.coins, w.ideas]).toEqual([39, []]);
+});
+
+test('buying twice charges once', () => {
+  const w = createWorld(1);
+  w.deeds.water = 15;
+  w.coins = 100;
+  expect(buyIdea(w, 'bigCan')).toBe(true);
+  expect(buyIdea(w, 'bigCan')).toBe(false);
+  expect([w.coins, ideaStatus(w, 'bigCan')]).toEqual([60, 'owned']);
+});
+
+test('the bigger field adds 12 tiles and leaves crops alone', () => {
+  const w = createWorld(1);
+  plant(w, 5, 'carrot');
+  const before = structuredClone(w.tiles);
+  w.ideas = ['sunflower'];
+  w.deeds.harvest = 12;
+  w.coins = 60;
+  expect(buyIdea(w, 'bigField')).toBe(true);
+  expect(w.tiles.slice(0, 12)).toEqual(before);
+  expect(new Set(w.tiles.map((t) => `${t.gx},${t.gz}`)).size).toBe(24);
+});
+
+test('the sprinkler idea hands over one sprinkler', () => {
+  const w = createWorld(1);
+  w.ideas = ['bigCan'];
+  w.deeds.water = 40;
+  w.coins = 120;
+  buyIdea(w, 'sprinkler');
+  expect([w.sprinklers, w.coins]).toEqual([1, 0]);
+});
