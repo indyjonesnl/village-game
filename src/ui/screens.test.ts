@@ -238,6 +238,16 @@ test('friend card: when the other child was first, nothing else slides under the
   expect(world.basket.carrot.normal).toBe(5);
 });
 
+test('friend card: a new wish in the morning never hides behind the old one', () => {
+  const { world, screen } = friend();
+  world.basket.carrot.normal = 9;
+  screen.refresh();
+  world.friends.gardener.wish = { item: 'carrot', count: 2 };
+  screen.refresh();
+  expect(choose(screen, 'wish')).toBe('stay');
+  expect(world.basket.carrot.normal).toBe(9);
+});
+
 test('bakery: shows what each bake needs and what is in the oven', () => {
   const { world, screen } = oven();
   expect(buttons(screen.el)).toHaveLength(7);

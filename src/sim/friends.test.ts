@@ -87,6 +87,14 @@ test('every morning brings a wish that this village can grow, and it waits as lo
   expect([...seen].sort()).toEqual(['carrot', 'strawberry']);
 });
 
+test('golden things given for a wish are paid as golden', () => {
+  const w = createWorld(1);
+  step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  w.friends.child.wish = { item: 'watermelon', count: 2 };
+  w.basket.watermelon = { normal: 1, golden: 1 };
+  expect(step(w, [{ type: 'grantWish', slot: 0, villager: 'child' }])[0]).toMatchObject({ coins: 90 + 270 });
+});
+
 test('granting a wish pays what the crate would, brings a present and makes good friends', () => {
   const { w } = village();
   w.ideas.push('sunflower');

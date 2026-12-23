@@ -29,6 +29,11 @@ export function move(world: World, x: number, z: number, dx: number, dz: number,
   return { x, z };
 }
 
+/** Whether a wall of the house stands between two points. */
+export const wallBetween = (a: Point, b: Point): boolean =>
+  isIndoors(a.x) &&
+  DOORWAYS.some(({ x }) => (a.x - x) * (b.x - x) < 0 && Math.abs(a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x) - DOORWAY_Z) > DOORWAY_HALF);
+
 /** Pays once for a wallpaper or floor; after that it can go in any room, any time. */
 export function restyle(world: World, room: number, part: 'wall' | 'floor', style: number): 'bought' | 'changed' | null {
   const info = STYLES[part][style];

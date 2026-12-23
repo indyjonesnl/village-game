@@ -76,8 +76,8 @@ export interface Player {
   hopTicks: number;
   held: Held;
   inBed: boolean;
-  /** The bed someone lies in; `turn` in quarter turns. */
-  bedAt: { x: number; z: number; turn: number } | null;
+  /** The bed someone lies in; `turn` in quarter turns, `id` when it is a piece that can be moved. */
+  bedAt: { x: number; z: number; turn: number; id: number | null } | null;
   /** The last place where this player changed a fence, so holding the button does not undo it. */
   fenceCell: string;
   /** The piece from the decoration box that goes down next, and its colour. */

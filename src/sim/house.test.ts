@@ -11,6 +11,7 @@ import { findTarget } from './targeting';
 import { testAvatar } from './testing';
 import { DAY, MORNING } from './time';
 import type { DecoKind, Decoration, Slot, World } from './types';
+import { welcome } from './villagers';
 import { createWorld } from './world';
 
 const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
@@ -214,6 +215,70 @@ test('good friends drop by, sit down, and leave again', () => {
   Object.assign(p, { x: 0, z: 0 });
   step(w, []);
   expect(w.villagers.some((v) => isIndoors(v.x)), 'nobody waits in an empty house').toBe(false);
+});
+
+test('a picture can be taken from where it was hung, also above the bed and right up against the wall', () => {
+  const { w, p } = village();
+  enter(w);
+  for (const [x, gx] of [[96.2, 96], [100, 100]] as const) {
+    hold(w, 'painting');
+    Object.assign(p, { x, z: 0.5, facing: Math.PI });
+    expect(act(w)).toContainEqual(expect.objectContaining({ type: 'decoPlaced', x: gx }));
+    p.deco = null;
+    expect(findTarget(w, 0)).toMatchObject({ kind: 'deco', action: 'card' });
+  }
+  Object.assign(p, { x: 100, z: -2.1 });
+  expect(findTarget(w, 0)).toMatchObject({ kind: 'deco', action: 'card' });
+});
+
+test('things on the other side of a wall are out of reach, except through the doorway', () => {
+  const { w, p } = village();
+  w.ideas.push('leftRoom');
+  put(w, 'teddy', 95, -1);
+  put(w, 'teddy', 95, 1);
+  Object.assign(p, { x: 96, z: 3, facing: -Math.PI / 2, held: 'carrot' });
+  expect(findTarget(w, 0)).toBeNull();
+  Object.assign(p, { z: 1 });
+  expect(findTarget(w, 0)).toMatchObject({ kind: 'deco', id: 2 });
+  w.decorations = [put(w, 'teddy', 95, 3)];
+  Object.assign(p, { x: 95.95, z: 3, held: 'decoBox', deco: null });
+  expect(findTarget(w, 0)).toEqual({ kind: 'decoBox' });
+});
+
+test('when a bed is taken away, whoever slept in it stands up', () => {
+  const { w, p } = village();
+  const bed = put(w, 'cosyBed', 100, 0);
+  Object.assign(p, { x: 100, z: 1.6, facing: Math.PI, held: 'carrot' });
+  act(w);
+  expect(p.inBed).toBe(true);
+  step(w, []);
+  expect(p.inBed).toBe(true);
+  step(w, [{ type: 'takeDeco', slot: 1, deco: bed.id }]);
+  expect(p.inBed).toBe(false);
+});
+
+test('visitors come out of the door, are not invited in full view, and finish a visit before a party', () => {
+  const { w, p } = village();
+  w.friends.gardener.points = 24;
+  const gardener = w.villagers.find((v) => v.id === 'gardener')!;
+  Object.assign(p, { x: 100, z: 1 });
+  Object.assign(gardener, { x: 100, z: 0, guest: 500 });
+  welcome(w, 'newcomer');
+  expect(isIndoors(gardener.x), 'still visiting').toBe(true);
+  Object.assign(p, { x: 0, z: 14 });
+  step(w, []);
+  expect(Math.hypot(gardener.x - PLACES.homeDoor.x, gardener.z - PLACES.homeDoor.z)).toBeLessThan(2);
+
+  const second = village();
+  second.w.friends.gardener.points = 24;
+  const other = second.w.villagers.find((v) => v.id === 'gardener')!;
+  Object.assign(second.p, { x: 100, z: 1 });
+  Object.assign(second.q, { x: 0, z: 17 });
+  for (let i = 0; i < DAY; i++) {
+    Object.assign(other, { x: 0, z: 0, waitTicks: 99 });
+    step(second.w, []);
+    expect(other.guest).toBe(0);
+  }
 });
 
 test('older villages get a house, and hearts they already had count', () => {

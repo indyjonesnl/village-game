@@ -45,9 +45,15 @@ export class FriendCard implements Screen {
     this.refresh();
   }
 
-  private canGrant(): boolean {
+  /** Whether the wish on this card is still the one that counts: a new day may bring another. */
+  private stillWished(): boolean {
     const { wish } = this.world().friends[this.id];
-    return !!wish && inBasket(this.world(), wish.item) >= wish.count;
+    return !!wish && wish.item === this.wish?.item && wish.count === this.wish.count;
+  }
+
+  private canGrant(): boolean {
+    const { wish } = this;
+    return !!wish && this.stillWished() && inBasket(this.world(), wish.item) >= wish.count;
   }
 
   private canGive(item: ProductId): boolean {
@@ -70,11 +76,11 @@ export class FriendCard implements Screen {
       icon: item,
       label: TEXT[item],
       enabled: this.canGive(item),
-      extra: el('div', 'facts', el('span', 'stock', String(inBasket(world, item))), FRIENDS[this.id].favourites.includes(item) ? picture(icon('heart'), 'icon gives') : null),
+      extra: el('div', 'facts', el('span', 'stock', String(inBasket(world, item))), world.basket[item].golden ? el('span', 'stock gold', String(world.basket[item].golden)) : null, FRIENDS[this.id].favourites.includes(item) ? picture(icon('heart'), 'icon gives') : null),
     }));
     if (this.wish) {
       const { item, count } = this.wish;
-      const done = !friend.wish;
+      const done = !this.stillWished();
       const have = Math.min(count, inBasket(world, item));
       const facts = done ? picture(icon('tick'), 'icon gives') : el('span', have >= count ? 'number good' : 'number', `${have}/${count}`);
       items.unshift({ id: 'wish', icon: item, label: TEXT.wish, enabled: this.canGrant(), extra: el('div', 'facts', facts, picture(icon('present'), 'icon gives')) });

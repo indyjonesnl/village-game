@@ -2,7 +2,7 @@ import { COSY_PRESENTS, DECORATIONS, MAX_DECORATIONS, SHOP_DECOS } from '../data
 import { BED, DOORMAT, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, WARDROBE } from '../data/house';
 import type { Point } from '../data/layout';
 import { covers, halfSize, isGrass } from './ground';
-import { isIndoors, roomOpen } from './house';
+import { isIndoors, roomOpen, wallBetween } from './house';
 import type { Decoration, DecoKind, Player, SeatRef, World } from './types';
 
 const QUARTER = Math.PI / 2;
@@ -22,10 +22,12 @@ export const layerOf = (kind: DecoKind): 'floor' | 'stand' | 'wall' => DECORATIO
 
 export const decoById = (world: World, id: number): Decoration | undefined => world.decorations.find((d) => d.id === id);
 
+/** Whether a child looks at the back wall from nearby, so that pictures are at hand. */
+const facesWall = (player: Player): boolean => isIndoors(player.x) && player.z < 0.8 && Math.cos(player.facing) < -0.5;
+
 /** Where a piece would go: in front of the player, and looking at them. */
 export function decoSpot(player: Player, kind: DecoKind): { gx: number; gz: number; turn: number } {
-  // Pictures jump to the wall when the child looks at it from nearby.
-  if (layerOf(kind) === 'wall' && isIndoors(player.x) && player.z < 0.8 && Math.cos(player.facing) < -0.5) return { gx: Math.round(player.x), gz: WALL_ROW, turn: 0 };
+  if (layerOf(kind) === 'wall' && facesWall(player)) return { gx: Math.round(player.x), gz: WALL_ROW, turn: 0 };
   const turn = (((Math.round((player.facing + Math.PI) / QUARTER) % 4) + 4) % 4);
   const reach = Math.max(1.1, DECORATIONS[kind].half[1] + 0.85);
   return { gx: Math.round(player.x + Math.sin(player.facing) * reach) + 0, gz: Math.round(player.z + Math.cos(player.facing) * reach) + 0, turn };
@@ -73,7 +75,13 @@ export function decoAhead(world: World, player: Player): Decoration | undefined 
   const z = player.z + Math.cos(player.facing) * 0.8;
   // What stands on a rug or below a picture is nearest at hand.
   for (const layer of ['stand', 'wall', 'floor'] as const) {
-    const pieces = world.decorations.filter((d) => layerOf(d.kind) === layer);
+    const pieces = world.decorations.filter((d) => layerOf(d.kind) === layer && !wallBetween(player, { x: d.gx, z: d.gz }));
+    // Pictures come off the wall from every place where they can be hung.
+    if (layer === 'wall' && facesWall(player)) {
+      const beside = (d: Decoration) => Math.abs(d.gx - player.x);
+      const picture = pieces.filter((d) => beside(d) <= 0.6).sort((a, b) => beside(a) - beside(b))[0];
+      if (picture) return picture;
+    }
     const found = pieces.find((d) => covers(d, x, z)) ?? pieces.find((d) => covers(d, x, z, 0.3));
     if (found) return found;
   }

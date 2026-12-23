@@ -1,5 +1,5 @@
 import { BAKE_IDS, RECIPES } from '../data/bakery';
-import { CROP_IDS } from '../data/crops';
+import { CROP_IDS, GOLDEN_FACTOR } from '../data/crops';
 import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { FRIEND_IDS, FRIENDS, HEART_POINTS, HELP_HEARTS, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
 import { inBasket } from './bakery';
@@ -27,21 +27,21 @@ export function addPoints(world: World, id: FriendId, points: number): number[] 
   return reached;
 }
 
-/** Ordinary ones go first, golden ones only when nothing else is left. */
-function take(world: World, item: ProductId, count: number): boolean {
+/** Ordinary ones go first, golden ones only when nothing else is left. Returns how many were golden, or null without enough. */
+function take(world: World, item: ProductId, count: number): number | null {
   const pile = world.basket[item];
-  if (inBasket(world, item) < count) return false;
+  if (inBasket(world, item) < count) return null;
   const normal = Math.min(pile.normal, count);
   pile.normal -= normal;
   pile.golden -= count - normal;
-  return true;
+  return count - normal;
 }
 
 /** Gives one thing, once a day. Returns the points it was worth, or 0 when it could not be given. */
 export function giveGift(world: World, id: FriendId, item: ProductId): number {
   const friend = world.friends[id];
-  const golden = world.basket[item].normal === 0;
-  if (friend.gifted || !take(world, item, 1)) return 0;
+  const golden = friend.gifted ? null : take(world, item, 1);
+  if (golden === null) return 0;
   friend.gifted = true;
   return POINTS.gift + (item in RECIPES ? POINTS.baked : 0) + (FRIENDS[id].favourites.includes(item) ? POINTS.favourite : 0) + (golden ? POINTS.golden : 0);
 }
@@ -60,9 +60,10 @@ function giveSeeds(world: World): PaidSeed | null {
 /** Hands over what was wished for: worth its price at the crate, and a present on top. */
 export function grantWish(world: World, id: FriendId): { coins: number; present: PaidSeed | DecoKind } | null {
   const { wish } = world.friends[id];
-  if (!wish || !take(world, wish.item, wish.count)) return null;
+  const golden = wish && take(world, wish.item, wish.count);
+  if (!wish || golden === null) return null;
   world.friends[id].wish = null;
-  const coins = sellPrice(wish.item) * wish.count;
+  const coins = sellPrice(wish.item) * (wish.count + golden * (GOLDEN_FACTOR - 1));
   world.coins += coins;
   const seed = nextRandom(world) < 0.5 ? giveSeeds(world) : null;
   if (seed) return { coins, present: seed };

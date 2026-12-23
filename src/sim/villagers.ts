@@ -127,10 +127,11 @@ function moveVillager(world: World, v: Villager): void {
 }
 
 const VISIT_TICKS = 90 * STEPS_PER_SECOND;
-/** Children outside who are nearer than this would see a villager vanish. */
-const SIGHT = 13;
+/** Children outside who are nearer than this might see a villager vanish. */
+const SIGHT = 20;
 const LIVING_ROOM = { x: 100, z: 1 };
-/** Where visitors leave the house again. */
+/** Visitors come out beside the door and stroll on from there. */
+const OUTSIDE = { x: PLACES.homeDoor.x + 1.1, z: PLACES.homeDoor.z + 0.6 };
 const HOME_SPOT = 8;
 
 /** Now and then a good friend drops by while a child is at home. */
@@ -146,7 +147,7 @@ function invite(world: World): void {
 }
 
 function visit(world: World, v: Villager): void {
-  const leave = () => Object.assign(v, { x: SPOTS[HOME_SPOT]!.x, z: SPOTS[HOME_SPOT]!.z, spot: HOME_SPOT, facing: 0, seat: null, guest: 0, waitTicks: 0 });
+  const leave = () => Object.assign(v, { ...OUTSIDE, spot: HOME_SPOT, facing: 0, seat: null, guest: 0, waitTicks: 0 });
   // Nobody sees the way out when nobody is home.
   if (!world.players.some((p) => isIndoors(p.x))) return void leave();
   if (v.guest > 1) v.guest--;
@@ -185,6 +186,7 @@ export function welcome(world: World, id: keyof typeof NEW_HOME): void {
   const { at: { x, z }, spot } = NEW_HOME[id];
   world.villagers.push({ id, x, z, facing: 0, spot, waitTicks: 0, seat: null, chat: 0, guest: 0 });
   world.villagers.forEach((villager, i) => {
+    if (villager.guest > 0) return;
     villager.waitTicks = PARTY_TICKS;
     if (villager.id === id) return;
     const side = (i - 1) * 1.5;

@@ -5,7 +5,7 @@ import { bakeryOpen, basketCount, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
 import { canDecorate, decoAhead, decoSpot, freeSeat, layerOf } from './decorations';
 import { canFence, cellAhead, fenceAt } from './fences';
-import { roomOpen } from './house';
+import { roomOpen, wallBetween } from './house';
 import { playerAt } from './players';
 import type { DecoKind, FriendId, Player, Slot, World } from './types';
 
@@ -59,7 +59,7 @@ export function findTarget(world: World, slot: Slot): Target {
   let best: Target = null;
   let bestScore = Infinity;
   const consider = (target: Target, point: Point, penalty = 0, size = 0) => {
-    const value = score(player, point, size);
+    const value = wallBetween(player, point) ? null : score(player, point, size);
     if (value === null || value + penalty >= bestScore) return;
     best = target;
     bestScore = value + penalty;

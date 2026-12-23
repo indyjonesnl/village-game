@@ -169,18 +169,18 @@ function enjoy(player: Player, deco: Decoration): GameEvent[] {
     case 'hug':
       return [{ type: 'hugged', ...at }];
     case 'sleep':
-      return sleep(player, { x: deco.gx, z: deco.gz, turn: deco.turn });
+      return sleep(player, { x: deco.gx, z: deco.gz, turn: deco.turn, id: deco.id });
     default:
       return [];
   }
 }
 
 /** Two children in one bed lie side by side. */
-function sleep(player: Player, bed: { x: number; z: number; turn: number }): GameEvent[] {
+function sleep(player: Player, bed: NonNullable<Player['bedAt']>): GameEvent[] {
   const side = player.slot === 0 ? -0.22 : 0.22;
   const angle = (bed.turn * Math.PI) / 2;
   player.inBed = true;
-  player.bedAt = { x: bed.x + Math.cos(angle) * side, z: bed.z - Math.sin(angle) * side, turn: bed.turn };
+  player.bedAt = { ...bed, x: bed.x + Math.cos(angle) * side, z: bed.z - Math.sin(angle) * side };
   return [{ type: 'wentToBed', slot: player.slot }];
 }
 
@@ -225,7 +225,7 @@ function act(world: World, player: Player): GameEvent[] {
     case 'wardrobe':
       return [{ type: 'openMenu', slot, menu: 'wardrobe' }];
     case 'bed':
-      return sleep(player, { ...PLACES.bed, turn: 0 });
+      return sleep(player, { ...PLACES.bed, turn: 0, id: null });
     case 'homeDoor':
       Object.assign(player, ENTRANCE, { facing: Math.PI, hopTicks: 0 });
       return [{ type: 'wentIn', slot }];
@@ -388,6 +388,8 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   for (const player of world.players) {
     if (player.hopTicks > 0) player.hopTicks--;
     if (player.seat && !seatPlace(world, player.seat)) player.seat = null;
+    const bed = player.bedAt?.id;
+    if (player.inBed && bed && !decoById(world, bed)) player.inBed = false;
   }
   const asleep = world.players.length > 0 && world.players.every((p) => p.inBed);
   const steps = asleep ? stepsUntilMorning(world) : 1;
