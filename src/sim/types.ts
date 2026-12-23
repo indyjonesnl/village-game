@@ -1,7 +1,7 @@
 export type Slot = 0 | 1;
-export type CropId = 'carrot' | 'sunflower' | 'strawberry' | 'pumpkin';
+export type CropId = 'carrot' | 'sunflower' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'seedBag' | 'pumpkin' | 'sprinkler';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler';
 export type Held = CropId | 'sprinkler';
 export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat';
 
@@ -25,6 +25,7 @@ export interface Deeds {
   water: number;
   plant: number;
   harvestStrawberry: number;
+  harvestPumpkin: number;
 }
 
 export interface Avatar {

@@ -4,7 +4,7 @@ import type { PaidSeed, World } from './types';
 
 export type ShopItem = PaidSeed | 'sprinkler';
 
-const SHOP_ORDER: ShopItem[] = ['sunflower', 'strawberry', 'pumpkin', 'sprinkler'];
+export const SHOP_ORDER: ShopItem[] = [...CROP_IDS.filter((id) => id !== 'carrot'), 'sprinkler'];
 
 export const priceOf = (item: ShopItem): number => (item === 'sprinkler' ? SPRINKLER_PRICE : CROPS[item].seedPrice);
 

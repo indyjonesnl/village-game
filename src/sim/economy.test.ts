@@ -26,7 +26,7 @@ test('the shop only sells what ideas unlocked', () => {
 
 test('buying and giving back returns exactly the same coins', () => {
   const w = createWorld(1);
-  w.ideas = ['sunflower', 'strawberry', 'pumpkin', 'sprinkler'];
+  w.ideas = ['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'];
   w.coins = 100;
   for (const item of shopItems(w)) {
     expect(buy(w, item)).toBe(true);

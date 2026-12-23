@@ -1,5 +1,5 @@
 import { PLACES } from '../data/layout';
-import { stockOf } from './economy';
+import { SHOP_ORDER, stockOf } from './economy';
 import { moveCircle, PLAYER_RADIUS } from './movement';
 import { STEPS_PER_SECOND } from './time';
 import type { Avatar, Held, Player, Slot, World } from './types';
@@ -37,7 +37,7 @@ export function walk(player: Player, x: number, z: number): void {
 
 /** What a player can hold: carrots always, the rest while in stock. */
 export function heldChoices(world: World): Held[] {
-  const stocked = (['sunflower', 'strawberry', 'pumpkin', 'sprinkler'] as const).filter((item) => stockOf(world, item) > 0);
+  const stocked = SHOP_ORDER.filter((item) => stockOf(world, item) > 0);
   return ['carrot', ...stocked];
 }
 

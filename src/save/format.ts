@@ -82,7 +82,18 @@ function checkAvatars(world: Dict) {
   }
 }
 
+/** Villages from before a crop existed simply have none of it. */
+function addNewCrops(world: Dict) {
+  const [seeds, basket, deeds] = [dict(world.seeds), dict(world.basket), dict(world.deeds)];
+  for (const id of ['tomato', 'watermelon']) {
+    seeds[id] ??= 0;
+    basket[id] ??= { normal: 0, golden: 0 };
+  }
+  deeds.harvestPumpkin ??= 0;
+}
+
 function checkWorld(world: Dict) {
+  addNewCrops(world);
   for (const key of ['rng', 'tick', 'day', 'coins', 'sprinklers']) count(world[key]);
   count(world.clock, DAY - 1);
   flag(world.goldenSeen);
@@ -96,7 +107,7 @@ function checkWorld(world: Dict) {
     count(pile.golden);
   }
   const deeds = dict(world.deeds);
-  for (const key of ['harvest', 'water', 'plant', 'harvestStrawberry']) count(deeds[key]);
+  for (const key of ['harvest', 'water', 'plant', 'harvestStrawberry', 'harvestPumpkin']) count(deeds[key]);
   uniqueFrom(world.ideas, IDEAS.map((idea) => idea.id));
   uniqueFrom(world.gifts, GIFTS);
   checkTiles(world);

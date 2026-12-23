@@ -71,6 +71,7 @@ export function harvest(world: World, index: number): { crop: CropId; golden: bo
   world.basket[crop.id][golden ? 'golden' : 'normal']++;
   world.deeds.harvest++;
   if (crop.id === 'strawberry') world.deeds.harvestStrawberry++;
+  if (crop.id === 'pumpkin') world.deeds.harvestPumpkin++;
   tile.crop = null;
   return { crop: crop.id, golden };
 }

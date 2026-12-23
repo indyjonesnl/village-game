@@ -22,6 +22,8 @@ const ICONS = {
   carrot: path('M24 6c-3 3-3 8 0 12 3-4 3-9 0-12zM15 9c0 5 3 9 8 10-1-6-4-9-8-10zM33 9c-4 1-7 4-8 10 5-1 8-5 8-10z', LEAF) + path('M14 20c4-4 16-4 20 0 0 9-6 19-10 24-4-5-10-15-10-24z', '#f58220') + line('M19 26h6M24 33h4', '#d96a10', 2),
   sunflower: petals(24, 24, 13, 10, 6.500, '#ffd02e') + circle(24, 24, 10, '#6b4226'),
   strawberry: path('M24 44C14 38 8 28 10 19c4-6 24-6 28 0 2 9-4 19-14 25z', '#e63946') + path('M24 18l-10-4 7-2 3-7 3 7 7 2z', LEAF) + [[18, 24], [30, 24], [24, 30], [20, 34], [29, 34]].map(([x, y]) => circle(x!, y!, 1.500, '#ffe08a')).join(''),
+  tomato: circle(24, 28, 16, '#e23b2e') + `<ellipse cx="17" cy="23" rx="4" ry="3" fill="#ff8a75"/>` + path('M24 16l-11-3 7-2 4-7 4 7 7 2z', LEAF) + path('M24 15l-6 6 6-2 6 2z', LEAF),
+  watermelon: path('M3 16a21 21 0 0 0 42 0z', '#3f8f3a') + path('M7 16a17 17 0 0 0 34 0z', '#e9f5c9') + path('M10 16a14 14 0 0 0 28 0z', '#f0445a') + [[17, 20], [24, 21], [31, 20], [20, 25.5], [28, 25.5]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.300" ry="2" fill="#3a2a20"/>`).join(''),
   pumpkin: path('M22 6h5v9h-5z', '#3f8f3a') + `<ellipse cx="14" cy="28" rx="10" ry="13" fill="#e56f10"/><ellipse cx="34" cy="28" rx="10" ry="13" fill="#e56f10"/><ellipse cx="24" cy="28" rx="10" ry="15" fill="#f7821b"/>`,
   sprinkler: path('M20 24h8v14h-8z', '#8d99ae') + path('M13 38h22v5H13z', '#5c6b7a') + line('M12 21h24', '#4cc9f0', 6) + circle(24, 21, 4, GOLD) + [[6, 14], [12, 9], [36, 9], [42, 14], [4, 22], [44, 22]].map(([x, y]) => circle(x!, y!, 2.500, BLUE)).join(''),
   can: can(2),

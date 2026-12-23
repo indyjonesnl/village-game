@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CROPS } from '../data/crops';
+import { CROP_IDS, CROPS } from '../data/crops';
 import { growTiles, harvest, isRipe, isWet, plant, water } from './farming';
 import { DAY, HOUR } from './time';
 import type { World } from './types';
@@ -34,8 +34,21 @@ test('crop values match the design', () => {
     carrot: { seedPrice: 0, sellPrice: 5, dryHours: 12 },
     sunflower: { seedPrice: 5, sellPrice: 12, dryHours: 16 },
     strawberry: { seedPrice: 10, sellPrice: 25, dryHours: 24 },
+    tomato: { seedPrice: 15, sellPrice: 40, dryHours: 32 },
     pumpkin: { seedPrice: 20, sellPrice: 60, dryHours: 48 },
+    watermelon: { seedPrice: 30, sellPrice: 90, dryHours: 60 },
   });
+});
+
+test('dearer seeds take longer and always earn more, also per hour', () => {
+  const paid = CROP_IDS.slice(1).map((id) => CROPS[id]);
+  for (const [i, crop] of paid.entries()) {
+    const before = paid[i - 1];
+    if (!before) continue;
+    expect(crop.seedPrice).toBeGreaterThan(before.seedPrice);
+    expect(crop.dryHours).toBeGreaterThan(before.dryHours);
+    expect((crop.sellPrice - crop.seedPrice) / crop.dryHours).toBeGreaterThan((before.sellPrice - before.seedPrice) / before.dryHours);
+  }
 });
 
 test('watering lasts 12 hours', () => {
@@ -134,7 +147,7 @@ test('water only counts for a dry, growing crop', () => {
   grow(w, 6 * HOUR);
   w.tiles[0]!.wetTicks = 0;
   expect(water(w, 0)).toBe(false);
-  expect(w.deeds).toEqual({ harvest: 0, water: 1, plant: 1, harvestStrawberry: 0 });
+  expect(w.deeds).toEqual({ harvest: 0, water: 1, plant: 1, harvestStrawberry: 0, harvestPumpkin: 0 });
 });
 
 test('a second harvest of the same tile gives nothing', () => {
@@ -143,5 +156,8 @@ test('a second harvest of the same tile gives nothing', () => {
   expect(harvest(w, 0)).not.toBeNull();
   expect(harvest(w, 0)).toBeNull();
   expect(w.basket.strawberry.normal).toBe(1);
-  expect(w.deeds).toMatchObject({ harvest: 1, harvestStrawberry: 1 });
+  expect(w.deeds).toMatchObject({ harvest: 1, harvestStrawberry: 1, harvestPumpkin: 0 });
+  w.tiles[0]!.crop = { id: 'pumpkin', growth: 48 * HOUR, wetGrowth: 0 };
+  harvest(w, 0);
+  expect(w.deeds).toMatchObject({ harvest: 2, harvestStrawberry: 1, harvestPumpkin: 1 });
 });

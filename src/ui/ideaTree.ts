@@ -9,7 +9,9 @@ import { backItem, MenuGrid, type MenuInput, type Screen } from './menu';
 
 /** The tree grows upwards: first ideas at the bottom. */
 const PLACES: Record<IdeaId, { x: number; y: number }> = {
-  pumpkin: { x: 0, y: 0 },
+  tomato: { x: 0, y: 0 },
+  pumpkin: { x: 1, y: 0 },
+  watermelon: { x: 2, y: 0 },
   strawberry: { x: 0, y: 1 },
   bigField: { x: 1, y: 1 },
   seedBag: { x: 2, y: 1 },
@@ -18,7 +20,7 @@ const PLACES: Record<IdeaId, { x: number; y: number }> = {
   bigCan: { x: 2.5, y: 2 },
 };
 const BACK_PLACE = { x: 3, y: 0 };
-const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry' };
+const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin' };
 
 export class IdeaTreeScreen implements Screen {
   readonly el: HTMLElement;

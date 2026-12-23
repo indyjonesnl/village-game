@@ -40,8 +40,8 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
         if (roll < 0.5) commands.push({ type: 'move', slot, x: Math.sin(heading[slot]!), z: Math.cos(heading[slot]!) });
         else if (roll < 0.9) commands.push({ type: 'do', slot });
         else if (roll < 0.93) commands.push({ type: 'cycle', slot, dir: 1 });
-        else if (roll < 0.94) commands.push({ type: 'buy', slot, item: pick(['sunflower', 'strawberry', 'pumpkin', 'sprinkler'] as const) });
-        else if (roll < 0.945) commands.push({ type: 'sellBack', slot, item: pick(['sunflower', 'strawberry', 'pumpkin', 'sprinkler'] as const) });
+        else if (roll < 0.94) commands.push({ type: 'buy', slot, item: pick(['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'] as const) });
+        else if (roll < 0.945) commands.push({ type: 'sellBack', slot, item: pick(['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'] as const) });
         else if (roll < 0.95) commands.push({ type: 'buyIdea', slot, id: pick(IDEAS).id });
         else commands.push({ type: 'hop', slot });
       }
@@ -76,9 +76,10 @@ test('patient play reaches every idea and the newcomer', () => {
     for (const idea of IDEAS) if (canBuyIdea(w, idea.id)) step(w, [{ type: 'buyIdea', slot: 0, id: idea.id }]);
     if (w.ideas.includes('sprinkler') && !sprinklerTick) sprinklerTick = w.tick;
     if (shopItems(w).includes('strawberry') && w.deeds.harvestStrawberry < 5) step(w, [{ type: 'buy', slot: 0, item: 'strawberry' }]);
+    if (shopItems(w).includes('pumpkin') && w.deeds.harvestPumpkin < 5) step(w, [{ type: 'buy', slot: 0, item: 'pumpkin' }]);
     for (let i = 0; i < w.tiles.length; i++) {
       const { x, z } = tileCenter(w.tiles[i]!);
-      p.held = w.sprinklers ? 'sprinkler' : w.seeds.strawberry ? 'strawberry' : 'carrot';
+      p.held = w.sprinklers ? 'sprinkler' : w.seeds.pumpkin ? 'pumpkin' : w.seeds.strawberry ? 'strawberry' : 'carrot';
       if (!w.tiles[i]!.sprinkler) for (let n = 0; n < 3; n++) doAt(x, z);
     }
     doAt(PLACES.crate.x, PLACES.crate.z + 1.2, Math.PI);

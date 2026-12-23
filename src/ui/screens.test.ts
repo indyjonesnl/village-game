@@ -109,7 +109,7 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
 
 test('idea tree: every idea can be reached with the stick', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower'];
+  world.ideas = ['sunflower', 'strawberry'];
   const tree = new IdeaTreeScreen(() => world, () => {}, 0);
   const seen = new Set<string>();
   const visit = (moves: [number, number][]) => {
@@ -118,7 +118,7 @@ test('idea tree: every idea can be reached with the stick', () => {
       seen.add(tree.el.querySelector<HTMLElement>('.selected')!.dataset.id!);
     }
   };
-  visit([[-1, 0], [0, 1], [0, 1], [0, -1], [1, 0], [1, 0], [1, 0], [1, 0], [0, -1], [-1, 0], [-1, 0], [0, 1], [0, 1], [-1, 0], [1, 0]]);
+  visit([[-1, 0], [0, 1], [0, 1], [0, -1], [1, 0], [1, 0], [1, 0], [1, 0], [0, -1], [-1, 0], [-1, 0], [0, 1], [0, 1], [-1, 0], [1, 0], [0, -1], [0, -1], [-1, 0], [-1, 0], [-1, 0], [1, 0], [1, 0], [1, 0]]);
   expect([...seen].sort()).toEqual([...IDEAS.map((i) => i.id), 'back'].sort());
 });
 
@@ -319,7 +319,7 @@ test('settings survive a browser that refuses storage', () => {
 
 test('every picture button also has words', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower', 'strawberry', 'pumpkin', 'sprinkler'];
+  world.ideas = ['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'];
   const screens = [
     new ShopScreen(() => world, () => {}, 0),
     new IdeaTreeScreen(() => world, () => {}, 0),

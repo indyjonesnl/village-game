@@ -12,7 +12,7 @@ const DEEP = '#3f8f3a';
 const SOIL_DRY = new THREE.Color('#b98a5a');
 const SOIL_WET = new THREE.Color('#7a5233');
 
-function cropShape(id: CropId, stage: number): THREE.BufferGeometry {
+export function cropShape(id: CropId, stage: number): THREE.BufferGeometry {
   const s = new Shaper<'crop'>();
   const leaves = (count: number, length: number, lean: number, y = 0, color = LEAF, width = 0.35) => {
     for (let i = 0; i < count; i++) {
@@ -58,6 +58,32 @@ function cropShape(id: CropId, stage: number): THREE.BufferGeometry {
           s.add('crop', cone(0.1, 0.2, 10), '#e63946', { at: [Math.sin(a) * 0.3, 0.17, Math.cos(a) * 0.3], turn: [Math.PI, 0, 0] });
           s.add('crop', ball(0.1, 10), '#e63946', { at: [Math.sin(a) * 0.3, 0.27, Math.cos(a) * 0.3], size: [1, 0.5, 1] });
         }
+      break;
+    case 'tomato': {
+      const height = 0.4 + big * 0.6;
+      s.add('crop', tube(0.025, 0.03, height + 0.1, 6), '#a06a3f', { at: [0.05, height / 2 + 0.05, -0.05] });
+      for (let level = 0; level <= stage; level++) leaves(4, 0.34, 1.05, (level / 3) * height * 0.8, level % 2 ? DEEP : LEAF, 0.45);
+      const fruit = (r: number, color: string) => {
+        for (let i = 0; i < 6; i++) {
+          const a = i * 2.4 + 0.5;
+          const y = 0.2 + (i / 6) * height * 0.75;
+          s.add('crop', ball(r, 10), color, { at: [Math.sin(a) * 0.22, y, Math.cos(a) * 0.22], size: [1, 0.88, 1] });
+          s.add('crop', cone(r * 0.5, r * 0.35, 5), DEEP, { at: [Math.sin(a) * 0.22, y + r * 0.92, Math.cos(a) * 0.22] });
+        }
+      };
+      if (stage === 2) fruit(0.055, '#b7cf5a');
+      if (stage === 3) fruit(0.115, '#e23b2e');
+      break;
+    }
+    case 'watermelon':
+      leaves(6, 0.4 + big * 0.12, 1.25, 0, LEAF, 0.6);
+      if (stage >= 2) {
+        const r = stage === 3 ? 0.36 : 0.15;
+        const long: [number, number, number] = [1.32, 1, 1];
+        s.add('crop', ball(r, 18), '#58ad4b', { at: [0, r * 0.92, 0], size: long });
+        for (let i = 0; i < 5; i++) s.add('crop', ring(r * 0.985, r * 0.075), '#256b34', { at: [0, r * 0.92, 0], turn: [(i / 5) * Math.PI, 0, 0], size: long });
+        s.add('crop', tube(0.02, 0.03, 0.14, 6), DEEP, { at: [-r * 1.36, r * 1.1, 0], turn: [0, 0, 0.9] });
+      }
       break;
     case 'pumpkin':
       leaves(5, 0.4 + big * 0.15, 1.2, 0, DEEP, 0.7);

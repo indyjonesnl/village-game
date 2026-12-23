@@ -116,8 +116,10 @@ test('other field work comes before picking up a sprinkler', () => {
 test('cycling goes through carrots and whatever is in stock', () => {
   const w = village();
   w.seeds.pumpkin = 1;
+  w.seeds.tomato = 1;
+  w.seeds.watermelon = 1;
   w.sprinklers = 1;
-  expect(heldChoices(w)).toEqual(['carrot', 'pumpkin', 'sprinkler']);
+  expect(heldChoices(w)).toEqual(['carrot', 'tomato', 'pumpkin', 'watermelon', 'sprinkler']);
   step(w, [{ type: 'cycle', slot: 0, dir: -1 }]);
   expect(w.players[0]!.held).toBe('sprinkler');
   step(w, [{ type: 'cycle', slot: 0, dir: 1 }]);

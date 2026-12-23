@@ -60,6 +60,17 @@ test.each(broken)('damaged: %s', (_, damage) => {
   expect(reason(() => readSave(file))).toBe('damaged');
 });
 
+test('a village from before tomatoes and watermelons still opens, with nothing lost', () => {
+  const file = makeFile();
+  const old = JSON.parse(JSON.stringify(file));
+  for (const id of ['tomato', 'watermelon']) {
+    delete old.world.seeds[id];
+    delete old.world.basket[id];
+  }
+  delete old.world.deeds.harvestPumpkin;
+  expect(readSave(old)).toEqual({ ...file, world: { ...file.world, players: [] } });
+});
+
 test('after shorter growing times an old village still opens', () => {
   const file = makeFile();
   file.world.tiles[0] = { ...file.world.tiles[0]!, wetTicks: 999_999, crop: { id: 'carrot', growth: 999_999, wetGrowth: 999_999 } };

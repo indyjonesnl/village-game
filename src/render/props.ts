@@ -119,11 +119,13 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   bigField: [-0.55, 3.15, 1.4],
   seedBag: [0.45, 3.2, 1.4],
   sprinkler: [1.55, 3.0, 1.0],
-  pumpkin: [-1.05, 3.85, 0.85],
+  tomato: [-1.05, 3.85, 0.85],
+  pumpkin: [0, 4.05, 0.95],
+  watermelon: [1.05, 3.85, 0.85],
 };
 const BLOSSOM_COLORS: Record<IdeaId, string> = {
   sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b',
-  seedBag: '#ff8fab', sprinkler: '#5ad1c8', pumpkin: '#f7821b',
+  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a',
 };
 
 function ideaTreeMesh(): THREE.Mesh {

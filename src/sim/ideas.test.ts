@@ -14,7 +14,9 @@ test('the tree matches the design', () => {
     ['strawberry', 'sunflower', 'harvest', 8, 40],
     ['bigField', 'sunflower', 'harvest', 12, 60],
     ['seedBag', 'bigCan', 'plant', 20, 50],
+    ['tomato', 'strawberry', 'harvest', 25, 80],
     ['pumpkin', 'strawberry', 'harvestStrawberry', 5, 100],
+    ['watermelon', 'pumpkin', 'harvestPumpkin', 5, 150],
     ['sprinkler', 'bigCan', 'water', 40, 120],
   ]);
 });
@@ -27,7 +29,9 @@ test('a new village shows two ideas, their followers as silhouettes, and hides t
     bigField: 'silhouette',
     seedBag: 'silhouette',
     sprinkler: 'silhouette',
+    tomato: 'hidden',
     pumpkin: 'hidden',
+    watermelon: 'hidden',
   });
 });
 
