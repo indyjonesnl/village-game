@@ -21,6 +21,7 @@ import { IdeaTreeScreen } from './ui/ideaTree';
 import { type Screen, StickSteps } from './ui/menu';
 import { ParentsScreen } from './ui/parents';
 import { PauseScreen, type PausePick } from './ui/pause';
+import { SellScreen } from './ui/sell';
 import { ShopScreen } from './ui/shop';
 import { TitleScreen } from './ui/title';
 import { WardrobeScreen } from './ui/wardrobe';
@@ -400,6 +401,7 @@ export class App {
       const world = () => this.world;
       const back = () => this.backButton(event.slot);
       const send = (command: Parameters<Game['send']>[0]) => this.game.send(command);
+      if (event.menu === 'sell') half?.open(new SellScreen(world, send, event.slot, back));
       if (event.menu === 'shop') half?.open(new ShopScreen(world, send, event.slot, back));
       if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot, back));
       if (event.menu === 'wardrobe') this.openWardrobe(event.slot);

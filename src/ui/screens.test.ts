@@ -5,6 +5,7 @@ import { TEXT } from '../data/en';
 import type { SlotInput } from '../input/manager';
 import { Settings } from '../settings';
 import { testAvatar } from '../sim/testing';
+import { sellBasket, sellOne } from '../sim/economy';
 import type { Command } from '../sim/step';
 import type { Avatar } from '../sim/types';
 import { createWorld } from '../sim/world';
@@ -13,6 +14,7 @@ import { ControlsScreen } from './controls';
 import { IdeaTreeScreen } from './ideaTree';
 import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
 import { PauseScreen } from './pause';
+import { SellScreen } from './sell';
 import { ShopScreen } from './shop';
 import { TitleScreen } from './title';
 import { WardrobeScreen } from './wardrobe';
@@ -83,6 +85,58 @@ test('shop: buying, giving back and wobbling when too dear', () => {
   shop.handle(input({ press: 'do' }));
   expect(sent[1]).toEqual({ type: 'sellBack', slot: 1, item: 'sunflower' });
   expect(shop.handle(input({ press: 'hop' }))).toBe('close');
+});
+
+function selling() {
+  const world = createWorld(1);
+  world.basket.carrot = { normal: 2, golden: 1 };
+  world.basket.strawberry = { normal: 5, golden: 0 };
+  const sold: string[] = [];
+  const screen = new SellScreen(() => world, (c) => {
+    if (c.type !== 'sell') return;
+    sold.push(c.crop);
+    if (c.crop === 'all') sellBasket(world);
+    else sellOne(world, c.crop);
+  }, 0, () => 'Space');
+  return { world, sold, screen };
+}
+
+test('selling: everything comes first, so two presses still sell it all', () => {
+  const { sold, screen } = selling();
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['all', 'carrot', 'strawberry', 'back']);
+  expect(screen.el.querySelector('[data-id=all]')!.textContent).toContain('150');
+  screen.handle(input({ press: 'do' }));
+  expect(sold).toEqual(['all']);
+  screen.refresh();
+  expect(screen.handle(input()), 'nothing left to sell').toBe('close');
+});
+
+test('selling: one at a time, quickly while Do is held, and never on into the next crop', () => {
+  const { world, sold, screen } = selling();
+  screen.handle(input({ dx: 1 }));
+  screen.handle(input({ press: 'do', held: new Set(['do'] as const) }));
+  screen.refresh();
+  expect(sold).toEqual(['carrot']);
+  for (let i = 0; i < 100; i++) {
+    screen.handle(input({ held: new Set(['do'] as const), seconds: 0.05 }));
+    screen.refresh();
+  }
+  expect(sold).toEqual(['carrot', 'carrot', 'carrot']);
+  expect(world.basket.strawberry.normal).toBe(5);
+  expect(chosen(screen)).toBe('carrot');
+  screen.handle(input({ press: 'do' }));
+  expect(sold).toHaveLength(3);
+  expect(screen.el.querySelector('.wobble')).not.toBeNull();
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+});
+
+test('idea tree: says that what counts is picking, so selling is fine', () => {
+  const world = createWorld(1);
+  const tree = new IdeaTreeScreen(() => world, () => {}, 0);
+  expect(tree.el.querySelector('.detail')!.textContent).toContain(TEXT.pickedSoFar);
+  tree.handle(input({ dx: 1 }));
+  tree.refresh();
+  expect(tree.el.querySelector('.detail')!.textContent).not.toContain(TEXT.pickedSoFar);
 });
 
 test('an empty shop shows a hint to the Idea Tree instead of nothing', () => {
@@ -322,6 +376,7 @@ test('every picture button also has words', () => {
   world.ideas = ['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'];
   const screens = [
     new ShopScreen(() => world, () => {}, 0),
+    selling().screen,
     new IdeaTreeScreen(() => world, () => {}, 0),
     new WardrobeScreen(testAvatar('a'), [], portraits, () => {}),
     new CharacterScreen([], new Set(), portraits, () => {}),

@@ -29,6 +29,8 @@ test('two players, from an empty village to the new neighbour', async ({ page })
 
   await put(page, 0, -1.5, 2.2, NORTH);
   await press(page, 'e');
+  await expect(page.locator('.sell')).toBeVisible();
+  await press(page, 'e');
   await expect.poll(async () => (await world(page)).coins).toBeGreaterThanOrEqual(10);
 
   await change(page, (w) => {

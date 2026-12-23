@@ -126,7 +126,7 @@ test('cycling goes through carrots and whatever is in stock', () => {
   expect(w.players[0]!.held).toBe('carrot');
 });
 
-test('crate sells, shop, tree and wardrobe open menus, open ground gets a wave', () => {
+test('crate, shop, tree and wardrobe open menus, open ground gets a wave', () => {
   const w = village();
   const p = w.players[0]!;
   const doAt = (place: { x: number; z: number }) => {
@@ -134,7 +134,11 @@ test('crate sells, shop, tree and wardrobe open menus, open ground gets a wave',
     return step(w, [{ type: 'do', slot: 0 }]);
   };
   w.basket.carrot.normal = 2;
-  expect(doAt(PLACES.crate)).toContainEqual({ type: 'sold', slot: 0, coins: 10 });
+  expect(doAt(PLACES.crate)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'sell' });
+  expect(w.basket.carrot.normal, 'nothing is sold without choosing').toBe(2);
+  expect(step(w, [{ type: 'sell', slot: 0, crop: 'carrot' }])).toContainEqual({ type: 'sold', slot: 0, coins: 5 });
+  expect(step(w, [{ type: 'sell', slot: 0, crop: 'all' }])).toContainEqual({ type: 'sold', slot: 0, coins: 5 });
+  expect(step(w, [{ type: 'sell', slot: 0, crop: 'all' }])).toEqual([]);
   expect(doAt(PLACES.crate)).toContainEqual({ type: 'waved', slot: 0 });
   expect(doAt(PLACES.shop)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'shop' });
   expect(doAt(PLACES.ideaTree)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'ideas' });
@@ -151,6 +155,16 @@ test('big things can be used from a comfortable distance and along their whole f
     Object.assign(p, { x: PLACES.shop.x + side, z: PLACES.shop.z + 1, facing: Math.PI });
     expect(findTarget(w, 0)).toEqual({ kind: 'shop' });
   }
+});
+
+test('selling strawberries does not undo the way to pumpkins', () => {
+  const w = village();
+  w.ideas = ['sunflower', 'strawberry'];
+  w.deeds.harvestStrawberry = 5;
+  w.basket.strawberry.normal = 5;
+  w.coins = 100;
+  step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);
+  expect(step(w, [{ type: 'buyIdea', slot: 0, id: 'pumpkin' }])).toContainEqual({ type: 'ideaBought', slot: 0, id: 'pumpkin' });
 });
 
 test('leaving removes the player but keeps the character', () => {

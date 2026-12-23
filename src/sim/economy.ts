@@ -1,6 +1,6 @@
 import { CROP_IDS, CROPS, GOLDEN_FACTOR } from '../data/crops';
 import { SPRINKLER_PRICE } from '../data/ideas';
-import type { PaidSeed, World } from './types';
+import type { CropId, PaidSeed, World } from './types';
 
 export type ShopItem = PaidSeed | 'sprinkler';
 
@@ -35,14 +35,28 @@ export function sellBack(world: World, item: ShopItem): boolean {
 export const basketCount = (world: World): number =>
   CROP_IDS.reduce((sum, id) => sum + world.basket[id].normal + world.basket[id].golden, 0);
 
+/** What the whole harvest would earn. */
+export const basketValue = (world: World): number =>
+  CROP_IDS.reduce((sum, id) => sum + (world.basket[id].normal + world.basket[id].golden * GOLDEN_FACTOR) * CROPS[id].sellPrice, 0);
+
+/** What the next one of this crop earns: ordinary ones go first, golden ones are kept longest. */
+export const nextValue = (world: World, id: CropId): number => CROPS[id].sellPrice * (world.basket[id].normal > 0 ? 1 : GOLDEN_FACTOR);
+
+/** Sells a single one and returns the coins earned. */
+export function sellOne(world: World, id: CropId): number {
+  const pile = world.basket[id];
+  if (pile.normal + pile.golden === 0) return 0;
+  const earned = nextValue(world, id);
+  if (pile.normal > 0) pile.normal--;
+  else pile.golden--;
+  world.coins += earned;
+  return earned;
+}
+
 /** Sells the whole harvest and returns the coins earned. */
 export function sellBasket(world: World): number {
-  let earned = 0;
-  for (const id of CROP_IDS) {
-    const { normal, golden } = world.basket[id];
-    earned += (normal + golden * GOLDEN_FACTOR) * CROPS[id].sellPrice;
-    world.basket[id] = { normal: 0, golden: 0 };
-  }
+  const earned = basketValue(world);
+  for (const id of CROP_IDS) world.basket[id] = { normal: 0, golden: 0 };
   world.coins += earned;
   return earned;
 }

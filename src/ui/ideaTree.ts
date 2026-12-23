@@ -75,6 +75,8 @@ export class IdeaTreeScreen implements Screen {
       el('span', done >= idea.count ? 'number good' : 'number', `${done}/${idea.count}`),
       picture(icon('coin')),
       el('span', world.coins >= idea.coins ? 'number good' : 'number', String(idea.coins)),
+      // Children save their fruit for an idea unless this says that picking is what counts.
+      ...(idea.deed.startsWith('harvest') ? [el('span', 'label', TEXT.pickedSoFar)] : []),
     );
   }
 

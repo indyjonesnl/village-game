@@ -27,6 +27,8 @@ export const TEXT = {
   dice: 'Surprise!',
   done: 'Ready!',
   giveBack: 'Give back',
+  sellAll: 'Sell everything',
+  pickedSoFar: 'Picked so far. Selling them is fine!',
   back: 'Back',
   play: 'Play',
   leave: 'Stop playing',

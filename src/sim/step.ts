@@ -1,4 +1,4 @@
-import { buy, sellBack, sellBasket, type ShopItem } from './economy';
+import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
 import { growTiles, harvest, plant, water } from './farming';
 import { buyIdea } from './ideas';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
@@ -14,6 +14,7 @@ export type Command =
   | { type: 'do' | 'hop'; slot: Slot }
   | { type: 'cycle'; slot: Slot; dir: -1 | 1 }
   | { type: 'buy' | 'sellBack'; slot: Slot; item: ShopItem }
+  | { type: 'sell'; slot: Slot; crop: CropId | 'all' }
   | { type: 'buyIdea'; slot: Slot; id: IdeaId }
   | { type: 'saveAvatar'; slot: Slot; avatar: Avatar };
 
@@ -24,7 +25,7 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'shop' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'ideas' | 'wardrobe' }
   | { type: 'greeted'; slot: Slot; villager: string; hint: Hint }
   | { type: 'waved' | 'hopped' | 'wentToBed'; slot: Slot }
   | { type: 'morning' }
@@ -86,7 +87,7 @@ function act(world: World, player: Player): GameEvent[] {
     case 'tile':
       return workTile(world, player, target);
     case 'crate':
-      return [{ type: 'sold', slot, coins: sellBasket(world) }];
+      return [{ type: 'openMenu', slot, menu: 'sell' }];
     case 'shop':
       return [{ type: 'openMenu', slot, menu: 'shop' }];
     case 'ideaTree':
@@ -129,6 +130,10 @@ function run(world: World, command: Command): GameEvent[] {
       return buy(world, command.item) ? [{ type: 'bought', slot, item: command.item }] : [];
     case 'sellBack':
       return sellBack(world, command.item) ? [{ type: 'soldBack', slot, item: command.item }] : [];
+    case 'sell': {
+      const coins = command.crop === 'all' ? sellBasket(world) : sellOne(world, command.crop);
+      return coins > 0 ? [{ type: 'sold', slot, coins }] : [];
+    }
     case 'buyIdea':
       return buyIdea(world, command.id) ? [{ type: 'ideaBought', slot, id: command.id }] : [];
     case 'saveAvatar':

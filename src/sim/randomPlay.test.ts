@@ -42,6 +42,7 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
         else if (roll < 0.93) commands.push({ type: 'cycle', slot, dir: 1 });
         else if (roll < 0.94) commands.push({ type: 'buy', slot, item: pick(['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'] as const) });
         else if (roll < 0.945) commands.push({ type: 'sellBack', slot, item: pick(['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'] as const) });
+        else if (roll < 0.948) commands.push({ type: 'sell', slot, crop: pick([...CROP_IDS, 'all'] as const) });
         else if (roll < 0.95) commands.push({ type: 'buyIdea', slot, id: pick(IDEAS).id });
         else commands.push({ type: 'hop', slot });
       }
@@ -83,6 +84,7 @@ test('patient play reaches every idea and the newcomer', () => {
       if (!w.tiles[i]!.sprinkler) for (let n = 0; n < 3; n++) doAt(x, z);
     }
     doAt(PLACES.crate.x, PLACES.crate.z + 1.2, Math.PI);
+    step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);
     for (let i = 0; i < 1000; i++) step(w, []);
   }
   expect(w.ideas).toHaveLength(IDEAS.length);

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buy, sellBack, sellBasket, shopItems } from './economy';
+import { basketCount, basketValue, buy, sellBack, sellBasket, sellOne, shopItems } from './economy';
 import { createWorld } from './world';
 
 test('selling pays the listed price and three times that for golden', () => {
@@ -8,6 +8,16 @@ test('selling pays the listed price and three times that for golden', () => {
   expect(sellBasket(w)).toBe(25);
   expect(w.coins).toBe(25);
   expect(w.basket.carrot).toEqual({ normal: 0, golden: 0 });
+});
+
+test('selling one takes just that one, ordinary before golden, and leaves the rest', () => {
+  const w = createWorld(1);
+  w.basket.carrot = { normal: 1, golden: 1 };
+  w.basket.strawberry = { normal: 3, golden: 0 };
+  expect(basketValue(w)).toBe(5 + 15 + 75);
+  expect([sellOne(w, 'carrot'), sellOne(w, 'carrot'), sellOne(w, 'carrot')]).toEqual([5, 15, 0]);
+  expect(w.basket.strawberry.normal).toBe(3);
+  expect([w.coins, basketCount(w)]).toEqual([20, 3]);
 });
 
 test('selling an empty basket earns nothing', () => {
