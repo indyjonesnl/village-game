@@ -1,0 +1,229 @@
+import * as THREE from 'three';
+import { ANIMAL_KINDS, MAX_ANIMALS, MAX_FENCES, MAX_GOODS } from '../data/animals';
+import { canFence, cellAhead, fenceAt } from '../sim/fences';
+import type { GameEvent } from '../sim/step';
+import { findTarget } from '../sim/targeting';
+import type { AnimalKind, GoodId, World } from '../sim/types';
+import { instanced } from './crops';
+import { ball, block, cone, paint, pill, ring, Shaper, tube } from './shaper';
+
+/** Tints over the painted model; the first leaves it as it is. */
+const TINTS: Record<AnimalKind, string[]> = {
+  chicken: ['#ffffff', '#ffd79a', '#d99a6c'],
+  bunny: ['#ffffff', '#e3c4a4', '#b9b3c4'],
+  capybara: ['#ffffff', '#ffe0b8', '#dcb7a0'],
+};
+const FOLLOW = 14;
+const JUMP_DISTANCE = 3;
+const HAPPY_SECONDS = 1.1;
+
+const eyes = (s: Shaper<'a'>, x: number, y: number, z: number, r: number) => {
+  for (const side of [-1, 1]) s.add('a', ball(r, 8), '#2f2622', { at: [side * x, y, z] });
+};
+
+/** All animals look towards +z and stand on the ground. */
+const MODELS: Record<AnimalKind, () => THREE.BufferGeometry> = {
+  chicken() {
+    const s = new Shaper<'a'>();
+    s.add('a', ball(0.25), '#ffffff', { at: [0, 0.36, 0], size: [0.92, 0.95, 1.12] });
+    s.add('a', ball(0.155), '#ffffff', { at: [0, 0.66, 0.17] });
+    s.add('a', tube(0.12, 0.2, 0.25), '#ffffff', { at: [0, 0.53, 0.12], turn: [0.25, 0, 0] });
+    for (const i of [-1, 0, 1]) s.add('a', ball(0.05, 8), '#e4572e', { at: [0, 0.82 - Math.abs(i) * 0.02, 0.17 + i * 0.065] });
+    s.add('a', cone(0.05, 0.12, 8), '#f58220', { at: [0, 0.65, 0.36], turn: [Math.PI / 2, 0, 0] });
+    s.add('a', ball(0.04, 8), '#e4572e', { at: [0, 0.57, 0.32], size: [0.8, 1.3, 0.8] });
+    eyes(s, 0.085, 0.69, 0.29, 0.026);
+    for (const side of [-1, 1]) {
+      s.add('a', ball(0.16, 10), '#f1e4d3', { at: [side * 0.22, 0.38, -0.02], size: [0.35, 0.7, 1.1] });
+      s.add('a', tube(0.022, 0.022, 0.18, 6), '#f58220', { at: [side * 0.09, 0.09, 0] });
+      s.add('a', block(0.1, 0.025, 0.14), '#f58220', { at: [side * 0.09, 0.013, 0.03] });
+      s.add('a', ball(0.1, 8), '#f1e4d3', { at: [side * 0.06, 0.52, -0.3], size: [0.5, 1.3, 0.8] });
+    }
+    s.add('a', ball(0.1, 8), '#ffffff', { at: [0, 0.57, -0.3], size: [0.5, 1.4, 0.8] });
+    return s.geometry('a');
+  },
+  bunny() {
+    const s = new Shaper<'a'>();
+    s.add('a', ball(0.25), '#f4ece4', { at: [0, 0.27, -0.05], size: [0.95, 0.95, 1.2] });
+    s.add('a', ball(0.2), '#f4ece4', { at: [0, 0.52, 0.2] });
+    for (const side of [-1, 1]) {
+      s.add('a', pill(0.055, 0.26), '#f4ece4', { at: [side * 0.09, 0.83, 0.13], turn: [-0.15, 0, -side * 0.18] });
+      s.add('a', pill(0.03, 0.2), '#ffb3c6', { at: [side * 0.092, 0.83, 0.17], turn: [-0.15, 0, -side * 0.18] });
+      s.add('a', ball(0.075, 8), '#ffffff', { at: [side * 0.12, 0.07, 0.18], size: [0.8, 0.8, 1.5] });
+      s.add('a', ball(0.12, 10), '#f4ece4', { at: [side * 0.17, 0.15, -0.12], size: [0.7, 1, 1.4] });
+      s.add('a', ball(0.045, 8), '#ffc9d6', { at: [side * 0.13, 0.47, 0.34], size: [1, 0.7, 0.5] });
+    }
+    s.add('a', ball(0.11, 10), '#ffffff', { at: [0, 0.3, -0.37] });
+    s.add('a', ball(0.03, 8), '#ff8fab', { at: [0, 0.5, 0.4] });
+    eyes(s, 0.09, 0.56, 0.365, 0.03);
+    return s.geometry('a');
+  },
+  capybara() {
+    const s = new Shaper<'a'>();
+    s.add('a', pill(0.34, 0.5), '#b07a4a', { at: [0, 0.52, -0.12], turn: [Math.PI / 2, 0, 0] });
+    s.add('a', pill(0.2, 0.22), '#b07a4a', { at: [0, 0.82, 0.52], turn: [Math.PI / 2, 0, 0], size: [1.1, 1, 1.05] });
+    s.add('a', ball(0.17), '#94633a', { at: [0, 0.78, 0.76], size: [1, 0.95, 0.7] });
+    for (const side of [-1, 1]) {
+      s.add('a', ball(0.065, 8), '#7d4f2b', { at: [side * 0.16, 1.01, 0.36], size: [0.9, 1, 0.6] });
+      s.add('a', ball(0.022, 6), '#3a2a1e', { at: [side * 0.06, 0.84, 0.875] });
+      for (const z of [-0.38, 0.2]) s.add('a', tube(0.09, 0.08, 0.28, 10), '#94633a', { at: [side * 0.19, 0.14, z] });
+    }
+    s.add('a', ring(0.05, 0.01, Math.PI), '#3a2a1e', { at: [0, 0.76, 0.875], turn: [0, 0, Math.PI] });
+    eyes(s, 0.17, 0.91, 0.58, 0.035);
+    // Capybaras are so calm that an orange stays on their head.
+    s.add('a', ball(0.1, 12), '#f58220', { at: [0, 1.1, 0.47] });
+    s.add('a', ball(0.045, 6), '#5aa845', { at: [0.03, 1.2, 0.47], size: [1.4, 0.4, 0.8] });
+    return s.geometry('a');
+  },
+};
+
+const GOOD_MODELS: Record<GoodId, () => THREE.BufferGeometry> = {
+  egg: () => new Shaper<'g'>().add('g', ball(0.13, 12), '#fff6e4', { at: [0, 0.16, 0], size: [1, 1.3, 1] }).geometry('g'),
+  wool() {
+    const s = new Shaper<'g'>().add('g', ball(0.15, 10), '#ffffff', { at: [0, 0.16, 0] });
+    for (let i = 0; i < 6; i++) s.add('g', ball(0.1, 8), '#f3ecff', { at: [Math.sin(i * 1.05) * 0.14, 0.15 + (i % 2) * 0.07, Math.cos(i * 1.05) * 0.14] });
+    return s.geometry('g');
+  },
+};
+const WHITE = new THREE.Color('#ffffff');
+const GOLD = new THREE.Color('#ffc21a');
+
+interface Shown {
+  x: number;
+  z: number;
+  y: number;
+  facing: number;
+  happy: number;
+}
+
+/** Animals, their gifts, and fences. */
+export class AnimalView {
+  readonly group = new THREE.Group();
+  private readonly animals = new Map<AnimalKind, THREE.InstancedMesh>();
+  private readonly goods = new Map<GoodId, THREE.InstancedMesh>();
+  private readonly posts: THREE.InstancedMesh;
+  private readonly rails: THREE.InstancedMesh;
+  /** Where the next piece would go. */
+  private readonly ghosts: THREE.InstancedMesh;
+  private readonly shown = new Map<number, Shown>();
+  private readonly at = new THREE.Object3D();
+  private readonly tint = new THREE.Color();
+  private fences: World['fences'] | null = null;
+  private fenceCount = -1;
+
+  constructor() {
+    for (const kind of ANIMAL_KINDS) this.animals.set(kind, instanced(MODELS[kind](), paint, MAX_ANIMALS));
+    for (const id of ['egg', 'wool'] as const) this.goods.set(id, instanced(GOOD_MODELS[id](), paint, MAX_GOODS));
+    const post = () => new Shaper<'p'>().add('p', block(0.15, 0.62, 0.15), '#dba768', { at: [0, 0.31, 0] }).add('p', cone(0.11, 0.13, 4), '#c98a4b', { at: [0, 0.68, 0], turn: [0, Math.PI / 4, 0] });
+    this.posts = instanced(post().geometry('p'), paint, MAX_FENCES);
+    const rail = new Shaper<'r'>();
+    for (const y of [0.24, 0.48]) rail.add('r', block(1, 0.09, 0.06), '#c98a4b', { at: [0, y, 0] });
+    this.rails = instanced(rail.geometry('r'), paint, MAX_FENCES * 4);
+    const ghost = post();
+    for (const y of [0.24, 0.48]) ghost.add('p', block(0.7, 0.09, 0.06), '#c98a4b', { at: [0, y, 0] });
+    this.ghosts = instanced(ghost.geometry('p'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }), 2);
+    this.ghosts.castShadow = false;
+    this.group.add(...this.animals.values(), ...this.goods.values(), this.posts, this.rails, this.ghosts);
+  }
+
+  onEvent(event: GameEvent): void {
+    if (event.type !== 'petted' && event.type !== 'fed' && event.type !== 'animalComes') return;
+    const animal = this.shown.get(event.animal);
+    if (animal) animal.happy = HAPPY_SECONDS;
+  }
+
+  private put(mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn: [number, number, number], size: [number, number, number] = [1, 1, 1]): void {
+    this.at.position.set(x, y, z);
+    this.at.rotation.set(...turn, 'YXZ');
+    this.at.scale.set(...size);
+    this.at.updateMatrix();
+    mesh.setMatrixAt(mesh.count++, this.at.matrix);
+  }
+
+  private finish(meshes: Iterable<THREE.InstancedMesh>): void {
+    for (const mesh of meshes) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  update(world: World, time: number, seconds: number): void {
+    this.updateAnimals(world, time, seconds);
+    for (const mesh of this.goods.values()) mesh.count = 0;
+    world.goods.forEach((good, i) => {
+      const mesh = this.goods.get(good.id)!;
+      mesh.setColorAt(mesh.count, good.golden ? GOLD : WHITE);
+      this.put(mesh, good.x, Math.abs(Math.sin(time * 2.5 + i)) * 0.07, good.z, [0, time * 0.8 + i, 0]);
+    });
+    this.finish(this.goods.values());
+    this.updateFences(world);
+    this.ghosts.count = 0;
+    for (const player of world.players) {
+      const target = player.held === 'fence' && !player.inBed ? findTarget(world, player.slot) : null;
+      if (target?.kind !== 'fence' || target.action !== 'place') continue;
+      const { gx, gz } = cellAhead(player);
+      if (canFence(world, gx, gz)) this.put(this.ghosts, gx, Math.sin(time * 4) * 0.03, gz, [0, this.ghostTurn(world, gx, gz), 0]);
+    }
+    this.finish([this.ghosts]);
+  }
+
+  private ghostTurn(world: World, gx: number, gz: number): number {
+    return fenceAt(world, gx, gz - 1) || fenceAt(world, gx, gz + 1) ? Math.PI / 2 : 0;
+  }
+
+  private updateAnimals(world: World, time: number, seconds: number): void {
+    for (const mesh of this.animals.values()) mesh.count = 0;
+    for (const id of this.shown.keys()) if (!world.animals.some((a) => a.id === id)) this.shown.delete(id);
+    for (const a of world.animals) {
+      let s = this.shown.get(a.id);
+      if (!s || Math.hypot(a.x - s.x, a.z - s.z) > JUMP_DISTANCE) {
+        s = { x: a.x, z: a.z, y: 0, facing: a.facing, happy: s?.happy ?? 0 };
+        this.shown.set(a.id, s);
+      }
+      const gap = Math.hypot(a.x - s.x, a.z - s.z);
+      const share = 1 - Math.exp(-FOLLOW * seconds);
+      s.x += (a.x - s.x) * share;
+      s.z += (a.z - s.z) * share;
+      const turn = a.facing - s.facing;
+      s.facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-8 * seconds));
+      const overFence = fenceAt(world, Math.round(s.x), Math.round(s.z)) ? 0.75 : 0;
+      s.y += (overFence - s.y) * (1 - Math.exp(-12 * seconds));
+      s.happy = Math.max(0, s.happy - seconds);
+      const mesh = this.animals.get(a.kind)!;
+      mesh.setColorAt(mesh.count, this.tint.set(TINTS[a.kind][a.color] ?? '#ffffff'));
+      const own = time + a.id * 1.7;
+      let [lift, nod, sway] = [0, 0, 0];
+      if (gap > 0.012) {
+        lift = Math.abs(Math.sin(own * (a.kind === 'bunny' ? 8 : 11))) * { chicken: 0.04, bunny: 0.24, capybara: 0.03 }[a.kind];
+        sway = a.kind === 'bunny' ? 0 : Math.sin(own * 11) * (a.kind === 'chicken' ? 0.14 : 0.04);
+      } else if (a.kind === 'chicken') nod = Math.max(0, Math.sin(own * 0.9) - 0.75) * (2 + Math.sin(own * 14));
+      else if (a.kind === 'bunny') nod = Math.sin(own * 1.3) * 0.05;
+      if (s.happy > 0) lift += Math.abs(Math.sin((s.happy / HAPPY_SECONDS) * Math.PI * 2)) * (a.kind === 'capybara' ? 0.15 : 0.35);
+      const breathe = 1 + Math.sin(own * 2.2) * 0.015;
+      this.put(mesh, s.x, s.y + lift, s.z, [nod, s.facing, sway], [1, breathe, 1]);
+    }
+    this.finish(this.animals.values());
+  }
+
+  /** Fences seldom change, so they are only laid out again when they do. */
+  private updateFences(world: World): void {
+    if (world.fences === this.fences && world.fences.length === this.fenceCount) return;
+    this.fences = world.fences;
+    this.fenceCount = world.fences.length;
+    this.posts.count = 0;
+    this.rails.count = 0;
+    const has = new Set(world.fences.map((f) => `${f.gx},${f.gz}`));
+    const at = (gx: number, gz: number) => has.has(`${gx},${gz}`);
+    for (const { gx, gz } of world.fences) {
+      this.put(this.posts, gx, 0, gz, [0, 0, 0]);
+      if (at(gx + 1, gz)) this.put(this.rails, gx + 0.5, 0, gz, [0, 0, 0]);
+      if (at(gx, gz + 1)) this.put(this.rails, gx, 0, gz + 0.5, [0, Math.PI / 2, 0]);
+      // Animals cannot slip through a diagonal, so it is joined as well.
+      for (const side of [-1, 1])
+        if (at(gx + side, gz + 1) && !at(gx + side, gz) && !at(gx, gz + 1))
+          this.put(this.rails, gx + side / 2, 0, gz + 0.5, [0, (-side * Math.PI) / 4, 0], [Math.SQRT2, 1, 1]);
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([x, z]) => at(gx + x!, gz + z!))) this.put(this.rails, gx, 0, gz, [0, 0, 0], [0.7, 1, 1]);
+    }
+    this.finish([this.posts, this.rails]);
+  }
+}

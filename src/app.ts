@@ -12,6 +12,8 @@ import type { Settings } from './settings';
 import type { GameEvent } from './sim/step';
 import type { Avatar, Slot, World } from './sim/types';
 import { createWorld } from './sim/world';
+import { AnimalCard } from './ui/animalCard';
+import { AnimalStoreScreen } from './ui/animalStore';
 import { CharacterScreen } from './ui/characters';
 import { ControlsScreen } from './ui/controls';
 import { el, picture } from './ui/dom';
@@ -41,7 +43,7 @@ interface Options {
 
 const SLOTS: Slot[] = [0, 1];
 /** Worth saving at once. */
-const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning']);
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned']);
 
 /** One player's part of the screen: what they see, and the menu they have open. */
 class Half {
@@ -396,6 +398,10 @@ export class App {
       if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
       if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
       if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard(['home', 'heart'], 'newFriend'));
+      if (event.type === 'animalBought') {
+        const name = this.world.animals.find((a) => a.id === event.animal)?.name;
+        this.halves.get(event.slot)?.hud.showCard([event.kind, 'heart'], 'newAnimal', name);
+      }
       if (event.type !== 'openMenu') continue;
       const half = this.halves.get(event.slot);
       const world = () => this.world;
@@ -403,6 +409,8 @@ export class App {
       const send = (command: Parameters<Game['send']>[0]) => this.game.send(command);
       if (event.menu === 'sell') half?.open(new SellScreen(world, send, event.slot, back));
       if (event.menu === 'shop') half?.open(new ShopScreen(world, send, event.slot, back));
+      if (event.menu === 'animalStore') half?.open(new AnimalStoreScreen(world, send, event.slot, back));
+      if (event.menu === 'animal') half?.open(new AnimalCard(world, send, event.slot, event.animal, back));
       if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot, back));
       if (event.menu === 'wardrobe') this.openWardrobe(event.slot);
     }

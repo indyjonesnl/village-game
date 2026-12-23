@@ -1,0 +1,85 @@
+import { ANIMAL_NAMES, ANIMALS } from '../data/animals';
+import { CROP_IDS } from '../data/crops';
+import { TEXT } from '../data/en';
+import { animalById } from '../sim/animals';
+import type { Command } from '../sim/step';
+import type { CropId, Slot, World } from '../sim/types';
+import { el, picture, setText } from './dom';
+import { icon } from './icons';
+import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+
+/** One animal: feed it, take it along, or find it another name. */
+export class AnimalCard implements Screen {
+  readonly el: HTMLElement;
+  private readonly grid = new MenuGrid([], 4);
+  private readonly name = el('span', 'number');
+  private readonly hearts = el('span', 'hearts');
+  private shown = '';
+  private sure = false;
+  private leaving = false;
+
+  constructor(
+    private readonly world: () => World,
+    private readonly send: (command: Command) => void,
+    private readonly slot: Slot,
+    private readonly id: number,
+    private readonly backButton: () => string = () => '',
+  ) {
+    const animal = animalById(world(), id);
+    this.el = el('div', 'panel animal-card', el('div', 'heading', animal ? picture(icon(animal.kind)) : null, this.name, this.hearts), this.grid.el);
+    this.grid.onClick = (item) => this.choose(item);
+    this.refresh();
+  }
+
+  refresh(): void {
+    const world = this.world();
+    const animal = animalById(world, this.id);
+    if (!animal) return;
+    const food = animal.fed ? [] : CROP_IDS.filter((crop) => world.basket[crop].normal > 0);
+    const state = JSON.stringify([animal.name, animal.petted, animal.fed, food.map((crop) => world.basket[crop].normal), this.sure]);
+    if (state === this.shown) return;
+    this.shown = state;
+    setText(this.name, animal.name);
+    this.hearts.replaceChildren(...Array.from({ length: Number(animal.petted) + animal.fed }, () => picture(icon('heart'))));
+    const { favourite } = ANIMALS[animal.kind];
+    this.grid.setItems([
+      { id: 'come', icon: 'come', label: TEXT.come, enabled: true },
+      ...food.map((crop): MenuItem => ({
+        id: crop,
+        icon: crop,
+        label: TEXT[crop],
+        enabled: true,
+        extra: el('div', 'facts', el('span', 'stock', String(world.basket[crop].normal)), crop === favourite ? picture(icon('heart'), 'icon gives') : null),
+      })),
+      { id: 'name', icon: 'dice', label: TEXT.otherName, enabled: true },
+      { id: 'giveBack', icon: this.sure ? 'sad' : 'giveBack', label: this.sure ? TEXT.giveBackSure : TEXT.giveBack, enabled: true },
+      backItem(this.backButton()),
+    ]);
+  }
+
+  private choose(id: string): void {
+    const { slot, id: animal } = this;
+    if (id === 'giveBack' && !this.sure) {
+      this.sure = true;
+      return this.refresh();
+    }
+    if (id === 'giveBack') this.send({ type: 'returnAnimal', slot, animal });
+    else if (id === 'come') this.send({ type: 'come', slot, animal });
+    else if (id === 'name') {
+      this.sure = false;
+      const names = ANIMAL_NAMES.filter((name) => !this.world().animals.some((a) => a.name === name));
+      this.send({ type: 'rename', slot, animal, name: names[Math.floor(Math.random() * names.length)]! });
+      return;
+    } else if (id !== 'back') this.send({ type: 'feed', slot, animal, crop: id as CropId });
+    this.leaving = true;
+  }
+
+  handle(input: MenuInput): 'stay' | 'close' {
+    if (input.pressed.has('hop')) return 'close';
+    if (!this.leaving && !animalById(this.world(), this.id)) return 'close';
+    if (input.dx || input.dz) this.sure = false;
+    this.grid.move(input.dx, input.dz);
+    if (input.pressed.has('do')) this.choose(this.grid.current!.id);
+    return this.leaving ? 'close' : 'stay';
+  }
+}

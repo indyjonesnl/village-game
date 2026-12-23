@@ -6,7 +6,7 @@ import type { SlotInput } from '../input/manager';
 import { Settings } from '../settings';
 import { testAvatar } from '../sim/testing';
 import { sellBasket, sellOne } from '../sim/economy';
-import type { Command } from '../sim/step';
+import { type Command, step } from '../sim/step';
 import type { Avatar } from '../sim/types';
 import { createWorld } from '../sim/world';
 import { CharacterScreen } from './characters';
@@ -14,6 +14,8 @@ import { ControlsScreen } from './controls';
 import { IdeaTreeScreen } from './ideaTree';
 import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
 import { PauseScreen } from './pause';
+import { AnimalCard } from './animalCard';
+import { AnimalStoreScreen } from './animalStore';
 import { SellScreen } from './sell';
 import { ShopScreen } from './shop';
 import { TitleScreen } from './title';
@@ -100,6 +102,80 @@ function selling() {
   }, 0, () => 'Space');
   return { world, sold, screen };
 }
+
+/** Screens whose commands really happen. */
+function store() {
+  const world = createWorld(1);
+  world.arrival = 'done';
+  world.coins = 320;
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  const screen = new AnimalStoreScreen(() => world, (c) => step(world, [c]), 0, () => 'Space');
+  return { world, screen };
+}
+function card() {
+  const made = store();
+  step(made.world, [{ type: 'buyAnimal', slot: 0, kind: 'chicken' }]);
+  made.world.animals[0]!.follow = null;
+  made.world.basket.sunflower.normal = 2;
+  made.world.basket.tomato.golden = 1;
+  const screen = new AnimalCard(() => made.world, (c) => step(made.world, [c]), 0, 1, () => 'Space');
+  return { world: made.world, screen };
+}
+const choose = (screen: { el: HTMLElement; handle: (i: MenuInput) => 'stay' | 'close' }, id: string) => {
+  buttons(screen.el).find((b) => b.dataset.id === id)!.click();
+  return screen.handle(input());
+};
+
+test('animal store: buying an animal closes the menu, so the new friend can be seen', () => {
+  const { world, screen } = store();
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['chicken', 'bunny', 'capybara', 'fence', 'giveBack', 'back']);
+  expect(choose(screen, 'capybara'), 'too expensive').toBe('stay');
+  expect(world.animals).toHaveLength(0);
+  expect(choose(screen, 'chicken')).toBe('close');
+  expect([world.animals.length, world.coins]).toEqual([1, 220]);
+});
+
+test('animal store: holding do keeps buying fences, and they can be given back', () => {
+  const { world, screen } = store();
+  screen.handle(input({ dz: 1 }));
+  expect(chosen(screen)).toBe('fence');
+  screen.handle(input({ press: 'do', held: new Set(['do'] as const) }));
+  for (let i = 0; i < 20; i++) {
+    screen.handle(input({ held: new Set(['do'] as const), seconds: 0.1 }));
+    screen.refresh();
+  }
+  expect(world.fencePieces).toBeGreaterThan(8);
+  const pieces = world.fencePieces;
+  choose(screen, 'giveBack');
+  expect(world.fencePieces).toBe(pieces - 1);
+});
+
+test('animal card: feed what is in the basket, never the golden ones', () => {
+  const { world, screen } = card();
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['come', 'sunflower', 'name', 'giveBack', 'back']);
+  expect(screen.el.textContent).toContain(world.animals[0]!.name);
+  expect(choose(screen, 'sunflower')).toBe('close');
+  expect([world.animals[0]!.fed, world.basket.sunflower.normal]).toEqual([2, 1]);
+});
+
+test('animal card: another name, come along, and giving back asks twice', () => {
+  const { world, screen } = card();
+  const before = world.animals[0]!.name;
+  expect(choose(screen, 'name')).toBe('stay');
+  expect(world.animals[0]!.name).not.toBe(before);
+  choose(screen, 'giveBack');
+  expect(world.animals).toHaveLength(1);
+  screen.handle(input({ dx: 1 }));
+  choose(screen, 'giveBack');
+  expect(world.animals, 'looking elsewhere forgets the first press').toHaveLength(1);
+  expect(choose(screen, 'giveBack')).toBe('close');
+  expect(world.animals).toHaveLength(0);
+  const other = card();
+  expect(choose(other.screen, 'come')).toBe('close');
+  expect(other.world.animals[0]!.follow).toBe(0);
+  other.world.animals = [];
+  expect(other.screen.handle(input()), 'the animal is gone').toBe('close');
+});
 
 test('selling: everything comes first, so two presses still sell it all', () => {
   const { sold, screen } = selling();
@@ -377,6 +453,8 @@ test('every picture button also has words', () => {
   const screens = [
     new ShopScreen(() => world, () => {}, 0),
     selling().screen,
+    store().screen,
+    card().screen,
     new IdeaTreeScreen(() => world, () => {}, 0),
     new WardrobeScreen(testAvatar('a'), [], portraits, () => {}),
     new CharacterScreen([], new Set(), portraits, () => {}),

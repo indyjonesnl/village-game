@@ -9,7 +9,7 @@ export type Obstacle =
   | { kind: 'circle'; x: number; z: number; r: number };
 
 /** The village is a square from -BOUND to BOUND, in metres. The camera looks towards -z. */
-export const BOUND = 19;
+export const BOUND = 24;
 export const TILE = 1.5;
 /** The corner of the first field. Larger fields also grow to the left and towards the camera. */
 export const FIELD_ORIGIN: Point = { x: -9, z: -2 };
@@ -28,6 +28,8 @@ export const HOUSES: { id: HouseId; x: number; z: number; w: number; d: number }
   { id: 'newcomer', x: 5, z: 10, w: 4.5, d: 4 },
 ];
 export const SHOP = { x: 6, z: -8, w: 6, d: 4 };
+/** Run by the newcomer, so it opens when that house is lived in. */
+export const ANIMAL_STORE = { x: 5, z: -0.5, w: 5, d: 3 };
 export const POND = { x: -15, z: 15.5, r: 2.4 };
 export const PATH_WIDTH = 1.5;
 export const LAMPS: [number, number][] = [[2, -3], [8.2, 1.6], [-1.6, 9], [-14.8, -2.2], [8.4, 14.8], [1.6, 5]];
@@ -42,6 +44,7 @@ export const PLACES = {
   ideaTree: { x: -1, z: -9 },
   bed: { x: -11.6, z: -5.6 },
   wardrobe: { x: -8.4, z: -6.6 },
+  animalStore: { x: 5, z: 1.6 },
   emptyHouse: { x: 5, z: 13 },
   spawn0: { x: 0, z: -2 },
   spawn1: { x: 1.5, z: -2 },
@@ -50,6 +53,7 @@ export const PLACES = {
 export const OBSTACLES: Obstacle[] = [
   ...HOUSES.map(({ x, z, w, d }) => ({ kind: 'box' as const, x, z, w, d })),
   { kind: 'box', ...SHOP },
+  { kind: 'box', ...ANIMAL_STORE },
   { kind: 'box', ...PLACES.bed, w: 1.2, d: 1.8 },
   { kind: 'box', ...PLACES.wardrobe, w: 1.2, d: 0.6 },
   { kind: 'circle', ...PLACES.crate, r: 0.6 },
@@ -58,12 +62,14 @@ export const OBSTACLES: Obstacle[] = [
   ...TREES.map((tree) => ({ kind: 'circle' as const, ...tree, r: 0.5 })),
 ];
 
+/** The spot in front of the animal store. */
+export const STORE_SPOT = 11;
 /** Where villagers stroll. Neighbours are joined by straight, clear paths. */
 export const SPOTS: (Point & { next: number[] })[] = [
   { x: 6, z: -4.4, next: [1, 4] },
   { x: 0, z: -4, next: [0, 2, 7] },
-  { x: 0, z: 4, next: [1, 3, 5] },
-  { x: 10, z: 3, next: [2, 4, 6] },
+  { x: 0, z: 4, next: [1, 3, 5, STORE_SPOT] },
+  { x: 10, z: 3, next: [2, 4, 6, STORE_SPOT] },
   { x: 10, z: -4, next: [0, 3] },
   { x: 0, z: 14, next: [2, 6, 10] },
   { x: 10, z: 14, next: [3, 5] },
@@ -71,4 +77,18 @@ export const SPOTS: (Point & { next: number[] })[] = [
   { x: -13.4, z: -3.2, next: [7, 9] },
   { x: -13.4, z: 11.4, next: [8, 10] },
   { x: -6, z: 11.4, next: [5, 9] },
+  { x: 5, z: 2.1, next: [2, 3] },
 ];
+
+/** How far a point is from the middle of the nearest path. */
+export function pathDistance(x: number, z: number): number {
+  let nearest = Infinity;
+  for (const from of SPOTS)
+    for (const n of from.next) {
+      const to = SPOTS[n]!;
+      const [dx, dz] = [to.x - from.x, to.z - from.z];
+      const t = Math.max(0, Math.min(1, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz)));
+      nearest = Math.min(nearest, Math.hypot(from.x + dx * t - x, from.z + dz * t - z));
+    }
+  return nearest;
+}

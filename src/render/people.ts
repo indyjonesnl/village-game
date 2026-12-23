@@ -33,9 +33,9 @@ export class People {
       case 'planted': return player(event.slot, 'plant', 0.45);
       case 'watered': return player(event.slot, 'water', 0.8);
       case 'harvested': return player(event.slot, 'harvest', 0.7);
-      case 'sprinklerPlaced': case 'sprinklerPicked': return player(event.slot, 'plant', 0.45);
-      case 'sold': case 'ideaBought': return player(event.slot, 'cheer', 0.9);
-      case 'waved': return player(event.slot, 'wave', 1.1);
+      case 'sprinklerPlaced': case 'sprinklerPicked': case 'fencePlaced': case 'fencePicked': case 'petted': case 'fed': return player(event.slot, 'plant', 0.45);
+      case 'sold': case 'ideaBought': case 'animalBought': return player(event.slot, 'cheer', 0.9);
+      case 'waved': case 'animalStays': case 'animalComes': return player(event.slot, 'wave', 1.1);
       case 'greeted':
         player(event.slot, 'wave', 0.9);
         return this.act(`villager-${event.villager}`, 'wave', 1.4);

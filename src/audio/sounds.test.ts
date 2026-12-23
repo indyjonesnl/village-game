@@ -11,6 +11,10 @@ const EVENTS: GameEvent[] = [
   { type: 'ideaBought', slot: 0, id: 'bigCan' }, { type: 'sprinklerPlaced', slot: 0, tile: 0 }, { type: 'sprinklerPicked', slot: 0, tile: 0 },
   { type: 'openMenu', slot: 0, menu: 'shop' }, { type: 'greeted', slot: 0, villager: 'child', hint: 'sell' },
   { type: 'waved', slot: 0 }, { type: 'hopped', slot: 0 }, { type: 'wentToBed', slot: 0 }, { type: 'morning' },
+  { type: 'animalBought', slot: 0, animal: 1, kind: 'chicken' }, { type: 'petted', slot: 0, animal: 1, kind: 'bunny' }, { type: 'petted', slot: 0, animal: 1, kind: 'capybara' },
+  { type: 'fed', slot: 0, animal: 1, kind: 'bunny', favourite: true }, { type: 'animalComes', slot: 0, animal: 1, kind: 'bunny' },
+  { type: 'animalStays', slot: 0, animal: 1, kind: 'bunny' }, { type: 'animalReturned', slot: 0, animal: 1, kind: 'bunny' },
+  { type: 'fencePlaced', slot: 0, gx: 0, gz: 0 }, { type: 'fencePicked', slot: 0, gx: 0, gz: 0 }, { type: 'collected', slot: 0, good: 'egg', golden: false, x: 0, z: 0 },
   { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
 ];
 

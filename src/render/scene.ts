@@ -3,6 +3,7 @@ import { PLACES } from '../data/layout';
 import type { DrawTarget } from '../game';
 import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
+import { AnimalView } from './animals';
 import { FieldView } from './crops';
 import { daylight } from './daylight';
 import { Effects } from './effects';
@@ -27,6 +28,7 @@ export class VillageScene implements DrawTarget {
   private quality: Quality = 2;
   private world: World | null = null;
   private readonly field = new FieldView();
+  private readonly animals = new AnimalView();
   private readonly props = new Props();
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.4);
   private readonly sky = new THREE.HemisphereLight('#ffffff', '#9ac47a', 1.6);
@@ -47,17 +49,18 @@ export class VillageScene implements DrawTarget {
     this.sun.position.set(-14, 26, 16);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 70 });
+    Object.assign(this.sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.field.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.field.group, this.animals.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
 
   onEvent(event: GameEvent): void {
     this.people.onEvent(event);
+    this.animals.onEvent(event);
     if (this.world) this.effects.onEvent(event, this.world);
     if (event.type === 'villagerArrived') this.celebrating = true;
   }
@@ -95,6 +98,7 @@ export class VillageScene implements DrawTarget {
     this.sky.intensity = 1.6 * light.strength + 0.15;
     this.props.update(world, this.time, light.lamps);
     this.field.update(world, this.time);
+    this.animals.update(world, this.time, seconds);
     this.people.update(world, seconds);
     if (this.celebrating) {
       // The newcomer exists only now, after the characters were updated.

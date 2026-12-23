@@ -2,7 +2,11 @@ export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
 export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler';
-export type Held = CropId | 'sprinkler';
+export type GoodId = 'egg' | 'wool';
+/** Everything that goes in the basket. */
+export type ProductId = CropId | GoodId;
+export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
+export type Held = CropId | 'sprinkler' | 'fence';
 export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat';
 
 export interface Crop {
@@ -55,6 +59,8 @@ export interface Player {
   hopTicks: number;
   held: Held;
   inBed: boolean;
+  /** The last place where this player changed a fence, so holding the button does not undo it. */
+  fenceCell: string;
   moving: boolean;
 }
 
@@ -68,6 +74,40 @@ export interface Villager {
   waitTicks: number;
 }
 
+/** A fence piece fills one square metre around whole coordinates. */
+export interface Fence {
+  gx: number;
+  gz: number;
+}
+
+export interface Animal {
+  id: number;
+  kind: AnimalKind;
+  name: string;
+  color: number;
+  x: number;
+  z: number;
+  facing: number;
+  goalX: number;
+  goalZ: number;
+  waitTicks: number;
+  /** The player it walks along with. */
+  follow: Slot | null;
+  /** Today's care: 1 is fed, 2 is fed with its favourite. */
+  petted: boolean;
+  fed: 0 | 1 | 2;
+  /** Mornings since it last gave something. */
+  days: number;
+}
+
+/** An egg or some wool, waiting on the grass. */
+export interface Good {
+  id: GoodId;
+  golden: boolean;
+  x: number;
+  z: number;
+}
+
 /** The whole village. Plain data, so it can be saved as JSON. */
 export interface World {
   rng: number;
@@ -78,7 +118,7 @@ export interface World {
   coins: number;
   seeds: Record<PaidSeed, number>;
   sprinklers: number;
-  basket: Record<CropId, { normal: number; golden: number }>;
+  basket: Record<ProductId, { normal: number; golden: number }>;
   tiles: Tile[];
   deeds: Deeds;
   ideas: IdeaId[];
@@ -88,4 +128,9 @@ export interface World {
   avatars: Avatar[];
   players: Player[];
   villagers: Villager[];
+  animals: Animal[];
+  fences: Fence[];
+  /** Pieces not placed yet. */
+  fencePieces: number;
+  goods: Good[];
 }

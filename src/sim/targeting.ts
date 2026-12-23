@@ -1,13 +1,16 @@
-import { PLACES, type Point, SHOP, tileCenter } from '../data/layout';
-import { basketCount } from './economy';
+import { ANIMAL_STORE, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
+import { basketCount, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
+import { canFence, cellAhead, fenceAt } from './fences';
 import { playerAt } from './players';
 import type { Player, Slot, World } from './types';
 
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'ideaTree' | 'bed' | 'wardrobe' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'ideaTree' | 'bed' | 'wardrobe' }
+  | { kind: 'fence'; gx: number; gz: number; action: 'place' | 'pick' }
+  | { kind: 'animal'; id: number; action: 'pet' | 'card' | 'stay' }
   | { kind: 'villager'; id: string }
   | null;
 
@@ -18,11 +21,13 @@ const UNDERFOOT = 0.6;
 /** Half the length of the shop counter. */
 const COUNTER = 2.4;
 const TRUNK = 0.8;
+/** Followers walk behind, so they may be called from any side. */
+const FOLLOWER_REACH = 3.2;
 
 function tileAction(world: World, player: Player, index: number): TileAction | null {
   const tile = world.tiles[index]!;
   if (tile.sprinkler) return 'pickSprinkler';
-  if (!tile.crop) return player.held === 'sprinkler' ? 'placeSprinkler' : 'plant';
+  if (!tile.crop) return player.held === 'fence' ? null : player.held === 'sprinkler' ? 'placeSprinkler' : 'plant';
   if (isRipe(tile.crop)) return 'harvest';
   return canWater(world, index) ? 'water' : null;
 }
@@ -51,16 +56,27 @@ export function findTarget(world: World, slot: Slot): Target {
     best = target;
     bestScore = value + penalty;
   };
+  if (basketCount(world) > 0) consider({ kind: 'crate' }, PLACES.crate);
+  consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
+  if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
+  // Measured from the bark, not from the middle of the thick trunk.
+  consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
+  for (const kind of ['bed', 'wardrobe'] as const) consider({ kind }, PLACES[kind]);
+  const follower = world.animals.find((a) => a.follow === slot && Math.hypot(a.x - player.x, a.z - player.z) < FOLLOWER_REACH);
+  if (player.held === 'fence' && !best) {
+    // Building comes before gardening and petting, but a friend can always be told to stay.
+    if (follower) return { kind: 'animal', id: follower.id, action: 'stay' };
+    const cell = cellAhead(player);
+    if (fenceAt(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'pick' };
+    if (world.fencePieces > 0 && canFence(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'place' };
+  }
   world.tiles.forEach((tile, index) => {
     const action = tileAction(world, player, index);
     // Picking up a sprinkler comes last, so busy button pressing does not undo it.
     if (action) consider({ kind: 'tile', index, action }, tileCenter(tile), action === 'pickSprinkler' ? REACH * 2 : 0);
   });
-  if (basketCount(world) > 0) consider({ kind: 'crate' }, PLACES.crate);
-  consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
-  // Measured from the bark, not from the middle of the thick trunk.
-  consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
-  for (const kind of ['bed', 'wardrobe'] as const) consider({ kind }, PLACES[kind]);
   for (const villager of world.villagers) consider({ kind: 'villager', id: villager.id }, villager, 0.5);
+  for (const a of world.animals) if (a.follow === null) consider({ kind: 'animal', id: a.id, action: a.petted ? 'card' : 'pet' }, a, 0.3);
+  if (!best && follower) return { kind: 'animal', id: follower.id, action: 'stay' };
   return best;
 }

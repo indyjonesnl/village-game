@@ -98,3 +98,29 @@ test('a present waits after three real days away', () => {
   expect(coinsAfter(2 * DAY_MS)).toBe(0);
   expect(coinsAfter(-5 * DAY_MS)).toBe(0);
 });
+
+test('a village from before the animals opens with none, and one with animals comes back whole', () => {
+  const old = structuredClone(makeFile()) as any;
+  for (const key of ['animals', 'fences', 'fencePieces', 'goods']) delete old.world[key];
+  delete old.world.basket.egg;
+  delete old.world.basket.wool;
+  expect(readSave(old).world).toMatchObject({ animals: [], fences: [], fencePieces: 0, goods: [], basket: { egg: { normal: 0, golden: 0 }, wool: { normal: 0, golden: 0 } } });
+
+  const file = makeFile();
+  file.world.animals = [{ id: 1, kind: 'bunny', name: 'Mochi', color: 1, x: 1, z: 20, facing: 0, goalX: 1, goalZ: 20, waitTicks: 3, follow: 1, petted: true, fed: 2, days: 1 }];
+  file.world.fences = [{ gx: 1, gz: 21 }];
+  file.world.goods = [{ id: 'egg', golden: true, x: 1, z: 20 }];
+  const { world } = readSave(file);
+  expect(world.animals).toEqual([{ ...file.world.animals[0], follow: null }]);
+  expect([world.fences, world.goods]).toEqual([file.world.fences, file.world.goods]);
+});
+
+test.each([
+  ['unknown animal', (w: any) => (w.animals = [{ kind: 'dragon' }])],
+  ['fence without a place', (w: any) => (w.fences = [{ gx: 0.5, gz: 1 }])],
+  ['unknown goods', (w: any) => (w.goods = [{ id: 'gem', golden: false, x: 0, z: 0 }])],
+])('refuses %s', (_, spoil) => {
+  const file = makeFile();
+  spoil(file.world);
+  expect(() => readSave(file)).toThrow(SaveError);
+});

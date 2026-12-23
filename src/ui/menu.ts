@@ -69,6 +69,27 @@ export class StickSteps {
   }
 }
 
+const HOLD_SECONDS = 0.5;
+const NEXT_SECONDS = 0.12;
+
+/** One press does one thing; holding the button goes on doing it. */
+export class HoldRepeat {
+  private wait = HOLD_SECONDS;
+
+  /** Whether the chosen thing should happen now. Only some things may be repeated. */
+  fires(input: MenuInput, repeats: boolean): boolean {
+    const pressed = input.pressed.has('do');
+    if (pressed || !repeats || !input.held.has('do') || input.dx || input.dz) {
+      this.wait = HOLD_SECONDS;
+      return pressed;
+    }
+    this.wait -= input.seconds;
+    if (this.wait > 0) return false;
+    this.wait = NEXT_SECONDS;
+    return true;
+  }
+}
+
 /** A set of large picture buttons, one of which is selected. */
 export class MenuGrid {
   readonly el = el('div', 'grid');

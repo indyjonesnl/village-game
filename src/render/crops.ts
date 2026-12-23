@@ -101,7 +101,7 @@ export function cropShape(id: CropId, stage: number): THREE.BufferGeometry {
   return s.geometry('crop');
 }
 
-function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, shadow = true): THREE.InstancedMesh {
+export function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, shadow = true): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.count = 0;
   mesh.visible = false;

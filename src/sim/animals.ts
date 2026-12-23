@@ -1,0 +1,173 @@
+import { ANIMAL_COLORS, ANIMAL_NAMES, ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } from '../data/animals';
+import { type Point, TILE, tileCenter } from '../data/layout';
+import { storeOpen } from './economy';
+import { isFree, moveCircle } from './movement';
+import { playerAt } from './players';
+import { nextRandom } from './rng';
+import { STEPS_PER_SECOND } from './time';
+import type { Animal, AnimalKind, CropId, Good, Player, Slot, World } from './types';
+
+const RADIUS = 0.3;
+const SPEED: Record<AnimalKind, number> = { chicken: 0.9, bunny: 1.3, capybara: 0.6 };
+const FENCE_REACH = 0.5 + RADIUS - 0.05;
+const FIELD_REACH = TILE / 2 + 0.15;
+const SHY_DISTANCE = 1.6;
+/** Farther than this and a follower simply appears beside its friend again. */
+const LOST_DISTANCE = 9;
+const CAPYBARA_REACH = 5;
+const PICK_UP = 0.9;
+
+export const animalById = (world: World, id: number): Animal | undefined => world.animals.find((a) => a.id === id);
+
+/** Whether an animal can stand here by itself: not in a fence, on the field or in a building. */
+export const animalFree = (world: World, x: number, z: number): boolean =>
+  isFree(x, z, RADIUS) &&
+  !world.fences.some((f) => Math.abs(f.gx - x) < FENCE_REACH && Math.abs(f.gz - z) < FENCE_REACH) &&
+  !world.tiles.some((tile) => {
+    const c = tileCenter(tile);
+    return Math.abs(c.x - x) < FIELD_REACH && Math.abs(c.z - z) < FIELD_REACH;
+  });
+
+/** The nearest free place around a point. */
+function freeNear(world: World, x: number, z: number): Point {
+  for (let r = 0; r < 14; r += 0.35)
+    for (let i = 0; i < 16; i++) {
+      const at = { x: x + Math.sin((i * Math.PI) / 8) * r, z: z + Math.cos((i * Math.PI) / 8) * r };
+      if (animalFree(world, at.x, at.z)) return at;
+    }
+  return { x: 0, z: 20 };
+}
+
+function settle(world: World, a: Animal, near: Point): void {
+  a.follow = null;
+  if (!animalFree(world, a.x, a.z)) Object.assign(a, freeNear(world, near.x, near.z));
+  Object.assign(a, { goalX: a.x, goalZ: a.z, waitTicks: 2 * STEPS_PER_SECOND });
+}
+
+/** Tells a follower to stay here. */
+export const stay = (world: World, a: Animal, player: Player): void => settle(world, a, player);
+
+export function buyAnimal(world: World, player: Player, kind: AnimalKind): Animal | null {
+  const { price } = ANIMALS[kind];
+  if (!storeOpen(world) || world.animals.length >= MAX_ANIMALS || world.coins < price) return null;
+  world.coins -= price;
+  const names = ANIMAL_NAMES.filter((name) => !world.animals.some((a) => a.name === name));
+  const { x, z } = moveCircle(player.x, player.z, 0.9, 0.3, RADIUS);
+  const animal: Animal = {
+    id: Math.max(0, ...world.animals.map((a) => a.id)) + 1,
+    kind,
+    name: names[Math.floor(nextRandom(world) * names.length)]!,
+    color: Math.floor(nextRandom(world) * ANIMAL_COLORS),
+    x, z, facing: 0, goalX: x, goalZ: z, waitTicks: 0,
+    follow: player.slot, petted: false, fed: 0, days: 0,
+  };
+  world.animals.push(animal);
+  return animal;
+}
+
+export function returnAnimal(world: World, a: Animal): void {
+  world.animals = world.animals.filter((other) => other !== a);
+  world.coins += ANIMALS[a.kind].price;
+}
+
+/** Gives one ordinary crop from the basket. Golden ones are for the children. */
+export function feed(world: World, a: Animal, crop: CropId): boolean {
+  if (a.fed || world.basket[crop].normal < 1) return false;
+  world.basket[crop].normal--;
+  a.fed = ANIMALS[a.kind].favourite === crop ? 2 : 1;
+  return true;
+}
+
+function walkAlong(world: World, a: Animal, player: Player): void {
+  const place = world.animals.filter((other) => other.follow === a.follow).indexOf(a);
+  const dx = player.x - a.x;
+  const dz = player.z - a.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance > LOST_DISTANCE) {
+    Object.assign(a, moveCircle(player.x, player.z, 0, 0, RADIUS));
+    return;
+  }
+  if (distance > 0.1) a.facing = Math.atan2(dx, dz);
+  const gap = 1.2 + place * 0.6;
+  if (distance <= gap) return;
+  const speed = Math.min(distance - gap, (distance > gap + 1.5 ? 5.5 : 3.8) / STEPS_PER_SECOND);
+  Object.assign(a, moveCircle(a.x, a.z, (dx / distance) * speed, (dz / distance) * speed, RADIUS));
+}
+
+function chooseGoal(world: World, a: Animal): void {
+  const friend = a.kind === 'capybara' ? undefined : world.animals.find((o) => o.kind === 'capybara' && Math.hypot(o.x - a.x, o.z - a.z) < 10);
+  const together = nextRandom(world) < 0.5 && friend;
+  const angle = nextRandom(world) * Math.PI * 2;
+  const reach = together ? 1.1 : 1 + nextRandom(world) * 3;
+  const from = together || a;
+  a.goalX = from.x + Math.sin(angle) * reach;
+  a.goalZ = from.z + Math.cos(angle) * reach;
+  a.waitTicks = Math.round((2 + nextRandom(world) * 5) * STEPS_PER_SECOND);
+}
+
+function stroll(world: World, a: Animal): void {
+  const visitor = world.players.find((p) => Math.hypot(p.x - a.x, p.z - a.z) < SHY_DISTANCE);
+  if (visitor) {
+    a.facing = Math.atan2(visitor.x - a.x, visitor.z - a.z);
+    return;
+  }
+  if (a.waitTicks > 0) {
+    a.waitTicks--;
+    return;
+  }
+  const dx = a.goalX - a.x;
+  const dz = a.goalZ - a.z;
+  const distance = Math.hypot(dx, dz);
+  const speed = SPEED[a.kind] / STEPS_PER_SECOND;
+  if (distance <= speed) return chooseGoal(world, a);
+  const next = { x: a.x + (dx / distance) * speed, z: a.z + (dz / distance) * speed };
+  if (animalFree(world, next.x, next.z)) {
+    Object.assign(a, next);
+    a.facing = Math.atan2(dx, dz);
+    return;
+  }
+  // The field may have grown under its feet.
+  if (!animalFree(world, a.x, a.z)) settle(world, a, a);
+  else chooseGoal(world, a);
+}
+
+export function moveAnimals(world: World): void {
+  for (const a of world.animals) {
+    const friend = a.follow === null ? undefined : playerAt(world, a.follow);
+    if (friend) walkAlong(world, a, friend);
+    else if (a.follow !== null) settle(world, a, a);
+    else stroll(world, a);
+  }
+}
+
+/** Every morning: eggs, wool, and a fresh day of care. */
+export function animalMorning(world: World): void {
+  for (const a of world.animals) {
+    const { good } = ANIMALS[a.kind];
+    a.days++;
+    if (good && a.days >= good.mornings && world.goods.length < MAX_GOODS) {
+      const friend = world.animals.some((o) => o.kind === 'capybara' && Math.hypot(o.x - a.x, o.z - a.z) <= CAPYBARA_REACH);
+      const chance = LUCK.always + (a.petted ? LUCK.petted : 0) + [0, LUCK.fed, LUCK.favourite][a.fed]! + (friend ? LUCK.capybara : 0);
+      const behind = { x: a.x - Math.sin(a.facing) * 0.5, z: a.z - Math.cos(a.facing) * 0.5 };
+      const { x, z } = animalFree(world, behind.x, behind.z) ? behind : a;
+      world.goods.push({ id: good.id, golden: nextRandom(world) < chance, x, z });
+      a.days = 0;
+    }
+    a.petted = false;
+    a.fed = 0;
+  }
+}
+
+/** Picks up everything at the players' feet. */
+export function collectGoods(world: World): (Good & { slot: Slot })[] {
+  if (world.goods.length === 0) return [];
+  const found: (Good & { slot: Slot })[] = [];
+  world.goods = world.goods.filter((good) => {
+    const player = world.players.find((p) => !p.inBed && Math.hypot(p.x - good.x, p.z - good.z) < PICK_UP);
+    if (!player) return true;
+    world.basket[good.id][good.golden ? 'golden' : 'normal']++;
+    found.push({ ...good, slot: player.slot });
+    return false;
+  });
+  return found;
+}

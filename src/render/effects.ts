@@ -103,6 +103,21 @@ export class Effects {
       case 'gift':
         for (const slot of [0, 1] as Slot[]) above(slot, { count: 35, colors: PARTY, speed: 2, up: 4, size: 0.07, life: 1.6, gravity: 4 });
         break;
+      case 'petted': case 'fed': case 'animalComes': {
+        const animal = world.animals.find((a) => a.id === event.animal);
+        const count = event.type === 'fed' && event.favourite ? 18 : 8;
+        if (animal) this.burst(animal.x, 0.9, animal.z, { count, colors: ['#ff6b8b', '#ffb3c6'], speed: 0.7, up: 1.6, size: 0.08, life: 1.1, gravity: 0, spread: 0.3 });
+        break;
+      }
+      case 'animalBought':
+        above(event.slot, { count: 40, colors: PARTY, speed: 2.2, up: 4, size: 0.07, life: 1.6, gravity: 4 });
+        break;
+      case 'fencePlaced': case 'fencePicked':
+        this.burst(event.gx, 0.15, event.gz, { count: 8, colors: ['#dba768', '#7bc950'], speed: 1, up: 1.6, size: 0.05, life: 0.45 });
+        break;
+      case 'collected':
+        this.burst(event.x, 0.4, event.z, { count: event.golden ? 40 : 12, colors: event.golden ? ['#ffc93c', '#fff3b0'] : ['#ffffff', '#fff3b0'], speed: 1.5, up: 3, size: 0.07, life: 0.9, gravity: 5 });
+        break;
       case 'greeted':
         above(event.slot, { count: 4, colors: ['#ff6b8b'], speed: 0.4, up: 1.5, size: 0.07, life: 0.9, gravity: 0 });
         break;

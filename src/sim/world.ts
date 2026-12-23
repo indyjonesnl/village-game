@@ -43,6 +43,8 @@ export function createWorld(seed: number): World {
       tomato: { normal: 0, golden: 0 },
       pumpkin: { normal: 0, golden: 0 },
       watermelon: { normal: 0, golden: 0 },
+      egg: { normal: 0, golden: 0 },
+      wool: { normal: 0, golden: 0 },
     },
     tiles: fieldFor([]),
     deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0 },
@@ -60,5 +62,9 @@ export function createWorld(seed: number): World {
       spot,
       waitTicks: 0,
     })),
+    animals: [],
+    fences: [],
+    fencePieces: 0,
+    goods: [],
   };
 }

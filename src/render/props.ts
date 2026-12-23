@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IDEAS } from '../data/ideas';
-import { BOUND, HOUSES, type HouseId, LAMPS, PATH_WIDTH, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
+import { ANIMAL_STORE, BOUND, HOUSES, type HouseId, LAMPS, PATH_WIDTH, pathDistance, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
+import { storeOpen } from '../sim/economy';
 import { ideaStatus } from '../sim/ideas';
 import type { IdeaId, World } from '../sim/types';
 import { FIELD_IDEAS, fieldFor } from '../sim/world';
@@ -174,6 +175,30 @@ function furniture(): THREE.Mesh {
   return mesh;
 }
 
+/** A little barn with a paw above its counter; the shutter is separate, for as long as it is closed. */
+function animalStoreMesh(): { solid: THREE.Mesh; shutter: THREE.Mesh } {
+  const s = new Shaper<'solid' | 'shutter'>();
+  const { w, d } = ANIMAL_STORE;
+  const front = d / 2 - 0.8;
+  s.add('solid', block(w, 2.1, d - 0.8), '#d9694f', { at: [0, 1.05, -0.4] });
+  for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) s.add('solid', block(0.24, 2.1, 0.12), CREAM, { at: [x, 1.05, front + 0.03] });
+  s.add('solid', block(w, 0.22, 0.12), CREAM, { at: [0, 2.05, front + 0.03] });
+  s.add('solid', roof(w + 0.7, 1.5, d), '#7d4f2b', { at: [0, 2.1, -0.25] });
+  s.add('solid', block(w - 1.3, 1.05, 0.06), '#5b3a22', { at: [0, 1.4, front + 0.02] });
+  s.add('solid', block(w - 1, 0.85, 0.55), WOOD, { at: [0, 0.43, front + 0.4] });
+  s.add('solid', block(w - 0.8, 0.09, 0.7), '#c78a52', { at: [0, 0.88, front + 0.4] });
+  s.add('solid', new THREE.CylinderGeometry(0.5, 0.5, 0.1, 24), CREAM, { at: [0, 2.75, d / 2 - 0.22], turn: [Math.PI / 2, 0, 0] });
+  s.add('solid', ball(0.17, 10), '#d9694f', { at: [0, 2.65, d / 2 - 0.16], size: [1.1, 0.9, 0.3] });
+  for (const [x, y] of [[-0.25, 2.83], [-0.09, 2.96], [0.09, 2.96], [0.25, 2.83]] as const) s.add('solid', ball(0.08, 8), '#d9694f', { at: [x, y, d / 2 - 0.16], size: [1, 1.2, 0.4] });
+  // Straw bales, and a basket with two eggs.
+  for (const [x, y] of [[-1.35, 1.08], [1.45, 1.08]] as const) s.add('solid', tube(0.17, 0.17, 0.5, 12), '#f0c850', { at: [x, y, front + 0.4], turn: [0, 0, Math.PI / 2] });
+  s.add('solid', tube(0.24, 0.17, 0.16, 12), DARK_WOOD, { at: [0.35, 1, front + 0.42] });
+  for (const x of [0.27, 0.43]) s.add('solid', ball(0.09, 8), '#fff6e4', { at: [x, 1.11, front + 0.42], size: [1, 1.3, 1] });
+  s.add('shutter', block(w - 1.3, 1.05, 0.08), '#c78a52', { at: [0, 1.42, front + 0.07] });
+  for (let i = -2; i <= 2; i++) s.add('shutter', block(w - 1.3, 0.03, 0.02), DARK_WOOD, { at: [0, 1.42 + i * 0.2, front + 0.12] });
+  return { solid: s.mesh('solid'), shutter: s.mesh('shutter') };
+}
+
 /** Everything flat: grass, paths, pond. */
 function ground(): THREE.Group {
   const group = new THREE.Group();
@@ -194,9 +219,9 @@ function ground(): THREE.Group {
   s.add('flat', new THREE.CircleGeometry(POND.r - 0.1, 32), '#5cc4e8', { at: [POND.x, 0.02, POND.z], turn: [-Math.PI / 2, 0, 0] });
   for (const [x, z, r] of [[-1, 0.8, 0.4], [0.9, -0.7, 0.32], [0.3, 1.5, 0.26]] as const)
     s.add('flat', new THREE.CircleGeometry(r, 16, 0.4, 5.6), '#5aa845', { at: [POND.x + x, 0.03, POND.z + z], turn: [-Math.PI / 2, 0, 0] });
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 140; i++) {
     const a = i * 2.399;
-    const r = 3 + Math.sqrt(i / 90) * 22;
+    const r = 3 + Math.sqrt(i / 140) * 28;
     const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
     s.add('flat', new THREE.CircleGeometry(0.4 + (i % 5) * 0.16, 9), i % 3 ? '#86c863' : '#9ad877', { at: [x, 0.006, z], turn: [-Math.PI / 2, 0, 0] });
   }
@@ -207,36 +232,24 @@ function ground(): THREE.Group {
   return group;
 }
 
-/** Is this point on or right beside a path? */
-function onPath(x: number, z: number): boolean {
-  return SPOTS.some((from) =>
-    from.next.some((n) => {
-      const to = SPOTS[n]!;
-      const [dx, dz] = [to.x - from.x, to.z - from.z];
-      const t = Math.max(0, Math.min(1, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz)));
-      return Math.hypot(from.x + dx * t - x, from.z + dz * t - z) < PATH_WIDTH / 2 + 0.2;
-    }),
-  );
-}
-
 function hedgeAndFlowers(): THREE.Mesh {
   const s = new Shaper<'h'>();
   const edge = BOUND + 0.7;
-  for (let i = 0; i <= 26; i++) {
-    const p = -edge + (i / 26) * edge * 2;
+  for (let i = 0; i <= 34; i++) {
+    const p = -edge + (i / 34) * edge * 2;
     const r = 0.95 + (i % 3) * 0.12;
     const c = ['#4f9a40', '#5aa84a', '#478f3b'][i % 3]!;
     for (const [x, z] of [[p, -edge], [p, edge], [-edge, p], [edge, p]] as const) s.add('h', ball(r, 9), c, { at: [x, 0.45, z], size: [1, 0.95, 1] });
   }
   const field = fieldFor(FIELD_IDEAS).map(tileCenter);
   const colors = ['#ff8fab', '#ffd93d', '#ffffff', '#b79cff'];
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 130; i++) {
     const a = i * 2.399;
-    const r = 8 + (i / 70) * 10;
+    const r = 8 + (i / 130) * 17;
     const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
-    const taken = [...HOUSES, SHOP].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
+    const taken = [...HOUSES, SHOP, ANIMAL_STORE].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
     if (taken || Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || Math.abs(x) > BOUND - 1 || Math.abs(z) > BOUND - 1) continue;
-    if (field.some((c) => Math.abs(x - c.x) < TILE && Math.abs(z - c.z) < TILE) || onPath(x, z)) continue;
+    if (field.some((c) => Math.abs(x - c.x) < TILE && Math.abs(z - c.z) < TILE) || pathDistance(x, z) < PATH_WIDTH / 2 + 0.2) continue;
     s.add('h', tube(0.015, 0.015, 0.22, 5), '#5aa845', { at: [x, 0.11, z] });
     s.add('h', ball(0.09, 7), colors[i % 4]!, { at: [x, 0.24, z], size: [1, 0.6, 1] });
   }
@@ -256,6 +269,7 @@ export class Props {
   private readonly bulbs: THREE.Mesh;
   private readonly glow: THREE.Mesh;
   private readonly blossoms: THREE.InstancedMesh;
+  private readonly shutter: THREE.Mesh;
 
   constructor() {
     this.group.add(ground(), hedgeAndFlowers(), furniture());
@@ -267,6 +281,10 @@ export class Props {
       this.addOccluder(solid, x, z, w / 2 + 0.4, d / 2, 3.6);
     }
     this.addOccluder(shopMesh(), SHOP.x, SHOP.z, SHOP.w / 2, SHOP.d / 2, 3.4);
+    const store = animalStoreMesh();
+    this.shutter = store.shutter;
+    store.solid.add(store.shutter);
+    this.addOccluder(store.solid, ANIMAL_STORE.x, ANIMAL_STORE.z, ANIMAL_STORE.w / 2, ANIMAL_STORE.d / 2, 4.4);
     this.addOccluder(ideaTreeMesh(), PLACES.ideaTree.x, PLACES.ideaTree.z, 2.1, 1, 4.6);
     const shapes = [treeShape(0), treeShape(1)];
     TREES.forEach((tree, i) => {
@@ -276,12 +294,12 @@ export class Props {
       this.addOccluder(mesh, tree.x, tree.z, 0.9, 0.6, 3.1);
     });
 
-    const forest = new THREE.InstancedMesh(shapes[1]!, paint, 90);
+    const forest = new THREE.InstancedMesh(shapes[1]!, paint, 110);
     const at = new THREE.Object3D();
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 110; i++) {
       const side = i % 4;
-      const along = -34 + ((i * 7.3) % 68);
-      const away = 22.5 + ((i * 3.7) % 9);
+      const along = -40 + ((i * 7.3) % 80);
+      const away = 27.5 + ((i * 3.7) % 9);
       at.position.set(side < 2 ? along : side === 2 ? away : -away, 0, side === 0 ? -away : side === 1 ? away + 4 : along);
       at.scale.setScalar(1.1 + ((i * 1.3) % 0.8));
       at.updateMatrix();
@@ -323,6 +341,7 @@ export class Props {
   update(world: World, time: number, lamps: boolean): void {
     this.bulbs.material = lamps ? this.lit : this.bulbOff;
     this.glow.visible = lamps;
+    this.shutter.visible = !storeOpen(world);
     for (const [id, panes] of this.windows) panes.material = lamps && (id !== 'newcomer' || world.arrival === 'done') ? this.lit : this.unlit;
     const at = new THREE.Object3D();
     const color = new THREE.Color();

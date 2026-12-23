@@ -55,6 +55,7 @@ export class Game {
       if (state.device === null || !free[slot] || !this.acceptsInput(slot)) return;
       if (state.x || state.z) this.moves.push({ type: 'move', slot, x: state.x, z: state.z });
       if (state.pressed.has('do')) this.send({ type: 'do', slot });
+      else if (state.held.has('do') && (state.x || state.z)) this.moves.push({ type: 'layFence', slot });
       if (state.pressed.has('hop')) this.send({ type: 'hop', slot });
       if (state.pressed.has('prev')) this.send({ type: 'cycle', slot, dir: -1 });
       if (state.pressed.has('next')) this.send({ type: 'cycle', slot, dir: 1 });

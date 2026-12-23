@@ -29,9 +29,14 @@ export const SOUNDS = {
   hop: [{ wave: 'sine', from: 280, to: 640, at: 0, length: 0.18, gain: 0.35 }],
   sleep: tune('sine', [523, 440, 349, 262], 0.22, 0.5, 0.3),
   morning: tune('triangle', [392, 440, 523, 659], 0.16, 0.4, 0.3),
+  cluck: [{ wave: 'square', from: 620, to: 880, at: 0, length: 0.07, gain: 0.14 }, { wave: 'square', from: 700, to: 480, at: 0.11, length: 0.12, gain: 0.14 }],
+  squeak: [{ wave: 'sine', from: 1100, to: 1500, at: 0, length: 0.08, gain: 0.25 }, { wave: 'sine', from: 1300, to: 1700, at: 0.12, length: 0.09, gain: 0.25 }],
+  hum: [{ wave: 'triangle', from: 240, to: 330, at: 0, length: 0.22, gain: 0.4 }, { wave: 'triangle', from: 330, to: 260, at: 0.24, length: 0.3, gain: 0.35 }],
   gift: tune('triangle', [523, 523, 784, 1047], 0.13, 0.35, 0.4),
   arrival: tune('triangle', [392, 523, 659, 784, 659, 784, 1047, 1319], 0.15, 0.5, 0.4),
 } satisfies Record<string, Note[]>;
+
+const VOICES = { chicken: 'cluck', bunny: 'squeak', capybara: 'hum' } as const;
 
 export type SoundName = keyof typeof SOUNDS;
 
@@ -44,8 +49,11 @@ export function soundFor(event: GameEvent): SoundName {
     case 'bought': return 'buy';
     case 'soldBack': return 'back';
     case 'ideaBought': return 'idea';
-    case 'sprinklerPlaced': return 'place';
-    case 'sprinklerPicked': return 'pick';
+    case 'sprinklerPlaced': case 'fencePlaced': return 'place';
+    case 'sprinklerPicked': case 'fencePicked': return 'pick';
+    case 'petted': case 'fed': case 'animalBought': case 'animalComes': case 'animalStays': return VOICES[event.kind];
+    case 'animalReturned': return 'back';
+    case 'collected': return event.golden ? 'golden' : 'harvest';
     case 'openMenu': return 'open';
     case 'greeted': case 'waved': return 'hello';
     case 'hopped': return 'hop';

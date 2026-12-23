@@ -1,6 +1,8 @@
+import { ANIMAL_COLORS, ANIMAL_KINDS, GOOD_IDS, MAX_ANIMALS, MAX_FENCES, MAX_GOODS } from '../data/animals';
 import { CROP_IDS } from '../data/crops';
 import { IDEAS } from '../data/ideas';
 import { SPOTS } from '../data/layout';
+import { PRODUCT_IDS } from '../sim/economy';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { MAX_AVATARS } from '../sim/players';
 import { DAY } from '../sim/time';
@@ -82,26 +84,50 @@ function checkAvatars(world: Dict) {
   }
 }
 
-/** Villages from before a crop existed simply have none of it. */
-function addNewCrops(world: Dict) {
+/** Villages from before something existed simply have none of it. */
+function addNewThings(world: Dict) {
   const [seeds, basket, deeds] = [dict(world.seeds), dict(world.basket), dict(world.deeds)];
-  for (const id of ['tomato', 'watermelon']) {
-    seeds[id] ??= 0;
-    basket[id] ??= { normal: 0, golden: 0 };
-  }
+  for (const id of ['tomato', 'watermelon']) seeds[id] ??= 0;
+  for (const id of ['tomato', 'watermelon', 'egg', 'wool']) basket[id] ??= { normal: 0, golden: 0 };
+  for (const key of ['animals', 'fences', 'goods']) world[key] ??= [];
+  world.fencePieces ??= 0;
   deeds.harvestPumpkin ??= 0;
 }
 
+function checkAnimals(world: Dict) {
+  const [animals, fences, goods] = [list(world.animals).map(dict), list(world.fences).map(dict), list(world.goods).map(dict)];
+  check(animals.length <= MAX_ANIMALS && fences.length <= MAX_FENCES && goods.length <= MAX_GOODS);
+  check(new Set(animals.map((a) => a.id)).size === animals.length);
+  check(new Set(fences.map((f) => `${f.gx},${f.gz}`)).size === fences.length);
+  for (const animal of animals) {
+    oneOf(animal.kind, ANIMAL_KINDS);
+    check(typeof animal.name === 'string' && animal.name.length <= 20);
+    count(animal.color, ANIMAL_COLORS - 1);
+    for (const key of ['x', 'z', 'facing', 'goalX', 'goalZ']) finite(animal[key]);
+    for (const key of ['id', 'waitTicks', 'days']) count(animal[key]);
+    flag(animal.petted);
+    count(animal.fed, 2);
+    animal.follow = null;
+  }
+  for (const fence of fences) check(Number.isInteger(fence.gx) && Number.isInteger(fence.gz));
+  for (const good of goods) {
+    oneOf(good.id, GOOD_IDS);
+    flag(good.golden);
+    finite(good.x);
+    finite(good.z);
+  }
+}
+
 function checkWorld(world: Dict) {
-  addNewCrops(world);
-  for (const key of ['rng', 'tick', 'day', 'coins', 'sprinklers']) count(world[key]);
+  addNewThings(world);
+  for (const key of ['rng', 'tick', 'day', 'coins', 'sprinklers', 'fencePieces']) count(world[key]);
   count(world.clock, DAY - 1);
   flag(world.goldenSeen);
   oneOf(world.arrival, ['none', 'pending', 'done']);
   const seeds = dict(world.seeds);
   const basket = dict(world.basket);
-  for (const id of CROP_IDS) {
-    if (id !== 'carrot') count(seeds[id]);
+  for (const id of CROP_IDS) if (id !== 'carrot') count(seeds[id]);
+  for (const id of PRODUCT_IDS) {
     const pile = dict(basket[id]);
     count(pile.normal);
     count(pile.golden);
@@ -112,6 +138,7 @@ function checkWorld(world: Dict) {
   uniqueFrom(world.gifts, GIFTS);
   checkTiles(world);
   checkAvatars(world);
+  checkAnimals(world);
   const villagers = list(world.villagers).map(dict);
   uniqueFrom(villagers.map((v) => v.id), VILLAGERS);
   for (const villager of villagers) {

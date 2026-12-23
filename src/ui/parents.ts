@@ -56,7 +56,8 @@ export class ParentsScreen implements Screen {
         items.push({ id: `remove${slot}`, icon: sure ? 'sad' : 'bin', label: sure ? TEXT.removeSure : TEXT.remove, enabled: true, at: { x: slot, y: 1 } });
       }
       const loaded = info?.state === 'ok' ? await store.load(slot) : null;
-      rows.push(el('div', '', ...(loaded?.file.world.avatars ?? []).map((avatar) => this.nameField(slot, avatar.id, avatar.name))));
+      const { avatars = [], animals = [] } = loaded?.file.world ?? {};
+      rows.push(el('div', '', ...[...avatars, ...animals].map(({ id, name }) => this.nameField(slot, id, name))));
     }
     if (this.closed) return;
     this.grid.setItems([...items, this.closeItem()]);
@@ -65,8 +66,8 @@ export class ParentsScreen implements Screen {
     if (anyone) this.names.append(el('small', '', TEXT.names));
   }
 
-  private nameField(slot: SaveSlot, id: string, name: string): HTMLInputElement {
-    const field = Object.assign(el('input'), { value: name, maxLength: 20, placeholder: TEXT.character });
+  private nameField(slot: SaveSlot, id: string | number, name: string): HTMLInputElement {
+    const field = Object.assign(el('input'), { value: name, maxLength: 20, placeholder: typeof id === 'number' ? TEXT.animal : TEXT.character });
     field.addEventListener('focus', () => this.options.onTyping(true));
     field.addEventListener('blur', () => {
       this.options.onTyping(false);
@@ -78,11 +79,13 @@ export class ParentsScreen implements Screen {
     return field;
   }
 
-  private async rename(slot: SaveSlot, id: string, name: string): Promise<void> {
+  private async rename(slot: SaveSlot, id: string | number, name: string): Promise<void> {
     const loaded = await this.options.store!.load(slot);
-    const avatar = loaded?.file.world.avatars.find((a) => a.id === id);
-    if (!loaded || !avatar || avatar.name === name) return;
-    avatar.name = name;
+    const { avatars = [], animals = [] } = loaded?.file.world ?? {};
+    const named = [...avatars, ...animals].find((one) => one.id === id);
+    // An animal always has a name.
+    if (!loaded || !named || named.name === name || (typeof id === 'number' && !name)) return;
+    named.name = name;
     await this.options.store!.save(slot, loaded.file);
   }
 

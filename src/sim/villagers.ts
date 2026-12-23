@@ -1,4 +1,4 @@
-import { PLACES, SPOTS } from '../data/layout';
+import { PLACES, SPOTS, STORE_SPOT } from '../data/layout';
 import { basketCount } from './economy';
 import { canWater, isRipe } from './farming';
 import { canBuyIdea } from './ideas';
@@ -55,7 +55,9 @@ function moveVillager(world: World, v: Villager): void {
   v.x = goal.x;
   v.z = goal.z;
   v.waitTicks = Math.round((3 + nextRandom(world) * 5) * STEPS_PER_SECOND);
+  if (v.id === 'newcomer' && v.spot === STORE_SPOT) v.waitTicks *= 4;
   v.spot = goal.next[Math.floor(nextRandom(world) * goal.next.length)]!;
+  if (v.id === 'newcomer' && goal.next.includes(STORE_SPOT)) v.spot = STORE_SPOT;
 }
 
 export function moveVillagers(world: World): void {

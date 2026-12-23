@@ -1,10 +1,12 @@
+import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
 import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
 import { growTiles, harvest, plant, water } from './farming';
+import { cellAhead, pickFence, placeFence } from './fences';
 import { buyIdea } from './ideas';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { Avatar, CropId, GiftHat, IdeaId, Player, Slot, World } from './types';
+import type { AnimalKind, Avatar, CropId, GiftHat, GoodId, IdeaId, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcomeNewcomer } from './villagers';
 
 export type Command =
@@ -14,7 +16,13 @@ export type Command =
   | { type: 'do' | 'hop'; slot: Slot }
   | { type: 'cycle'; slot: Slot; dir: -1 | 1 }
   | { type: 'buy' | 'sellBack'; slot: Slot; item: ShopItem }
-  | { type: 'sell'; slot: Slot; crop: CropId | 'all' }
+  | { type: 'sell'; slot: Slot; crop: ProductId | 'all' }
+  /** Places a fence ahead while the button stays down; never picks one up. */
+  | { type: 'layFence'; slot: Slot }
+  | { type: 'buyAnimal'; slot: Slot; kind: AnimalKind }
+  | { type: 'come' | 'returnAnimal'; slot: Slot; animal: number }
+  | { type: 'feed'; slot: Slot; animal: number; crop: CropId }
+  | { type: 'rename'; slot: Slot; animal: number; name: string }
   | { type: 'buyIdea'; slot: Slot; id: IdeaId }
   | { type: 'saveAvatar'; slot: Slot; avatar: Avatar };
 
@@ -25,7 +33,12 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'animal'; animal: number }
+  | { type: 'petted' | 'animalBought' | 'animalComes' | 'animalStays' | 'animalReturned'; slot: Slot; animal: number; kind: AnimalKind }
+  | { type: 'fed'; slot: Slot; animal: number; kind: AnimalKind; favourite: boolean }
+  | { type: 'fencePlaced' | 'fencePicked'; slot: Slot; gx: number; gz: number }
+  | { type: 'collected'; slot: Slot; good: GoodId; golden: boolean; x: number; z: number }
   | { type: 'greeted'; slot: Slot; villager: string; hint: Hint }
   | { type: 'waved' | 'hopped' | 'wentToBed'; slot: Slot }
   | { type: 'morning' }
@@ -51,7 +64,7 @@ function workTile(world: World, player: Player, target: Extract<Target, { kind: 
   const { index: tile, action } = target;
   switch (action) {
     case 'plant': {
-      if (player.held === 'sprinkler') return [];
+      if (player.held === 'sprinkler' || player.held === 'fence') return [];
       const crop = player.held;
       // The tile in front goes first, so a last seed lands where the child is looking.
       const order = [tile, ...row(world, tile, world.ideas.includes('seedBag')).filter((i) => i !== tile)];
@@ -90,6 +103,25 @@ function act(world: World, player: Player): GameEvent[] {
       return [{ type: 'openMenu', slot, menu: 'sell' }];
     case 'shop':
       return [{ type: 'openMenu', slot, menu: 'shop' }];
+    case 'animalStore':
+      return [{ type: 'openMenu', slot, menu: 'animalStore' }];
+    case 'fence': {
+      const { gx, gz } = target;
+      if (target.action === 'place') return placeFence(world, player, gx, gz) ? [{ type: 'fencePlaced', slot, gx, gz }] : [];
+      pickFence(world, player, gx, gz);
+      return [{ type: 'fencePicked', slot, gx, gz }];
+    }
+    case 'animal': {
+      const animal = animalById(world, target.id)!;
+      const about = { slot, animal: animal.id, kind: animal.kind };
+      if (target.action === 'card') return [{ type: 'openMenu', slot, menu: 'animal', animal: animal.id }];
+      if (target.action === 'stay') {
+        stay(world, animal, player);
+        return [{ type: 'animalStays', ...about }];
+      }
+      animal.petted = true;
+      return [{ type: 'petted', ...about }];
+    }
     case 'ideaTree':
       return [{ type: 'openMenu', slot, menu: 'ideas' }];
     case 'wardrobe':
@@ -99,6 +131,25 @@ function act(world: World, player: Player): GameEvent[] {
       return [{ type: 'wentToBed', slot }];
     case 'villager':
       return [{ type: 'greeted', slot, villager: target.id, hint: hintFor(world) }];
+  }
+}
+
+function care(world: World, player: Player, command: Extract<Command, { animal: number }>): GameEvent[] {
+  const animal = animalById(world, command.animal);
+  if (!animal) return [];
+  const about = { slot: player.slot, animal: animal.id, kind: animal.kind };
+  switch (command.type) {
+    case 'come':
+      animal.follow = player.slot;
+      return [{ type: 'animalComes', ...about }];
+    case 'feed':
+      return feed(world, animal, command.crop) ? [{ type: 'fed', ...about, favourite: animal.fed === 2 }] : [];
+    case 'rename':
+      animal.name = command.name.trim().slice(0, 20) || animal.name;
+      return [];
+    case 'returnAnimal':
+      returnAnimal(world, animal);
+      return [{ type: 'animalReturned', ...about }];
   }
 }
 
@@ -115,7 +166,7 @@ function run(world: World, command: Command): GameEvent[] {
       world.players = world.players.filter((p) => p !== player);
       return [];
     case 'move':
-      walk(player, command.x, command.z);
+      walk(world, player, command.x, command.z);
       return [];
     case 'do':
       return act(world, player);
@@ -136,6 +187,17 @@ function run(world: World, command: Command): GameEvent[] {
     }
     case 'buyIdea':
       return buyIdea(world, command.id) ? [{ type: 'ideaBought', slot, id: command.id }] : [];
+    case 'layFence': {
+      const { gx, gz } = cellAhead(player);
+      if (player.held !== 'fence' || player.fenceCell === `${gx},${gz}`) return [];
+      return placeFence(world, player, gx, gz) ? [{ type: 'fencePlaced', slot, gx, gz }] : [];
+    }
+    case 'buyAnimal': {
+      const animal = buyAnimal(world, player, command.kind);
+      return animal ? [{ type: 'animalBought', slot, animal: animal.id, kind: animal.kind }] : [];
+    }
+    case 'come': case 'feed': case 'rename': case 'returnAnimal':
+      return care(world, player, command);
     case 'saveAvatar':
       saveAvatar(world, command.avatar);
       return [];
@@ -146,7 +208,9 @@ function run(world: World, command: Command): GameEvent[] {
 function tick(world: World): GameEvent[] {
   growTiles(world);
   moveVillagers(world);
+  moveAnimals(world);
   if (!advanceClock(world).morning) return [];
+  animalMorning(world);
   const events: GameEvent[] = [{ type: 'morning' }];
   if (world.arrival === 'pending') {
     world.arrival = 'done';
@@ -168,6 +232,7 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   const asleep = world.players.length > 0 && world.players.every((p) => p.inBed);
   const steps = asleep ? stepsUntilMorning(world) : 1;
   for (let i = 0; i < steps; i++) events.push(...tick(world));
+  for (const { id: good, ...found } of collectGoods(world)) events.push({ type: 'collected', good, ...found });
   if (asleep) for (const player of world.players) player.inBed = false;
   return events;
 }

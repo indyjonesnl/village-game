@@ -13,7 +13,7 @@ import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
 const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -30,15 +30,21 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'tile': {
       const { x, z } = tileCenter(world.tiles[target.index]!);
       const held = playerAt(world, slot)!.held;
-      const icons = { plant: held, water: 'can', harvest: 'basket', placeSprinkler: 'sprinkler', pickSprinkler: 'hand' } as const;
+      const icons = { plant: held as IconName, water: 'can', harvest: 'basket', placeSprinkler: 'sprinkler', pickSprinkler: 'hand' } as const;
       return { icon: icons[target.action], x, y: 1.35, z };
     }
     case 'villager': {
       const { x, z } = world.villagers.find((v) => v.id === target.id)!;
       return { icon: 'talk', x, y: 1.95, z };
     }
+    case 'animal': {
+      const { x, z, kind } = world.animals.find((a) => a.id === target.id)!;
+      return { icon: { pet: 'heart', card: kind, stay: 'stay' }[target.action] as IconName, x, y: 1.5, z };
+    }
+    case 'fence':
+      return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
     default: {
-      const icons = { crate: 'coin', shop: 'shop', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe' } as const;
+      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }
