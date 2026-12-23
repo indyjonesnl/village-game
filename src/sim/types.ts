@@ -6,8 +6,11 @@ export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
 export type ProductId = CropId | GoodId;
 export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
-export type Held = CropId | 'sprinkler' | 'fence';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat';
+export type DecoKind =
+  | 'flowerBed' | 'bush' | 'smallTree' | 'steppingStones' | 'bench' | 'picnicTable' | 'swing' | 'lantern' | 'stringLights'
+  | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara';
+export type Held = CropId | 'sprinkler' | 'fence' | 'decoBox';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat';
 
 export interface Crop {
   id: CropId;
@@ -49,6 +52,12 @@ export interface Avatar {
   extra: number | null;
 }
 
+export interface SeatRef {
+  /** The decoration, and which of its seats. */
+  id: number;
+  spot: number;
+}
+
 export interface Player {
   slot: Slot;
   avatarId: string;
@@ -61,6 +70,12 @@ export interface Player {
   inBed: boolean;
   /** The last place where this player changed a fence, so holding the button does not undo it. */
   fenceCell: string;
+  /** The piece from the decoration box that goes down next, and its colour. */
+  deco: DecoKind | null;
+  decoColor: number;
+  seat: SeatRef | null;
+  /** How long this player has been pushing against something. */
+  pushTicks: number;
   moving: boolean;
 }
 
@@ -72,6 +87,17 @@ export interface Villager {
   /** The stroll spot this villager is at or walking to. */
   spot: number;
   waitTicks: number;
+  seat: SeatRef | null;
+}
+
+export interface Decoration {
+  id: number;
+  kind: DecoKind;
+  gx: number;
+  gz: number;
+  /** Quarter turns; 0 faces the camera. */
+  turn: number;
+  color: number;
 }
 
 /** A fence piece fills one square metre around whole coordinates. */
@@ -133,4 +159,9 @@ export interface World {
   /** Pieces not placed yet. */
   fencePieces: number;
   goods: Good[];
+  decorations: Decoration[];
+  /** Pieces not placed yet. */
+  decoBox: Record<DecoKind, number>;
+  /** Every kind that ever stood in the village: its cosiness hearts. */
+  cosy: DecoKind[];
 }

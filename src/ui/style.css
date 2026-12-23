@@ -91,6 +91,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .stock.gold { position: absolute; top: 8px; right: 8px; font-size: 19px; color: var(--ink); background: var(--gold); }
 .detail .label { max-width: 190px; }
 .item .gives { width: 26px; height: 26px; }
+.deco-cart { gap: 8px; padding: 12px; }
+.deco-cart .grid, .deco-card .grid { gap: 7px; }
+.deco-cart .item { min-width: 0; width: 82px; padding: 6px 2px; border-radius: 20px; }
+.deco-cart .item > .icon { width: min(46px, 6.5vh); height: min(46px, 6.5vh); }
+.deco-cart .item .label { font-size: 12px; max-width: 84px; }
+.cosy { display: inline-flex; align-items: center; gap: 8px; }
+.cosy .icon { width: 34px; height: 34px; }
+.deco-card { top: auto; bottom: 14px; transform: translateX(-50%); animation: none; padding: 10px; }
+.deco-card .item { min-width: 0; width: 46px; padding: 6px 4px; border-radius: 18px; }
+.deco-card .item > .icon { width: 36px; height: 36px; }
+.deco-card .item .label { display: none; }
+.deco-card .item .cap { font-size: 11px; padding: 0 3px; line-height: 16px; min-width: 0; white-space: normal; }
+.purse .cosiness { display: none; align-items: center; gap: 6px; }
+.purse .cosiness.shown { display: inline-flex; }
 .hearts { display: inline-flex; min-height: 28px; }
 .hearts .icon { width: 28px; height: 28px; }
 .giving-back { border-color: #f3a712; }

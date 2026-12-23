@@ -30,6 +30,8 @@ export const HOUSES: { id: HouseId; x: number; z: number; w: number; d: number }
 export const SHOP = { x: 6, z: -8, w: 6, d: 4 };
 /** Run by the newcomer, so it opens when that house is lived in. */
 export const ANIMAL_STORE = { x: 5, z: -0.5, w: 5, d: 3 };
+/** Run by the gardener. */
+export const DECO_CART = { x: -14.5, z: -6.4, w: 2.2, d: 1 };
 export const POND = { x: -15, z: 15.5, r: 2.4 };
 export const PATH_WIDTH = 1.5;
 export const LAMPS: [number, number][] = [[2, -3], [8.2, 1.6], [-1.6, 9], [-14.8, -2.2], [8.4, 14.8], [1.6, 5]];
@@ -45,6 +47,7 @@ export const PLACES = {
   bed: { x: -11.6, z: -5.6 },
   wardrobe: { x: -8.4, z: -6.6 },
   animalStore: { x: 5, z: 1.6 },
+  decoCart: { x: -14.5, z: -5.7 },
   emptyHouse: { x: 5, z: 13 },
   spawn0: { x: 0, z: -2 },
   spawn1: { x: 1.5, z: -2 },
@@ -54,6 +57,7 @@ export const OBSTACLES: Obstacle[] = [
   ...HOUSES.map(({ x, z, w, d }) => ({ kind: 'box' as const, x, z, w, d })),
   { kind: 'box', ...SHOP },
   { kind: 'box', ...ANIMAL_STORE },
+  { kind: 'box', ...DECO_CART },
   { kind: 'box', ...PLACES.bed, w: 1.2, d: 1.8 },
   { kind: 'box', ...PLACES.wardrobe, w: 1.2, d: 0.6 },
   { kind: 'circle', ...PLACES.crate, r: 0.6 },
@@ -64,6 +68,8 @@ export const OBSTACLES: Obstacle[] = [
 
 /** The spot in front of the animal store. */
 export const STORE_SPOT = 11;
+/** And the one in front of the decoration cart. */
+export const CART_SPOT = 12;
 /** Where villagers stroll. Neighbours are joined by straight, clear paths. */
 export const SPOTS: (Point & { next: number[] })[] = [
   { x: 6, z: -4.4, next: [1, 4] },
@@ -74,10 +80,11 @@ export const SPOTS: (Point & { next: number[] })[] = [
   { x: 0, z: 14, next: [2, 6, 10] },
   { x: 10, z: 14, next: [3, 5] },
   { x: -6, z: -4, next: [1, 8] },
-  { x: -13.4, z: -3.2, next: [7, 9] },
+  { x: -13.4, z: -3.2, next: [7, 9, CART_SPOT] },
   { x: -13.4, z: 11.4, next: [8, 10] },
   { x: -6, z: 11.4, next: [5, 9] },
   { x: 5, z: 2.1, next: [2, 3] },
+  { x: -14.2, z: -4.8, next: [8] },
 ];
 
 /** How far a point is from the middle of the nearest path. */

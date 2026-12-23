@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DECO_COLORS } from '../data/decorations';
 import { PLACES, tileCenter } from '../data/layout';
 import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
@@ -100,7 +101,7 @@ export class Effects {
         this.burst(x, 0.5, z, { count: 20, colors: ['#bdeafc', '#4cc9f0'], speed: 1.8, up: 2.6, size: 0.06, life: 0.8 });
         break;
       }
-      case 'gift':
+      case 'gift': case 'giftPiece':
         for (const slot of [0, 1] as Slot[]) above(slot, { count: 35, colors: PARTY, speed: 2, up: 4, size: 0.07, life: 1.6, gravity: 4 });
         break;
       case 'petted': case 'fed': case 'animalComes': {
@@ -114,6 +115,15 @@ export class Effects {
         break;
       case 'fencePlaced': case 'fencePicked':
         this.burst(event.gx, 0.15, event.gz, { count: 8, colors: ['#dba768', '#7bc950'], speed: 1, up: 1.6, size: 0.05, life: 0.45 });
+        break;
+      case 'decoPlaced': case 'decoTaken':
+        this.burst(event.x, 0.3, event.z, { count: 16, colors: ['#ffffff', '#ffe08a', '#7bc950'], speed: 1.6, up: 2.4, size: 0.06, life: 0.7, spread: 0.5 });
+        break;
+      case 'decoPainted':
+        this.burst(event.x, 0.8, event.z, { count: 16, colors: [DECO_COLORS[event.color]!, '#ffffff'], speed: 1.3, up: 2, size: 0.07, life: 0.7, spread: 0.4 });
+        break;
+      case 'cosier':
+        for (const slot of [0, 1] as Slot[]) above(slot, { count: 14, colors: ['#ff6b8b', '#ffb3c6'], speed: 0.8, up: 2, size: 0.09, life: 1.4, gravity: 0, spread: 0.4 });
         break;
       case 'collected':
         this.burst(event.x, 0.4, event.z, { count: event.golden ? 40 : 12, colors: event.golden ? ['#ffc93c', '#fff3b0'] : ['#ffffff', '#fff3b0'], speed: 1.5, up: 3, size: 0.07, life: 0.9, gravity: 5 });

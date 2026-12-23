@@ -1,10 +1,11 @@
 import { ANIMAL_COLORS, ANIMAL_NAMES, ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } from '../data/animals';
 import { type Point, TILE, tileCenter } from '../data/layout';
 import { storeOpen } from './economy';
+import { solidAt } from './ground';
 import { isFree, moveCircle } from './movement';
 import { playerAt } from './players';
 import { nextRandom } from './rng';
-import { STEPS_PER_SECOND } from './time';
+import { HOUR, MORNING, STEPS_PER_SECOND } from './time';
 import type { Animal, AnimalKind, CropId, Good, Player, Slot, World } from './types';
 
 const RADIUS = 0.3;
@@ -22,6 +23,7 @@ export const animalById = (world: World, id: number): Animal | undefined => worl
 /** Whether an animal can stand here by itself: not in a fence, on the field or in a building. */
 export const animalFree = (world: World, x: number, z: number): boolean =>
   isFree(x, z, RADIUS) &&
+  !solidAt(world, x, z, RADIUS - 0.05) &&
   !world.fences.some((f) => Math.abs(f.gx - x) < FENCE_REACH && Math.abs(f.gz - z) < FENCE_REACH) &&
   !world.tiles.some((tile) => {
     const c = tileCenter(tile);
@@ -95,8 +97,12 @@ function walkAlong(world: World, a: Animal, player: Player): void {
 }
 
 function chooseGoal(world: World, a: Animal): void {
-  const friend = a.kind === 'capybara' ? undefined : world.animals.find((o) => o.kind === 'capybara' && Math.hypot(o.x - a.x, o.z - a.z) < 10);
-  const together = nextRandom(world) < 0.5 && friend;
+  const close = (p: Point) => Math.hypot(p.x - a.x, p.z - a.z) < 10;
+  const friend = a.kind === 'capybara' ? undefined : world.animals.find((o) => o.kind === 'capybara' && close(o));
+  // A hutch at night, a drink by day, and otherwise the calmest friend around.
+  const night = world.clock < MORNING || world.clock > 20 * HOUR;
+  const piece = world.decorations.map((d) => ({ kind: d.kind, x: d.gx, z: d.gz })).find((d) => d.kind === (night ? 'hutch' : 'trough') && close(d));
+  const together = nextRandom(world) < 0.5 && (piece && (!friend || nextRandom(world) < 0.5) ? piece : friend);
   const angle = nextRandom(world) * Math.PI * 2;
   const reach = together ? 1.1 : 1 + nextRandom(world) * 3;
   const from = together || a;

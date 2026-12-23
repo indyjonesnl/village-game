@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IDEAS } from '../data/ideas';
-import { ANIMAL_STORE, BOUND, HOUSES, type HouseId, LAMPS, PATH_WIDTH, pathDistance, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
+import { ANIMAL_STORE, BOUND, DECO_CART, HOUSES, type HouseId, LAMPS, PATH_WIDTH, pathDistance, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
 import { storeOpen } from '../sim/economy';
 import { ideaStatus } from '../sim/ideas';
 import type { IdeaId, World } from '../sim/types';
@@ -47,7 +47,7 @@ function roof(width: number, height: number, depth: number): THREE.BufferGeometr
 }
 
 /** Pools of light: bright in the middle, fading to nothing. */
-function glowPools(pools: [x: number, z: number, radius: number][]): THREE.BufferGeometry {
+export function glowPools(pools: [x: number, z: number, radius: number][]): THREE.BufferGeometry {
   return mergeGeometries(
     pools.map(([x, z, radius]) => {
       const pool = new THREE.CircleGeometry(radius, 32).rotateX(-Math.PI / 2).translate(x, 0.04, z);
@@ -199,6 +199,31 @@ function animalStoreMesh(): { solid: THREE.Mesh; shutter: THREE.Mesh } {
   return { solid: s.mesh('solid'), shutter: s.mesh('shutter') };
 }
 
+/** The gardener's cart, full of things for the garden. */
+function decoCartMesh(): THREE.Mesh {
+  const s = new Shaper<'cart'>();
+  const add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple) => s.add('cart', shape, color, { at, turn });
+  add(block(2, 0.5, 0.8), WOOD, [0, 0.62, 0]);
+  add(block(2.1, 0.08, 0.92), '#c78a52', [0, 0.9, 0]);
+  for (const x of [-0.62, 0.62]) {
+    add(ring(0.3, 0.05), DARK_WOOD, [x, 0.33, 0.44]);
+    add(ball(0.08, 8), '#ffc93c', [x, 0.33, 0.46]);
+    for (let i = 0; i < 3; i++) add(block(0.56, 0.04, 0.03), DARK_WOOD, [x, 0.33, 0.44], [0, 0, (i * Math.PI) / 3]);
+  }
+  for (const x of [-0.95, 0.95]) for (const z of [-0.36, 0.36]) add(tube(0.035, 0.035, 1.15, 8), DARK_WOOD, [x, 1.5, z]);
+  for (let i = 0; i < 8; i++) add(block(0.29, 0.07, 1.15), i % 2 ? '#ffffff' : '#5aa845', [-1.015 + i * 0.29, 2.1, 0.05], [0.22, 0, 0]);
+  ['#e4572e', '#ffd93d', '#b79cff'].forEach((color, i) => {
+    const x = -0.72 + i * 0.36;
+    add(tube(0.12, 0.09, 0.18, 10), '#c96f4a', [x, 1.03, 0.2]);
+    for (let j = 0; j < 4; j++) add(ball(0.07, 8), color, [x + Math.sin(j * 1.6) * 0.07, 1.22 + (j % 2) * 0.05, 0.2 + Math.cos(j * 1.6) * 0.07]);
+  });
+  add(cone(0.13, 0.32, 10), '#e4572e', [0.42, 1.32, 0.16]);
+  add(ball(0.12, 10), '#f6cba6', [0.42, 1.1, 0.16]);
+  add(block(0.2, 0.22, 0.2), '#ffe08a', [0.76, 1.06, 0.18]);
+  add(cone(0.19, 0.14, 4), '#4a5568', [0.76, 1.24, 0.18], [0, Math.PI / 4, 0]);
+  return s.mesh('cart');
+}
+
 /** Everything flat: grass, paths, pond. */
 function ground(): THREE.Group {
   const group = new THREE.Group();
@@ -247,7 +272,7 @@ function hedgeAndFlowers(): THREE.Mesh {
     const a = i * 2.399;
     const r = 8 + (i / 130) * 17;
     const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
-    const taken = [...HOUSES, SHOP, ANIMAL_STORE].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
+    const taken = [...HOUSES, SHOP, ANIMAL_STORE, DECO_CART].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
     if (taken || Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || Math.abs(x) > BOUND - 1 || Math.abs(z) > BOUND - 1) continue;
     if (field.some((c) => Math.abs(x - c.x) < TILE && Math.abs(z - c.z) < TILE) || pathDistance(x, z) < PATH_WIDTH / 2 + 0.2) continue;
     s.add('h', tube(0.015, 0.015, 0.22, 5), '#5aa845', { at: [x, 0.11, z] });
@@ -281,6 +306,7 @@ export class Props {
       this.addOccluder(solid, x, z, w / 2 + 0.4, d / 2, 3.6);
     }
     this.addOccluder(shopMesh(), SHOP.x, SHOP.z, SHOP.w / 2, SHOP.d / 2, 3.4);
+    this.addOccluder(decoCartMesh(), DECO_CART.x, DECO_CART.z, DECO_CART.w / 2, DECO_CART.d / 2, 2.6);
     const store = animalStoreMesh();
     this.shutter = store.shutter;
     store.solid.add(store.shutter);

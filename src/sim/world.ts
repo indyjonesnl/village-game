@@ -1,3 +1,4 @@
+import { DECO_KINDS } from '../data/decorations';
 import { SPOTS } from '../data/layout';
 import { HOUR } from './time';
 import type { Tile, World } from './types';
@@ -61,10 +62,14 @@ export function createWorld(seed: number): World {
       facing: 0,
       spot,
       waitTicks: 0,
+      seat: null,
     })),
     animals: [],
     fences: [],
     fencePieces: 0,
     goods: [],
+    decorations: [],
+    decoBox: Object.fromEntries(DECO_KINDS.map((kind) => [kind, 0])) as World['decoBox'],
+    cosy: [],
   };
 }

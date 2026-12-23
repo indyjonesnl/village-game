@@ -15,6 +15,9 @@ const EVENTS: GameEvent[] = [
   { type: 'fed', slot: 0, animal: 1, kind: 'bunny', favourite: true }, { type: 'animalComes', slot: 0, animal: 1, kind: 'bunny' },
   { type: 'animalStays', slot: 0, animal: 1, kind: 'bunny' }, { type: 'animalReturned', slot: 0, animal: 1, kind: 'bunny' },
   { type: 'fencePlaced', slot: 0, gx: 0, gz: 0 }, { type: 'fencePicked', slot: 0, gx: 0, gz: 0 }, { type: 'collected', slot: 0, good: 'egg', golden: false, x: 0, z: 0 },
+  { type: 'decoBought', slot: 0, kind: 'bench' }, { type: 'decoReturned', slot: 0, kind: 'bench' }, { type: 'decoPlaced', slot: 0, deco: 1, kind: 'bench', x: 0, z: 0 },
+  { type: 'decoTaken', slot: 0, kind: 'bench', x: 0, z: 0 }, { type: 'decoPainted', slot: 0, x: 0, z: 0, color: 1 }, { type: 'satDown', slot: 0 },
+  { type: 'cosier', kind: 'bench', hearts: 1 }, { type: 'giftPiece', kind: 'gnome' },
   { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
 ];
 

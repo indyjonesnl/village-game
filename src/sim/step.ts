@@ -1,12 +1,14 @@
+import { DECO_COLORS } from '../data/decorations';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
 import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
 import { growTiles, harvest, plant, water } from './farming';
+import { buyDeco, decoById, growCosy, placeDeco, returnDeco, seatPlace, sitDown, takeDeco } from './decorations';
 import { cellAhead, pickFence, placeFence } from './fences';
 import { buyIdea } from './ideas';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { AnimalKind, Avatar, CropId, GiftHat, GoodId, IdeaId, Player, ProductId, Slot, World } from './types';
+import type { AnimalKind, Avatar, CropId, DecoKind, GiftHat, GoodId, IdeaId, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcomeNewcomer } from './villagers';
 
 export type Command =
@@ -20,6 +22,9 @@ export type Command =
   /** Places a fence ahead while the button stays down; never picks one up. */
   | { type: 'layFence'; slot: Slot }
   | { type: 'buyAnimal'; slot: Slot; kind: AnimalKind }
+  | { type: 'buyDeco' | 'returnDeco' | 'chooseDeco'; slot: Slot; kind: DecoKind }
+  | { type: 'takeDeco'; slot: Slot; deco: number }
+  | { type: 'paintDeco'; slot: Slot; deco: number; color: number }
   | { type: 'come' | 'returnAnimal'; slot: Slot; animal: number }
   | { type: 'feed'; slot: Slot; animal: number; crop: CropId }
   | { type: 'rename'; slot: Slot; animal: number; name: string }
@@ -33,7 +38,15 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'decoBox' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
+  | { type: 'decoBought' | 'decoReturned'; slot: Slot; kind: DecoKind }
+  | { type: 'decoPlaced'; slot: Slot; deco: number; kind: DecoKind; x: number; z: number }
+  | { type: 'decoTaken'; slot: Slot; kind: DecoKind; x: number; z: number }
+  | { type: 'decoPainted'; slot: Slot; x: number; z: number; color: number }
+  | { type: 'satDown'; slot: Slot }
+  | { type: 'cosier'; kind: DecoKind; hearts: number }
+  | { type: 'giftPiece'; kind: DecoKind }
   | { type: 'openMenu'; slot: Slot; menu: 'animal'; animal: number }
   | { type: 'petted' | 'animalBought' | 'animalComes' | 'animalStays' | 'animalReturned'; slot: Slot; animal: number; kind: AnimalKind }
   | { type: 'fed'; slot: Slot; animal: number; kind: AnimalKind; favourite: boolean }
@@ -64,7 +77,7 @@ function workTile(world: World, player: Player, target: Extract<Target, { kind: 
   const { index: tile, action } = target;
   switch (action) {
     case 'plant': {
-      if (player.held === 'sprinkler' || player.held === 'fence') return [];
+      if (player.held === 'sprinkler' || player.held === 'fence' || player.held === 'decoBox') return [];
       const crop = player.held;
       // The tile in front goes first, so a last seed lands where the child is looking.
       const order = [tile, ...row(world, tile, world.ideas.includes('seedBag')).filter((i) => i !== tile)];
@@ -92,6 +105,18 @@ function workTile(world: World, player: Player, target: Extract<Target, { kind: 
   }
 }
 
+function decorate(world: World, player: Player, kind: DecoKind): GameEvent[] {
+  const deco = placeDeco(world, player, kind);
+  if (!deco) return [];
+  const events: GameEvent[] = [{ type: 'decoPlaced', slot: player.slot, deco: deco.id, kind, x: deco.gx, z: deco.gz }];
+  const cosier = growCosy(world, kind);
+  if (!cosier) return events;
+  events.push({ type: 'cosier', kind, hearts: cosier.hearts });
+  if (cosier.present?.hat) events.push(...gift(world, cosier.present.hat));
+  if (cosier.present?.piece) events.push({ type: 'giftPiece', kind: cosier.present.piece });
+  return events;
+}
+
 function act(world: World, player: Player): GameEvent[] {
   const { slot } = player;
   const target = findTarget(world, slot);
@@ -103,8 +128,13 @@ function act(world: World, player: Player): GameEvent[] {
       return [{ type: 'openMenu', slot, menu: 'sell' }];
     case 'shop':
       return [{ type: 'openMenu', slot, menu: 'shop' }];
-    case 'animalStore':
-      return [{ type: 'openMenu', slot, menu: 'animalStore' }];
+    case 'animalStore': case 'decoCart': case 'decoBox':
+      return [{ type: 'openMenu', slot, menu: target.kind }];
+    case 'placeDeco':
+      return decorate(world, player, target.deco);
+    case 'deco':
+      if (target.action === 'card') return [{ type: 'openMenu', slot, menu: 'deco', deco: target.id }];
+      return sitDown(world, player, decoById(world, target.id)!) ? [{ type: 'satDown', slot }] : [];
     case 'fence': {
       const { gx, gz } = target;
       if (target.action === 'place') return placeFence(world, player, gx, gz) ? [{ type: 'fencePlaced', slot, gx, gz }] : [];
@@ -196,6 +226,25 @@ function run(world: World, command: Command): GameEvent[] {
       const animal = buyAnimal(world, player, command.kind);
       return animal ? [{ type: 'animalBought', slot, animal: animal.id, kind: animal.kind }] : [];
     }
+    case 'buyDeco':
+      return buyDeco(world, player, command.kind) ? [{ type: 'decoBought', slot, kind: command.kind }] : [];
+    case 'returnDeco':
+      return returnDeco(world, command.kind) ? [{ type: 'decoReturned', slot, kind: command.kind }] : [];
+    case 'chooseDeco':
+      if (world.decoBox[command.kind] > 0) Object.assign(player, { held: 'decoBox', deco: command.kind });
+      return [];
+    case 'takeDeco': {
+      const deco = decoById(world, command.deco);
+      if (!deco) return [];
+      takeDeco(world, player, deco);
+      return [{ type: 'decoTaken', slot, kind: deco.kind, x: deco.gx, z: deco.gz }];
+    }
+    case 'paintDeco': {
+      const deco = decoById(world, command.deco);
+      if (!deco || !DECO_COLORS[command.color]) return [];
+      deco.color = player.decoColor = command.color;
+      return [{ type: 'decoPainted', slot, x: deco.gx, z: deco.gz, color: command.color }];
+    }
     case 'come': case 'feed': case 'rename': case 'returnAnimal':
       return care(world, player, command);
     case 'saveAvatar':
@@ -228,7 +277,10 @@ export function step(world: World, commands: Command[]): GameEvent[] {
     events.push(...run(world, command));
     dropMissingItems(world);
   }
-  for (const player of world.players) if (player.hopTicks > 0) player.hopTicks--;
+  for (const player of world.players) {
+    if (player.hopTicks > 0) player.hopTicks--;
+    if (player.seat && !seatPlace(world, player.seat)) player.seat = null;
+  }
   const asleep = world.players.length > 0 && world.players.every((p) => p.inBed);
   const steps = asleep ? stepsUntilMorning(world) : 1;
   for (let i = 0; i < steps; i++) events.push(...tick(world));

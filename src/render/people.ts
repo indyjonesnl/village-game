@@ -4,8 +4,10 @@ import { PLACES } from '../data/layout';
 import { HOP_TICKS } from '../sim/players';
 import type { GameEvent } from '../sim/step';
 import { STEPS_PER_SECOND } from '../sim/time';
-import type { Avatar, Player, Villager, World } from '../sim/types';
-import { type AvatarModel, buildAvatar, type Pose } from './avatar';
+import { decoById, seatPlace } from '../sim/decorations';
+import type { Avatar, DecoKind, Player, Villager, World } from '../sim/types';
+import { type AvatarModel, buildAvatar, HIP, type Pose } from './avatar';
+import { seatHeight, swingAngle } from './decorations';
 
 interface Person {
   model: AvatarModel;
@@ -33,7 +35,7 @@ export class People {
       case 'planted': return player(event.slot, 'plant', 0.45);
       case 'watered': return player(event.slot, 'water', 0.8);
       case 'harvested': return player(event.slot, 'harvest', 0.7);
-      case 'sprinklerPlaced': case 'sprinklerPicked': case 'fencePlaced': case 'fencePicked': case 'petted': case 'fed': return player(event.slot, 'plant', 0.45);
+      case 'sprinklerPlaced': case 'sprinklerPicked': case 'fencePlaced': case 'fencePicked': case 'decoPlaced': case 'decoTaken': case 'petted': case 'fed': return player(event.slot, 'plant', 0.45);
       case 'sold': case 'ideaBought': case 'animalBought': return player(event.slot, 'cheer', 0.9);
       case 'waved': case 'animalStays': case 'animalComes': return player(event.slot, 'wave', 1.1);
       case 'greeted':
@@ -54,22 +56,22 @@ export class People {
     return this.people.get(key)?.model.root.position ?? null;
   }
 
-  update(world: World, seconds: number): void {
-    this.time += seconds;
+  update(world: World, time: number, seconds: number): void {
+    this.time = time;
     const seen = new Set<string>();
     for (const player of world.players) {
       const look = world.avatars.find((a) => a.id === player.avatarId);
       if (!look) continue;
       const key = `player${player.slot}`;
       seen.add(key);
-      this.place(this.person(key, look, player), player, seconds, player.moving, player);
+      this.place(this.person(key, look, player), player, seconds, player.moving, player, this.seat(world, player));
     }
     for (const villager of world.villagers) {
       const key = `villager-${villager.id}`;
       seen.add(key);
       const person = this.person(key, VILLAGER_LOOKS[villager.id]!, villager);
       const moving = Math.hypot(villager.x - person.x, villager.z - person.z) > 0.02;
-      this.place(person, villager, seconds, moving, null);
+      this.place(person, villager, seconds, moving, null, this.seat(world, villager));
       if (villager.id === 'child') person.model.root.scale.setScalar(0.82);
     }
     for (const [key, person] of this.people)
@@ -77,6 +79,14 @@ export class People {
         person.model.dispose();
         this.people.delete(key);
       }
+  }
+
+  /** The seat someone is really on; villagers still walking towards one are not. */
+  private seat(world: World, person: Player | Villager): { kind: DecoKind; height: number } | null {
+    const at = person.seat && seatPlace(world, person.seat);
+    if (!person.seat || !at || at.x !== person.x || at.z !== person.z) return null;
+    const { kind } = decoById(world, person.seat.id)!;
+    return { kind, height: seatHeight(kind, person.seat.spot) };
   }
 
   private act(key: string, pose: Pose, length: number): void {
@@ -98,7 +108,7 @@ export class People {
     return person;
   }
 
-  private place(person: Person, at: Player | Villager, seconds: number, moving: boolean, player: Player | null): void {
+  private place(person: Person, at: Player | Villager, seconds: number, moving: boolean, player: Player | null, seat: { kind: DecoKind; height: number } | null): void {
     const far = Math.hypot(at.x - person.x, at.z - person.z) > JUMP_DISTANCE;
     const share = far ? 1 : 1 - Math.exp(-FOLLOW * seconds);
     person.x += (at.x - person.x) * share;
@@ -109,7 +119,16 @@ export class People {
     root.position.set(person.x, 0, person.z);
     root.rotation.y = person.facing;
     if (person.action && (person.action.age += seconds) >= person.action.length) person.action = null;
-    if (player?.inBed) {
+    if (seat) {
+      const lift = seat.height - HIP + 0.12;
+      const lean = seat.kind === 'swing' ? swingAngle(this.time) : 0;
+      // Seats hang 1.4 metres below the beam of a swing.
+      root.position.x += Math.sin(at.facing) * Math.sin(-lean) * 1.4;
+      root.position.z += Math.cos(at.facing) * Math.sin(-lean) * 1.4;
+      root.position.y = lift + (1 - Math.cos(lean)) * 1.4;
+      if (person.action) person.action = null;
+      person.model.setPose('sit', this.time);
+    } else if (player?.inBed) {
       root.position.set(PLACES.bed.x + (player.slot === 0 ? -0.22 : 0.22), 0, PLACES.bed.z);
       root.rotation.y = 0;
       person.model.setPose('sleep', this.time);

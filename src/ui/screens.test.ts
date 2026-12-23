@@ -14,6 +14,7 @@ import { ControlsScreen } from './controls';
 import { IdeaTreeScreen } from './ideaTree';
 import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
 import { PauseScreen } from './pause';
+import { DecoBoxScreen, DecoCard, DecoCartScreen } from './decorating';
 import { AnimalCard } from './animalCard';
 import { AnimalStoreScreen } from './animalStore';
 import { SellScreen } from './sell';
@@ -175,6 +176,62 @@ test('animal card: another name, come along, and giving back asks twice', () => 
   expect(other.world.animals[0]!.follow).toBe(0);
   other.world.animals = [];
   expect(other.screen.handle(input()), 'the animal is gone').toBe('close');
+});
+
+function decorating() {
+  const world = createWorld(1);
+  world.coins = 100;
+  world.decoBox.bench = 1;
+  world.decoBox.gnome = 1;
+  world.cosy = ['bush', 'lantern'];
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.decorations = [{ id: 1, kind: 'bush', gx: -2, gz: 20, turn: 0, color: 0 }];
+  const send = (c: Command) => void step(world, [c]);
+  return {
+    world,
+    cart: new DecoCartScreen(() => world, send, 0, () => 'Space'),
+    box: new DecoBoxScreen(() => world, send, 0, () => 'Space'),
+    card: new DecoCard(() => world, send, 0, 1, () => 'Space'),
+  };
+}
+
+test('decoration cart: sixteen pieces to buy, and give back for the same price', () => {
+  const { world, cart } = decorating();
+  const ids = buttons(cart.el).map((b) => b.dataset.id);
+  expect(ids).toHaveLength(18);
+  expect(ids).not.toContain('gnome');
+  expect(choose(cart, 'lantern')).toBe('stay');
+  expect([world.coins, world.decoBox.lantern]).toEqual([80, 1]);
+  choose(cart, 'fountain');
+  expect(world.coins, 'too expensive').toBe(80);
+  choose(cart, 'giveBack');
+  choose(cart, 'lantern');
+  expect([world.coins, world.decoBox.lantern]).toEqual([100, 0]);
+});
+
+test('decoration box: shows what is in it and the hearts, and puts the choice in the hand', () => {
+  const { world, box } = decorating();
+  expect(buttons(box.el).map((b) => b.dataset.id)).toEqual(['bench', 'gnome', 'back']);
+  expect(box.el.querySelector('.cosy')!.textContent).toContain('2/3');
+  expect(choose(box, 'gnome')).toBe('close');
+  expect(world.players[0]).toMatchObject({ held: 'decoBox', deco: 'gnome' });
+});
+
+test('an empty decoration box points to the cart', () => {
+  const world = createWorld(1);
+  const box = new DecoBoxScreen(() => world, () => {}, 0);
+  expect(box.el.querySelector('.empty')).not.toBeNull();
+  expect(box.handle(input({ press: 'do' }))).toBe('close');
+});
+
+test('decoration card: colours can be tried, taking it closes the card', () => {
+  const { world, card: piece } = decorating();
+  expect(buttons(piece.el)).toHaveLength(8);
+  expect(choose(piece, 'color4')).toBe('stay');
+  expect(world.decorations[0]!.color).toBe(4);
+  expect(choose(piece, 'take')).toBe('close');
+  expect([world.decorations.length, world.decoBox.bush]).toEqual([0, 1]);
+  expect(decorating().card.handle(input({ press: 'hop' }))).toBe('close');
 });
 
 test('selling: everything comes first, so two presses still sell it all', () => {
@@ -455,6 +512,7 @@ test('every picture button also has words', () => {
     selling().screen,
     store().screen,
     card().screen,
+    ...Object.values(decorating()).filter((made): made is DecoCard | DecoBoxScreen | DecoCartScreen => 'handle' in made),
     new IdeaTreeScreen(() => world, () => {}, 0),
     new WardrobeScreen(testAvatar('a'), [], portraits, () => {}),
     new CharacterScreen([], new Set(), portraits, () => {}),

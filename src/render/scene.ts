@@ -5,6 +5,7 @@ import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 import { AnimalView } from './animals';
 import { FieldView } from './crops';
+import { DecorationView } from './decorations';
 import { daylight } from './daylight';
 import { Effects } from './effects';
 import { People } from './people';
@@ -29,6 +30,7 @@ export class VillageScene implements DrawTarget {
   private world: World | null = null;
   private readonly field = new FieldView();
   private readonly animals = new AnimalView();
+  private readonly decorations = new DecorationView();
   private readonly props = new Props();
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.4);
   private readonly sky = new THREE.HemisphereLight('#ffffff', '#9ac47a', 1.6);
@@ -53,7 +55,7 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.field.group, this.animals.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -99,7 +101,8 @@ export class VillageScene implements DrawTarget {
     this.props.update(world, this.time, light.lamps);
     this.field.update(world, this.time);
     this.animals.update(world, this.time, seconds);
-    this.people.update(world, seconds);
+    this.decorations.update(world, this.time, light.lamps);
+    this.people.update(world, this.time, seconds);
     if (this.celebrating) {
       // The newcomer exists only now, after the characters were updated.
       this.celebrating = false;

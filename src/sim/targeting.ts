@@ -1,14 +1,19 @@
+import { DECORATIONS } from '../data/decorations';
 import { ANIMAL_STORE, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
 import { basketCount, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
+import { canDecorate, decoAhead, decoSpot, freeSeat } from './decorations';
 import { canFence, cellAhead, fenceAt } from './fences';
 import { playerAt } from './players';
-import type { Player, Slot, World } from './types';
+import type { DecoKind, Player, Slot, World } from './types';
 
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'ideaTree' | 'bed' | 'wardrobe' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'ideaTree' | 'bed' | 'wardrobe' }
+  | { kind: 'deco'; id: number; action: 'card' | 'sit' }
+  | { kind: 'placeDeco'; deco: DecoKind; gx: number; gz: number; turn: number }
+  | { kind: 'decoBox' }
   | { kind: 'fence'; gx: number; gz: number; action: 'place' | 'pick' }
   | { kind: 'animal'; id: number; action: 'pet' | 'card' | 'stay' }
   | { kind: 'villager'; id: string }
@@ -27,7 +32,7 @@ const FOLLOWER_REACH = 3.2;
 function tileAction(world: World, player: Player, index: number): TileAction | null {
   const tile = world.tiles[index]!;
   if (tile.sprinkler) return 'pickSprinkler';
-  if (!tile.crop) return player.held === 'fence' ? null : player.held === 'sprinkler' ? 'placeSprinkler' : 'plant';
+  if (!tile.crop) return player.held === 'fence' || player.held === 'decoBox' ? null : player.held === 'sprinkler' ? 'placeSprinkler' : 'plant';
   if (isRipe(tile.crop)) return 'harvest';
   return canWater(world, index) ? 'water' : null;
 }
@@ -47,7 +52,7 @@ function score(player: Player, point: Point, size: number): number | null {
 /** What Do would act on. Things without a useful action are skipped. */
 export function findTarget(world: World, slot: Slot): Target {
   const player = playerAt(world, slot);
-  if (!player) return null;
+  if (!player || player.seat) return null;
   let best: Target = null;
   let bestScore = Infinity;
   const consider = (target: Target, point: Point, penalty = 0, size = 0) => {
@@ -61,7 +66,7 @@ export function findTarget(world: World, slot: Slot): Target {
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
-  for (const kind of ['bed', 'wardrobe'] as const) consider({ kind }, PLACES[kind]);
+  for (const kind of ['decoCart', 'bed', 'wardrobe'] as const) consider({ kind }, PLACES[kind]);
   const follower = world.animals.find((a) => a.follow === slot && Math.hypot(a.x - player.x, a.z - player.z) < FOLLOWER_REACH);
   if (player.held === 'fence' && !best) {
     // Building comes before gardening and petting, but a friend can always be told to stay.
@@ -70,6 +75,16 @@ export function findTarget(world: World, slot: Slot): Target {
     if (fenceAt(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'pick' };
     if (world.fencePieces > 0 && canFence(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'place' };
   }
+  if (player.held === 'decoBox' && !best) {
+    if (follower) return { kind: 'animal', id: follower.id, action: 'stay' };
+    const piece = decoAhead(world, player);
+    if (piece) return { kind: 'deco', id: piece.id, action: 'card' };
+    if (player.deco) {
+      const spot = decoSpot(player, player.deco);
+      if (canDecorate(world, player.deco, spot.gx, spot.gz, spot.turn)) return { kind: 'placeDeco', deco: player.deco, ...spot };
+    }
+    return { kind: 'decoBox' };
+  }
   world.tiles.forEach((tile, index) => {
     const action = tileAction(world, player, index);
     // Picking up a sprinkler comes last, so busy button pressing does not undo it.
@@ -77,6 +92,7 @@ export function findTarget(world: World, slot: Slot): Target {
   });
   for (const villager of world.villagers) consider({ kind: 'villager', id: villager.id }, villager, 0.5);
   for (const a of world.animals) if (a.follow === null) consider({ kind: 'animal', id: a.id, action: a.petted ? 'card' : 'pet' }, a, 0.3);
+  for (const d of world.decorations) if (DECORATIONS[d.kind].seats && freeSeat(world, d, player)) consider({ kind: 'deco', id: d.id, action: 'sit' }, { x: d.gx, z: d.gz }, 0.3, 0.3);
   if (!best && follower) return { kind: 'animal', id: follower.id, action: 'stay' };
   return best;
 }

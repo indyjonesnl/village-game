@@ -6,14 +6,14 @@ import { stockOf } from '../sim/economy';
 import { heldChoices, playerAt } from '../sim/players';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
-import type { Slot, World } from '../sim/types';
+import type { Player, Slot, World } from '../sim/types';
 import type { Hint } from '../sim/villagers';
 import { animate, el, picture, setText } from './dom';
 import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
 const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -41,13 +41,29 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       const { x, z, kind } = world.animals.find((a) => a.id === target.id)!;
       return { icon: { pet: 'heart', card: kind, stay: 'stay' }[target.action] as IconName, x, y: 1.5, z };
     }
+    case 'deco': {
+      const { gx: x, gz: z } = world.decorations.find((d) => d.id === target.id)!;
+      return { icon: target.action === 'sit' ? 'sit' : 'hand', x, y: 1.6, z };
+    }
+    case 'placeDeco':
+      return { icon: target.deco, x: target.gx, y: 1.8, z: target.gz };
+    case 'decoBox': {
+      const { x, z } = playerAt(world, slot)!;
+      return { icon: 'decoBox', x, y: 2.1, z };
+    }
     case 'fence':
       return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
     default: {
-      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe' } as const;
+      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }
+}
+
+function countInHand(world: World, player: Player): string {
+  if (player.held === 'carrot') return '∞';
+  if (player.held !== 'decoBox') return String(stockOf(world, player.held));
+  return String(player.deco ? world.decoBox[player.deco] : Object.values(world.decoBox).reduce((sum, n) => sum + n, 0));
 }
 
 /** What one player sees on top of the village. */
@@ -61,12 +77,14 @@ export class Hud {
   private readonly action = el('div', 'action');
   private readonly bubble = el('div', 'bubble');
   private readonly notSaving = el('div', 'not-saving', picture(icon('notSaving')), el('span', 'label', TEXT.notSaving));
-  private readonly purse = el('div', 'purse', picture(icon('coin')), this.coins);
+  private readonly hearts = el('span', 'number');
+  private readonly cosiness = el('span', 'cosiness', picture(icon('heart')), this.hearts);
+  private readonly purse = el('div', 'purse', picture(icon('coin')), this.coins, this.cosiness);
   /** Good news waits its turn. */
   private readonly cards: HTMLElement[] = [];
   private cardLeft = 0;
   private hint: { villager: string; left: number } | null = null;
-  private shown = { held: '', action: '', choices: '', coins: 0 };
+  private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0 };
 
   constructor(private readonly slot: Slot, private readonly locate: Locate, private readonly doButton: (device: DeviceId | null) => string) {
     this.el = el('div', 'hud', this.purse, this.sky, this.action, this.bubble, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
@@ -108,13 +126,20 @@ export class Hud {
     this.shown.coins = world.coins;
     setText(this.coins, String(world.coins));
 
-    if (this.shown.held !== player.held) {
-      this.shown.held = player.held;
-      this.held.innerHTML = icon(player.held);
-      this.held.setAttribute('aria-label', TEXT[player.held]);
+    const inHand = player.deco ?? player.held;
+    if (this.shown.held !== inHand) {
+      this.shown.held = inHand;
+      this.held.innerHTML = icon(inHand);
+      this.held.setAttribute('aria-label', TEXT[inHand]);
       animate(this.held, 'pop');
     }
-    setText(this.count, player.held === 'carrot' ? '∞' : String(stockOf(world, player.held)));
+    setText(this.count, countInHand(world, player));
+    if (world.cosy.length !== this.shown.cosy) {
+      this.shown.cosy = world.cosy.length;
+      setText(this.hearts, String(world.cosy.length));
+      this.cosiness.classList.toggle('shown', world.cosy.length > 0);
+      animate(this.cosiness, 'pop');
+    }
     const choices = heldChoices(world);
     const key = `${choices.join()}|${player.held}`;
     if (key !== this.shown.choices) {

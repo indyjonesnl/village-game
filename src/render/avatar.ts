@@ -3,7 +3,7 @@ import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, SHOES, SKINS, TOPS } from 
 import type { Avatar } from '../sim/types';
 import { ball, block, cone, dome, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
-export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer'] as const;
+export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit'] as const;
 export type Pose = (typeof POSES)[number];
 export const JOINTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR'] as const;
 type Joint = (typeof JOINTS)[number] | 'can';
@@ -14,7 +14,7 @@ export interface AvatarModel {
   dispose(): void;
 }
 
-const HIP = 0.42;
+export const HIP = 0.42;
 const NECK = 0.42;
 const HEAD_Y = 0.27;
 const HEAD_R = 0.31;
@@ -131,6 +131,19 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
       put(tube(0.025, 0.035, 0.14, 8), '#8d99ae', [0, y + 0.33, -0.01]);
       put(pill(0.025, 0.24), '#8d99ae', [0, y + 0.41, -0.01], [0, 0, Math.PI / 2]);
       for (const side of [-1, 1]) put(ball(0.045, 8), '#bdeafc', [side * 0.16, y + 0.45, -0.01]);
+      break;
+    case 'rainbowHat':
+      ['#e4572e', '#f3a712', '#ffd93d', '#7bc950', '#4cc9f0', '#7b5ea7'].forEach((color, i) => put(ring(0.34 - i * 0.032, 0.018, Math.PI), color, [0, y + 0.02, 0]));
+      for (const side of [-1, 1]) for (const x of [0.2, 0.3]) put(ball(0.075, 8), WHITE, [side * x, y + 0.05, 0]);
+      break;
+    case 'butterflyHat':
+      put(ring(0.27, 0.025), '#7bc950', [0, y + 0.03, 0], [Math.PI / 2, 0, 0]);
+      for (const side of [-1, 1]) {
+        put(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 16), '#4cc9f0', [side * 0.12, y + 0.3, 0.05], [1.2, 0, side * 0.5]);
+        put(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 16), '#ff8fab', [side * 0.1, y + 0.18, 0.09], [1.2, 0, side * 0.5]);
+        put(ball(0.03, 6), GOLD, [side * 0.14, y + 0.31, 0.08]);
+      }
+      put(pill(0.025, 0.16), '#2f2f3a', [0, y + 0.23, 0.08], [0.3, 0, 0]);
       break;
     case 'partyHat':
       put(cone(0.2, 0.42), '#ff8fab', [0, y + 0.36, 0]);
@@ -305,6 +318,12 @@ export function buildAvatar(look: Avatar): AvatarModel {
           body.rotation.x = -Math.PI / 2;
           body.position.set(0, 0.62, 0.7);
           torso.scale.setScalar(1 + Math.sin(t * 1.6) * 0.02);
+          break;
+        case 'sit':
+          legL.rotation.x = -1.45 + Math.sin(t * 2.4) * 0.12;
+          legR.rotation.x = -1.45 - Math.sin(t * 2.4) * 0.12;
+          armL.rotation.x = armR.rotation.x = -0.5;
+          head.rotation.z = Math.sin(t * 0.8) * 0.06;
           break;
         case 'cheer':
           body.position.y = Math.abs(Math.sin(t * 7)) * 0.22;

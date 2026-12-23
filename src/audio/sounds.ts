@@ -49,8 +49,14 @@ export function soundFor(event: GameEvent): SoundName {
     case 'bought': return 'buy';
     case 'soldBack': return 'back';
     case 'ideaBought': return 'idea';
-    case 'sprinklerPlaced': case 'fencePlaced': return 'place';
-    case 'sprinklerPicked': case 'fencePicked': return 'pick';
+    case 'sprinklerPlaced': case 'fencePlaced': case 'decoPlaced': return 'place';
+    case 'sprinklerPicked': case 'fencePicked': case 'decoTaken': return 'pick';
+    case 'decoPainted': return 'open';
+    case 'decoBought': return 'buy';
+    case 'decoReturned': return 'back';
+    case 'satDown': return 'hello';
+    case 'cosier': return 'idea';
+    case 'giftPiece': return 'gift';
     case 'petted': case 'fed': case 'animalBought': case 'animalComes': case 'animalStays': return VOICES[event.kind];
     case 'animalReturned': return 'back';
     case 'collected': return event.golden ? 'golden' : 'harvest';
