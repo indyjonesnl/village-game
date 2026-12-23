@@ -1,13 +1,21 @@
 import { FENCE_PRICE, GOOD_IDS, GOODS, MAX_FENCES } from '../data/animals';
+import { BAKE_IDS, RECIPES } from '../data/bakery';
 import { CROP_IDS, CROPS, GOLDEN_FACTOR } from '../data/crops';
 import { SPRINKLER_PRICE } from '../data/ideas';
-import type { CropId, GoodId, IdeaId, PaidSeed, ProductId, World } from './types';
+import type { BakeId, CropId, GoodId, IdeaId, PaidSeed, ProductId, World } from './types';
 
 /** Fences come from the animal store, the rest from the shop. */
 export type ShopItem = PaidSeed | 'sprinkler' | 'fence';
 
-export const PRODUCT_IDS: ProductId[] = [...CROP_IDS, ...GOOD_IDS];
-const sellPrice = (id: ProductId): number => (id in GOODS ? GOODS[id as GoodId] : CROPS[id as CropId]).sellPrice;
+export const PRODUCT_IDS: ProductId[] = [...CROP_IDS, ...GOOD_IDS, ...BAKE_IDS];
+export function sellPrice(id: ProductId): number {
+  if (id in RECIPES) return RECIPES[id as BakeId].sellPrice;
+  return (id in GOODS ? GOODS[id as GoodId] : CROPS[id as CropId]).sellPrice;
+}
+
+/** The bakery opens when the baker lives here, and brings wheat to the shop. */
+export const bakeryOpen = (world: World): boolean => world.villagers.some((v) => v.id === 'baker');
+const unlocked = (world: World, item: ShopItem): boolean => (item === 'wheat' ? bakeryOpen(world) : world.ideas.includes(item as IdeaId));
 
 /** The animal store is run by the newcomer. */
 export const storeOpen = (world: World): boolean => world.arrival === 'done';
@@ -30,7 +38,7 @@ function addStock(world: World, item: ShopItem, amount: number): void {
   else world.seeds[item] += amount;
 }
 
-export const shopItems = (world: World): ShopItem[] => SHOP_ORDER.filter((item) => world.ideas.includes(item as IdeaId));
+export const shopItems = (world: World): ShopItem[] => SHOP_ORDER.filter((item) => unlocked(world, item));
 
 /** Whether there are coins and room for one more fence. */
 export const canBuyFence = (world: World): boolean => onSale(world, 'fence') && world.coins >= FENCE_PRICE;

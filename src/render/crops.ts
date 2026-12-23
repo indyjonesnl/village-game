@@ -50,6 +50,17 @@ export function cropShape(id: CropId, stage: number): THREE.BufferGeometry {
       }
       break;
     }
+    case 'wheat': {
+      const height = 0.35 + big * 0.5;
+      const color = stage === 3 ? '#e8b93c' : stage === 2 ? '#a9c457' : LEAF;
+      for (let i = 0; i < 9; i++) {
+        const [x, z] = [((i % 3) - 1) * 0.24 + Math.sin(i * 5) * 0.05, (Math.floor(i / 3) - 1) * 0.24 + Math.cos(i * 3) * 0.05];
+        s.add('crop', tube(0.014, 0.02, height, 5), color, { at: [x, height / 2, z] });
+        if (stage === 1) s.add('crop', ball(0.07, 6), LEAF, { at: [x, height, z], size: [0.4, 1.6, 0.4] });
+        else for (let j = 0; j < 4; j++) s.add('crop', ball(0.055, 6), stage === 3 ? '#f3cc55' : color, { at: [x + (j % 2 ? 0.028 : -0.028), height + j * 0.06, z], size: [0.7, 1.1, 0.7] });
+      }
+      break;
+    }
     case 'strawberry':
       leaves(7, 0.28 + big * 0.18, 0.95, 0, LEAF, 0.5);
       if (stage === 2) for (let i = 0; i < 3; i++) s.add('crop', ball(0.045, 8), '#ffffff', { at: [Math.sin(i * 2.1) * 0.2, 0.28, Math.cos(i * 2.1) * 0.2] });

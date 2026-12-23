@@ -145,6 +145,16 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
       }
       put(pill(0.025, 0.16), '#2f2f3a', [0, y + 0.23, 0.08], [0.3, 0, 0]);
       break;
+    case 'starHat':
+      cap('#7b5ea7');
+      put(star(0.2), GOLD, [0, y + 0.42, 0.02]);
+      for (const side of [-1, 1]) put(ball(0.035, 8), WHITE, [side * 0.2, y + 0.24, 0.12]);
+      break;
+    case 'chefHat':
+      put(tube(0.27, 0.26, 0.18, 18), WHITE, [0, y + 0.12, 0]);
+      for (let i = 0; i < 6; i++) put(ball(0.15, 10), WHITE, [Math.sin(i * 1.047) * 0.17, y + 0.3, Math.cos(i * 1.047) * 0.17]);
+      put(ball(0.18, 10), WHITE, [0, y + 0.36, 0]);
+      break;
     case 'partyHat':
       put(cone(0.2, 0.42), '#ff8fab', [0, y + 0.36, 0]);
       for (const [r, up] of [[0.16, 0.25], [0.1, 0.38]] as const) put(ring(r, 0.018), GOLD, [0, y + up, 0], [Math.PI / 2, 0, 0]);

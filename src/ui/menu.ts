@@ -98,7 +98,7 @@ export class MenuGrid {
   private index = 0;
   private items: MenuItem[] = [];
 
-  constructor(items: MenuItem[], private readonly columns: number) {
+  constructor(items: MenuItem[], public columns: number) {
     this.setItems(items);
   }
 

@@ -9,7 +9,7 @@ import { createWorld } from '../sim/world';
 import { nextRandom } from '../sim/rng';
 import { type AvatarModel, buildAvatar, JOINTS, POSES } from './avatar';
 
-const GIFTS: GiftHat[] = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat'];
+const GIFTS: GiftHat[] = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat'];
 /** Changes when any shape changes. */
 const signature = (model: AvatarModel) => {
   let sum = 0;

@@ -2,6 +2,7 @@ import { TEXT, type TextKey } from '../data/en';
 import { PLACES, tileCenter } from '../data/layout';
 import type { DeviceId } from '../input/device';
 import type { SaveStatus } from '../save/session';
+import { inBasket } from '../sim/bakery';
 import { stockOf } from '../sim/economy';
 import { heldChoices, playerAt } from '../sim/players';
 import { findTarget, type Target } from '../sim/targeting';
@@ -13,8 +14,8 @@ import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
-const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
+export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
   water: { icon: 'can', text: 'hintWater' },
@@ -24,6 +25,7 @@ const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
 };
 const HINT_SECONDS = 5;
 const CARD_SECONDS = 5;
+const WISH_DISTANCE = 7;
 
 function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): { icon: IconName; x: number; y: number; z: number } {
   switch (target.kind) {
@@ -35,7 +37,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     }
     case 'villager': {
       const { x, z } = world.villagers.find((v) => v.id === target.id)!;
-      return { icon: 'talk', x, y: 1.95, z };
+      return { icon: world.friends[target.id].hello ? 'present' : 'talk', x, y: 1.95, z };
     }
     case 'animal': {
       const { x, z, kind } = world.animals.find((a) => a.id === target.id)!;
@@ -53,6 +55,8 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     }
     case 'fence':
       return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
+    case 'bakery':
+      return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...PLACES.bakery, y: PLACE_HEIGHT.bakery };
     default: {
       const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
@@ -77,6 +81,7 @@ export class Hud {
   private readonly action = el('div', 'action');
   private readonly bubble = el('div', 'bubble');
   private readonly notSaving = el('div', 'not-saving', picture(icon('notSaving')), el('span', 'label', TEXT.notSaving));
+  private readonly wishes = new Map<string, HTMLElement>();
   private readonly hearts = el('span', 'number');
   private readonly cosiness = el('span', 'cosiness', picture(icon('heart')), this.hearts);
   private readonly purse = el('div', 'purse', picture(icon('coin')), this.coins, this.cosiness);
@@ -156,7 +161,35 @@ export class Hud {
     if (this.hint && (this.hint.left -= seconds) <= 0) this.hint = null;
     const speaker = this.hint && world.villagers.find((v) => v.id === this.hint!.villager);
     this.moveTo(this.bubble, speaker ? this.locate(this.slot, speaker.x, 2.1, speaker.z) : null);
+    this.showWishes(world, player, busy ? 'all' : target?.kind === 'villager' ? target.id : (speaker?.id ?? ''));
     this.runCards(seconds);
+  }
+
+  /** Small thought bubbles above villagers nearby, except the one who has another bubble. */
+  private showWishes(world: World, player: Player, except: string): void {
+    for (const { id, x, z } of world.villagers) {
+      const { wish } = world.friends[id];
+      let bubble = this.wishes.get(id);
+      if (!bubble) {
+        bubble = el('div', 'wish-bubble', el('span', ''));
+        this.wishes.set(id, bubble);
+        this.el.prepend(bubble);
+      }
+      const near = wish && except !== 'all' && except !== id && Math.hypot(x - player.x, z - player.z) < WISH_DISTANCE;
+      const at = near ? this.locate(this.slot, x, 2.05, z) : null;
+      this.moveTo(bubble, this.inView(at) ? at : null);
+      if (!wish) continue;
+      const key = `${wish.item}${wish.count}`;
+      bubble.classList.toggle('ready', inBasket(world, wish.item) >= wish.count);
+      if (bubble.dataset.wish === key) continue;
+      bubble.dataset.wish = key;
+      bubble.firstElementChild!.replaceChildren(picture(icon(wish.item)), String(wish.count));
+    }
+  }
+
+  private inView(at: { x: number; y: number } | null): boolean {
+    const { left, top, width } = this.el.getBoundingClientRect();
+    return at !== null && at.x > left - 40 && at.x < left + width + 40 && at.y > top - 40;
   }
 
   private showAction(world: World, target: Target, device: DeviceId | null): void {
@@ -173,10 +206,8 @@ export class Hud {
       this.action.replaceChildren(picture(icon(name)), el('span', device?.startsWith('pad') ? 'key pad' : 'key', button));
     }
     const at = this.locate(this.slot, x, y, z);
-    const { left, top, width } = this.el.getBoundingClientRect();
     // While everybody looks at the new neighbour, the target can be out of view.
-    const inView = at !== null && at.x > left - 40 && at.x < left + width + 40 && at.y > top - 40;
-    this.moveTo(this.action, inView ? at : null);
+    this.moveTo(this.action, this.inView(at) ? at : null);
   }
 
   /** Places something by page position, or hides it. */

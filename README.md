@@ -1,6 +1,6 @@
 # Village Game
 
-A cosy 3D village for one or two young players, in the browser. Grow things, sell them, get ideas, and make a place where everyone wants to live. Once a new neighbour moves in, there are chickens, bunnies and capybaras too, and fences to build your own meadow. The gardener's cart sells benches, swings, lights and more to decorate the village. Nothing can go wrong: playing well only gives extra.
+A cosy 3D village for one or two young players, in the browser. Grow things, sell them, get ideas, and make a place where everyone wants to live. Once a new neighbour moves in, there are chickens, bunnies and capybaras too, and fences to build your own meadow. The gardener's cart sells benches, swings, lights and more to decorate the village. Villagers become friends: say hello, give presents and grant their wishes, and they start to help. Good friends bring a baker to the village, who turns wheat, eggs and fruit into bread, cakes and pizza. Nothing can go wrong: playing well only gives extra.
 
 No reading needed, no accounts, no ads, no purchases, and nothing is sent anywhere.
 

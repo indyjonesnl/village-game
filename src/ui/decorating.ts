@@ -69,7 +69,7 @@ export class DecoCartScreen extends DecoScreen {
 
   constructor(world: () => World, send: Send, slot: Slot, backButton: () => string = () => '') {
     const coins = el('span', 'number');
-    super('deco-cart', 5, [picture(icon('decoCart')), el('div', 'purse', picture(icon('coin')), coins)], world, send, slot, backButton);
+    super('deco-cart compact', 5, [picture(icon('decoCart')), el('div', 'purse', picture(icon('coin')), coins)], world, send, slot, backButton);
     this.coins = coins;
     this.refresh();
   }

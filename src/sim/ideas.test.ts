@@ -20,6 +20,7 @@ test('the tree matches the design', () => {
     ['pumpkin', 'strawberry', 'harvestStrawberry', 5, 100],
     ['watermelon', 'pumpkin', 'harvestPumpkin', 5, 150],
     ['sprinkler', 'bigCan', 'water', 40, 120],
+    ['bakery', 'sprinkler', 'hearts', 6, 300],
   ]);
 });
 
@@ -36,6 +37,7 @@ test('a new village shows two ideas, their followers as silhouettes, and hides t
     tomato: 'hidden',
     pumpkin: 'hidden',
     watermelon: 'hidden',
+    bakery: 'hidden',
   });
 });
 

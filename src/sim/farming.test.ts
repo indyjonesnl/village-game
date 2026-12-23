@@ -33,6 +33,7 @@ test('crop values match the design', () => {
   expect(CROPS).toEqual({
     carrot: { seedPrice: 0, sellPrice: 5, dryHours: 12 },
     sunflower: { seedPrice: 5, sellPrice: 12, dryHours: 16 },
+    wheat: { seedPrice: 8, sellPrice: 18, dryHours: 18 },
     strawberry: { seedPrice: 10, sellPrice: 25, dryHours: 24 },
     tomato: { seedPrice: 15, sellPrice: 40, dryHours: 32 },
     pumpkin: { seedPrice: 20, sellPrice: 60, dryHours: 48 },
@@ -147,7 +148,7 @@ test('water only counts for a dry, growing crop', () => {
   grow(w, 6 * HOUR);
   w.tiles[0]!.wetTicks = 0;
   expect(water(w, 0)).toBe(false);
-  expect(w.deeds).toEqual({ harvest: 0, water: 1, plant: 1, harvestStrawberry: 0, harvestPumpkin: 0 });
+  expect(w.deeds).toEqual({ harvest: 0, water: 1, plant: 1, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0 });
 });
 
 test('a second harvest of the same tile gives nothing', () => {

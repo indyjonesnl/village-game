@@ -1,4 +1,4 @@
-import { CART_SPOT, PLACES, SPOTS, STORE_SPOT, TILE, tileCenter } from '../data/layout';
+import { BAKERY_SPOT, CART_SPOT, PLACES, SPOTS, STORE_SPOT, TILE, tileCenter } from '../data/layout';
 import { DECORATIONS } from '../data/decorations';
 import { freeSeat, seatPlace } from './decorations';
 import { basketCount } from './economy';
@@ -9,7 +9,7 @@ import { isFree } from './movement';
 import { IDEAS } from '../data/ideas';
 import { nextRandom } from './rng';
 import { STEPS_PER_SECOND } from './time';
-import type { Villager, World } from './types';
+import type { FriendId, Villager, World } from './types';
 
 export type Hint = 'ideas' | 'harvest' | 'water' | 'sell' | 'plant' | 'enjoy';
 
@@ -29,14 +29,18 @@ export function hintFor(world: World): Hint {
 }
 
 /** Who looks after which counter. */
-const WORK: Record<string, number> = { newcomer: STORE_SPOT, gardener: CART_SPOT };
+const WORK: Partial<Record<FriendId, number>> = { newcomer: STORE_SPOT, gardener: CART_SPOT, baker: BAKERY_SPOT };
+const CHAT_DISTANCE = 1.1;
+const CHAT_AGAIN = 60 * STEPS_PER_SECOND;
 const SEAT_DISTANCE = 7;
 
 /** Sometimes: a free bench or picnic table that can be reached in a straight line. */
 function nearbySeat(world: World, v: Villager): Villager['seat'] {
   const pieces = world.decorations.filter((d) => (d.kind === 'bench' || d.kind === 'picnicTable') && Math.hypot(d.gx - v.x, d.gz - v.z) < SEAT_DISTANCE);
-  if (pieces.length === 0 || nextRandom(world) > 0.4) return null;
-  const piece = pieces[Math.floor(nextRandom(world) * pieces.length)]!;
+  // Company is hard to resist.
+  const company = pieces.find((d) => world.villagers.some((o) => o !== v && o.seat?.id === d.id));
+  if (pieces.length === 0 || nextRandom(world) > (company ? 0.8 : 0.4)) return null;
+  const piece = company ?? pieces[Math.floor(nextRandom(world) * pieces.length)]!;
   const seat = freeSeat(world, piece, v);
   if (!seat) return null;
   const to = seatPlace(world, seat)!;
@@ -52,6 +56,19 @@ function nearbySeat(world: World, v: Villager): Villager['seat'] {
   return seat;
 }
 
+/** Two villagers who meet stop, look at each other and talk for a while. */
+function meet(world: World, v: Villager): boolean {
+  const other = world.villagers.find((o) => o !== v && !o.seat && o.chat === 0 && Math.hypot(o.x - v.x, o.z - v.z) < CHAT_DISTANCE);
+  if (v.chat > 0 || v.seat || !other) return false;
+  const ticks = Math.round((6 + nextRandom(world) * 6) * STEPS_PER_SECOND);
+  for (const [one, two] of [[v, other], [other, v]] as const) {
+    one.waitTicks = Math.max(one.waitTicks, ticks);
+    one.chat = ticks + CHAT_AGAIN;
+    one.facing = Math.atan2(two.x - one.x, two.z - one.z);
+  }
+  return true;
+}
+
 function moveVillager(world: World, v: Villager): void {
   let near = Infinity;
   let towards = 0;
@@ -61,6 +78,7 @@ function moveVillager(world: World, v: Villager): void {
     near = distance;
     towards = Math.atan2(player.x - v.x, player.z - v.z);
   }
+  if (v.chat > 0) v.chat--;
   const seat = v.seat && seatPlace(world, v.seat);
   if (!seat) v.seat = null;
   const seated = !!seat && v.x === seat.x && v.z === seat.z;
@@ -76,6 +94,7 @@ function moveVillager(world: World, v: Villager): void {
   if (seated) v.seat = null;
   const spot = SPOTS[v.spot]!;
   const goal = (v.seat && seat) || spot;
+  if (meet(world, v)) return;
   const dx = goal.x - v.x;
   const dz = goal.z - v.z;
   const distance = Math.hypot(dx, dz);
@@ -98,6 +117,9 @@ function moveVillager(world: World, v: Villager): void {
   v.seat = nearbySeat(world, v);
   if (v.seat) return;
   v.spot = spot.next[Math.floor(nextRandom(world) * spot.next.length)]!;
+  // Often towards somebody else.
+  const visit = spot.next.find((n) => world.villagers.some((o) => o !== v && o.spot === n));
+  if (visit !== undefined && nextRandom(world) < 0.4) v.spot = visit;
   if (work !== undefined && spot.next.includes(work)) v.spot = work;
 }
 
@@ -105,14 +127,16 @@ export function moveVillagers(world: World): void {
   for (const villager of world.villagers) moveVillager(world, villager);
 }
 
-/** The newcomer steps outside, with everybody around to say hello. */
-export function welcomeNewcomer(world: World): void {
-  const { x, z } = PLACES.emptyHouse;
-  world.villagers.push({ id: 'newcomer', x, z, facing: 0, spot: 6, waitTicks: 0, seat: null });
+const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PLACES.bakery, spot: BAKERY_SPOT } };
+
+/** Someone new steps outside, with everybody around to say hello. */
+export function welcome(world: World, id: keyof typeof NEW_HOME): void {
+  const { at: { x, z }, spot } = NEW_HOME[id];
+  world.villagers.push({ id, x, z, facing: 0, spot, waitTicks: 0, seat: null, chat: 0 });
   world.villagers.forEach((villager, i) => {
     villager.waitTicks = PARTY_TICKS;
-    if (villager.id === 'newcomer') return;
+    if (villager.id === id) return;
     const side = (i - 1) * 1.5;
-    Object.assign(villager, { x: x + side, z: z + 1.8, spot: 6, seat: null, facing: Math.atan2(-side, -1.8) });
+    Object.assign(villager, { x: x + side, z: z + 1.8, spot, seat: null, facing: Math.atan2(-side, -1.8) });
   });
 }

@@ -83,6 +83,7 @@ test('patient play reaches every idea and the newcomer', () => {
       p.held = w.sprinklers ? 'sprinkler' : w.seeds.pumpkin ? 'pumpkin' : w.seeds.strawberry ? 'strawberry' : 'carrot';
       if (!w.tiles[i]!.sprinkler) for (let n = 0; n < 3; n++) doAt(x, z);
     }
+    for (const v of [...w.villagers]) doAt(v.x, v.z + 1, Math.PI);
     doAt(PLACES.crate.x, PLACES.crate.z + 1.2, Math.PI);
     step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);
     for (let i = 0; i < 1000; i++) step(w, []);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ANIMAL_KINDS, MAX_ANIMALS, MAX_FENCES, MAX_GOODS } from '../data/animals';
+import { ANIMAL_KINDS, MAX_ANIMALS, MAX_FENCES, MAX_GOODS, RAINBOW } from '../data/animals';
 import { canFence, cellAhead, fenceAt } from '../sim/fences';
 import type { GameEvent } from '../sim/step';
 import { findTarget } from '../sim/targeting';
@@ -190,7 +190,7 @@ export class AnimalView {
       s.y += (overFence - s.y) * (1 - Math.exp(-12 * seconds));
       s.happy = Math.max(0, s.happy - seconds);
       const mesh = this.animals.get(a.kind)!;
-      mesh.setColorAt(mesh.count, this.tint.set(TINTS[a.kind][a.color] ?? '#ffffff'));
+      mesh.setColorAt(mesh.count, a.color === RAINBOW ? this.tint.setHSL((time * 0.12 + a.id * 0.21) % 1, 0.95, 0.7) : this.tint.set(TINTS[a.kind][a.color] ?? '#ffffff'));
       const own = time + a.id * 1.7;
       let [lift, nod, sway] = [0, 0, 0];
       if (gap > 0.012) {

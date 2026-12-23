@@ -10,6 +10,7 @@ export interface CropInfo {
 export const CROPS: Record<CropId, CropInfo> = {
   carrot: { seedPrice: 0, sellPrice: 5, dryHours: 12 },
   sunflower: { seedPrice: 5, sellPrice: 12, dryHours: 16 },
+  wheat: { seedPrice: 8, sellPrice: 18, dryHours: 18 },
   strawberry: { seedPrice: 10, sellPrice: 25, dryHours: 24 },
   tomato: { seedPrice: 15, sellPrice: 40, dryHours: 32 },
   pumpkin: { seedPrice: 20, sellPrice: 60, dryHours: 48 },

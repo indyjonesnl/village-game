@@ -1,16 +1,18 @@
 export type Slot = 0 | 1;
-export type CropId = 'carrot' | 'sunflower' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
+export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery';
 export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
-export type ProductId = CropId | GoodId;
+export type ProductId = CropId | GoodId | BakeId;
+export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie';
+export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker';
 export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
 export type DecoKind =
   | 'flowerBed' | 'bush' | 'smallTree' | 'steppingStones' | 'bench' | 'picnicTable' | 'swing' | 'lantern' | 'stringLights'
   | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara';
 export type Held = CropId | 'sprinkler' | 'fence' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat';
 
 export interface Crop {
   id: CropId;
@@ -33,6 +35,8 @@ export interface Deeds {
   plant: number;
   harvestStrawberry: number;
   harvestPumpkin: number;
+  /** Hearts earned with all villagers together. */
+  hearts: number;
 }
 
 export interface Avatar {
@@ -80,7 +84,7 @@ export interface Player {
 }
 
 export interface Villager {
-  id: string;
+  id: FriendId;
   x: number;
   z: number;
   facing: number;
@@ -88,6 +92,23 @@ export interface Villager {
   spot: number;
   waitTicks: number;
   seat: SeatRef | null;
+  /** Steps until this villager stops for another chat. */
+  chat: number;
+}
+
+export interface Friend {
+  points: number;
+  /** Today's hello and gift. */
+  hello: boolean;
+  gifted: boolean;
+  wish: { item: ProductId; count: number } | null;
+}
+
+/** Something in the baker's oven; ready when no steps are left. */
+export interface Bake {
+  id: BakeId;
+  golden: boolean;
+  ticks: number;
 }
 
 export interface Decoration {
@@ -164,4 +185,6 @@ export interface World {
   decoBox: Record<DecoKind, number>;
   /** Every kind that ever stood in the village: its cosiness hearts. */
   cosy: DecoKind[];
+  friends: Record<FriendId, Friend>;
+  oven: Bake[];
 }

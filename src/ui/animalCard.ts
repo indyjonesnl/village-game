@@ -1,7 +1,8 @@
 import { ANIMAL_NAMES, ANIMALS } from '../data/animals';
 import { CROP_IDS } from '../data/crops';
 import { TEXT } from '../data/en';
-import { animalById } from '../sim/animals';
+import { animalById, canFeed } from '../sim/animals';
+import { helps } from '../sim/friends';
 import type { Command } from '../sim/step';
 import type { CropId, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
@@ -39,7 +40,7 @@ export class AnimalCard implements Screen {
     for (const crop of CROP_IDS) if (this.edible(crop)) this.offered.add(crop);
     // Food that runs out stays in its place: otherwise the selection would slide on to another button.
     const food = CROP_IDS.filter((crop) => this.offered.has(crop));
-    const state = JSON.stringify([animal.name, animal.petted, animal.fed, food.map((crop) => world.basket[crop].normal), this.sure]);
+    const state = JSON.stringify([animal.name, animal.petted, animal.fed, this.canPaint(), food.map((crop) => world.basket[crop].normal), this.sure]);
     if (state === this.shown) return;
     this.shown = state;
     setText(this.name, animal.name);
@@ -55,13 +56,19 @@ export class AnimalCard implements Screen {
         extra: el('div', 'facts', el('span', 'stock', String(world.basket[crop].normal)), crop === favourite ? picture(icon('heart'), 'icon gives') : null),
       })),
       { id: 'name', icon: 'dice', label: TEXT.otherName, enabled: true },
+      ...(this.canPaint() ? [{ id: 'color', icon: 'rainbow' as const, label: TEXT.otherColor, enabled: true }] : []),
       { id: 'giveBack', icon: this.sure ? 'sad' : 'giveBack', label: this.sure ? TEXT.giveBackSure : TEXT.giveBack, enabled: true },
       backItem(this.backButton()),
     ]);
   }
 
+  private canPaint(): boolean {
+    return helps(this.world(), 'newcomer', 1);
+  }
+
   private edible(crop: CropId): boolean {
-    return !animalById(this.world(), this.id)?.fed && this.world().basket[crop].normal > 0;
+    const animal = animalById(this.world(), this.id);
+    return !!animal && canFeed(this.world(), animal, crop);
   }
 
   private choose(id: string): void {
@@ -71,6 +78,7 @@ export class AnimalCard implements Screen {
       return this.refresh();
     }
     if (id === 'giveBack') this.send({ type: 'returnAnimal', slot, animal });
+    else if (id === 'color') this.send({ type: 'animalColor', slot, animal });
     else if (id === 'come') this.send({ type: 'come', slot, animal });
     else if (id === 'name') {
       this.sure = false;

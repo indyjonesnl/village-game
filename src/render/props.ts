@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IDEAS } from '../data/ideas';
-import { ANIMAL_STORE, BOUND, DECO_CART, HOUSES, type HouseId, LAMPS, PATH_WIDTH, pathDistance, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, BOUND, DECO_CART, HOUSES, type HouseId, LAMPS, PATH_WIDTH, pathDistance, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
+import { bakeryOpen, somethingReady } from '../sim/bakery';
 import { storeOpen } from '../sim/economy';
 import { ideaStatus } from '../sim/ideas';
 import type { IdeaId, World } from '../sim/types';
@@ -126,10 +127,11 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   tomato: [-1.05, 3.85, 0.85],
   pumpkin: [0, 4.05, 0.95],
   watermelon: [1.05, 3.85, 0.85],
+  bakery: [-1.95, 2.4, 0.75],
 };
 const BLOSSOM_COLORS: Record<IdeaId, string> = {
   sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b', wideField: '#b3743c', hugeField: '#95592b',
-  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a',
+  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a',
 };
 
 function ideaTreeMesh(): THREE.Mesh {
@@ -197,6 +199,56 @@ function animalStoreMesh(): { solid: THREE.Mesh; shutter: THREE.Mesh } {
   s.add('shutter', block(w - 1.3, 1.05, 0.08), '#c78a52', { at: [0, 1.42, front + 0.07] });
   for (let i = -2; i <= 2; i++) s.add('shutter', block(w - 1.3, 0.03, 0.02), DARK_WOOD, { at: [0, 1.42 + i * 0.2, front + 0.12] });
   return { solid: s.mesh('solid'), shutter: s.mesh('shutter') };
+}
+
+/** The baker's shop, with a loaf on the roof; `warm` lies on the counter when something is ready. */
+function bakeryMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry; warm: THREE.Mesh } {
+  const s = new Shaper<'solid' | 'windows' | 'warm'>();
+  const { w, d } = BAKERY;
+  const front = d / 2 - 0.8;
+  const add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple, size?: Triple) => s.add('solid', shape, color, { at, turn, size });
+  add(block(w, 3, d - 0.8), '#ffe9c9', [0, 1.5, -0.4]);
+  add(block(w + 0.1, 0.25, d - 0.7), '#c9b79c', [0, 0.12, -0.4]);
+  add(roof(w + 0.8, 1.5, d), '#b5653a', [0, 2.95, -0.3]);
+  add(block(0.6, 1.4, 0.6), '#c96f4a', [w * 0.3, 3.9, -0.9]);
+  add(block(0.75, 0.14, 0.75), '#a3563a', [w * 0.3, 4.6, -0.9]);
+  add(block(w - 1.6, 1, 0.06), '#5b3a22', [-0.2, 1.35, front + 0.02]);
+  for (let i = 0; i < 3; i++) {
+    add(block(0.9, 0.05, 0.12), WOOD, [-1.3 + i * 1.1, 1.3, front + 0.08]);
+    for (let j = 0; j < 2; j++) add(pill(0.09, 0.16), '#d9924a', [-1.48 + i * 1.1 + j * 0.36, 1.4, front + 0.1], [0, 0, Math.PI / 2]);
+  }
+  add(block(w - 1, 0.85, 0.55), WOOD, [0, 0.43, front + 0.4]);
+  add(block(w - 0.8, 0.09, 0.7), '#c78a52', [0, 0.88, front + 0.4]);
+  for (let i = 0; i < 8; i++) add(block((w - 0.4) / 8, 0.08, 1.1), i % 2 ? '#ffffff' : '#e8a24a', [-(w - 0.4) / 2 + (i + 0.5) * ((w - 0.4) / 8), 2.05, front + 0.45], [0.42, 0, 0]);
+  for (const x of [-1.2, 1.2]) {
+    add(block(0.8, 0.62, 0.08), CREAM, [x, 2.62, front + 0.01]);
+    s.add('windows', block(0.62, 0.45, 0.06), GLASS, { at: [x, 2.62, front + 0.04] });
+  }
+  // A big loaf says "bakery" without words.
+  add(pill(0.36, 0.75), '#d9924a', [0, 3.6, d / 2 - 0.2], [0, 0, Math.PI / 2], [1, 1, 0.75]);
+  for (const x of [-0.35, 0, 0.35]) add(pill(0.045, 0.3), '#ffe9c9', [x, 3.72, d / 2 + 0.05], [0, 0, 0.5]);
+  s.add('warm', tube(0.42, 0.42, 0.04, 18), '#ffffff', { at: [0, 0.95, front + 0.42] });
+  s.add('warm', pill(0.17, 0.32), '#e0a052', { at: [0, 1.12, front + 0.42], turn: [0, 0, Math.PI / 2] });
+  for (const x of [-0.14, 0, 0.14]) s.add('warm', pill(0.025, 0.14), '#fff3dc', { at: [x, 1.27, front + 0.44], turn: [0.6, 0, 0.5] });
+  return { solid: s.mesh('solid'), windows: s.geometry('windows'), warm: s.mesh('warm') };
+}
+
+/** Where the bakery will stand: planks, bricks and a sign with a loaf. */
+function buildingSite(): THREE.Mesh {
+  const s = new Shaper<'site'>();
+  const { w, d } = BAKERY;
+  const add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple) => s.add('site', shape, color, { at, turn });
+  add(block(w, 0.14, d), '#c9b79c', [0, 0.07, 0]);
+  for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) for (const z of [-d / 2 + 0.1, d / 2 - 0.1]) add(block(0.16, 1.1, 0.16), WOOD, [x, 0.55, z]);
+  for (const z of [-d / 2 + 0.1, d / 2 - 0.1]) add(block(w, 0.12, 0.08), '#dba768', [0, 0.85, z]);
+  for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) add(block(0.08, 0.12, d), '#dba768', [x, 0.85, 0]);
+  for (let i = 0; i < 4; i++) add(block(1.7, 0.12, 0.3), i % 2 ? '#dba768' : '#c98a4b', [-1.2, 0.2 + i * 0.12, -0.3], [0, i * 0.12, 0]);
+  for (let i = 0; i < 9; i++) add(block(0.4, 0.2, 0.22), '#c96f4a', [0.8 + (i % 3) * 0.44, 0.25 + Math.floor(i / 3) * 0.21, -0.4]);
+  add(tube(0.06, 0.07, 1.7, 8), DARK_WOOD, [0, 0.85, d / 2 + 0.05]);
+  add(block(1.5, 0.95, 0.1), CREAM, [0, 1.65, d / 2 + 0.1]);
+  add(pill(0.2, 0.42), '#d9924a', [0, 1.65, d / 2 + 0.17], [0, 0, Math.PI / 2]);
+  for (const x of [-0.18, 0, 0.18]) add(pill(0.03, 0.16), '#ffe9c9', [x, 1.72, d / 2 + 0.36], [0, 0, 0.5]);
+  return s.mesh('site');
 }
 
 /** The gardener's cart, full of things for the garden. */
@@ -272,7 +324,7 @@ function hedgeAndFlowers(): THREE.Mesh {
     const a = i * 2.399;
     const r = 8 + (i / 130) * 17;
     const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
-    const taken = [...HOUSES, SHOP, ANIMAL_STORE, DECO_CART].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
+    const taken = [...HOUSES, SHOP, ANIMAL_STORE, BAKERY, DECO_CART].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
     if (taken || Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || Math.abs(x) > BOUND - 1 || Math.abs(z) > BOUND - 1) continue;
     if (field.some((c) => Math.abs(x - c.x) < TILE && Math.abs(z - c.z) < TILE) || pathDistance(x, z) < PATH_WIDTH / 2 + 0.2) continue;
     s.add('h', tube(0.015, 0.015, 0.22, 5), '#5aa845', { at: [x, 0.11, z] });
@@ -295,6 +347,7 @@ export class Props {
   private readonly glow: THREE.Mesh;
   private readonly blossoms: THREE.InstancedMesh;
   private readonly shutter: THREE.Mesh;
+  private readonly bakery: { solid: THREE.Mesh; panes: THREE.Mesh; warm: THREE.Mesh; site: THREE.Mesh };
 
   constructor() {
     this.group.add(ground(), hedgeAndFlowers(), furniture());
@@ -307,6 +360,13 @@ export class Props {
     }
     this.addOccluder(shopMesh(), SHOP.x, SHOP.z, SHOP.w / 2, SHOP.d / 2, 3.4);
     this.addOccluder(decoCartMesh(), DECO_CART.x, DECO_CART.z, DECO_CART.w / 2, DECO_CART.d / 2, 2.6);
+    const bakery = bakeryMesh();
+    this.bakery = { ...bakery, panes: new THREE.Mesh(bakery.windows, this.unlit), site: buildingSite() };
+    bakery.solid.add(this.bakery.panes, bakery.warm);
+    this.addOccluder(bakery.solid, BAKERY.x, BAKERY.z, BAKERY.w / 2, BAKERY.d / 2, 4.6);
+    this.bakery.site.position.set(BAKERY.x, 0, BAKERY.z);
+    this.bakery.site.receiveShadow = true;
+    this.group.add(this.bakery.site);
     const store = animalStoreMesh();
     this.shutter = store.shutter;
     store.solid.add(store.shutter);
@@ -345,6 +405,7 @@ export class Props {
       glowPools([
         ...LAMPS.map(([x, z]) => [x, z, 3.4] as [number, number, number]),
         ...HOUSES.filter((h) => h.id !== 'newcomer').map((h) => [h.x, h.z + h.d / 2 + 0.6, 2.6] as [number, number, number]),
+        [BAKERY.x, BAKERY.z + BAKERY.d / 2 + 0.6, 2.6],
       ]),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
@@ -368,6 +429,10 @@ export class Props {
     this.bulbs.material = lamps ? this.lit : this.bulbOff;
     this.glow.visible = lamps;
     this.shutter.visible = !storeOpen(world);
+    this.bakery.solid.visible = bakeryOpen(world);
+    this.bakery.site.visible = !bakeryOpen(world);
+    this.bakery.warm.visible = somethingReady(world);
+    this.bakery.panes.material = lamps ? this.lit : this.unlit;
     for (const [id, panes] of this.windows) panes.material = lamps && (id !== 'newcomer' || world.arrival === 'done') ? this.lit : this.unlit;
     const at = new THREE.Object3D();
     const color = new THREE.Color();

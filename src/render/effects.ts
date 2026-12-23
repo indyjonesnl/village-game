@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DECO_COLORS } from '../data/decorations';
-import { PLACES, tileCenter } from '../data/layout';
+import { PLACES, type Point, tileCenter } from '../data/layout';
 import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 
@@ -71,6 +71,8 @@ export class Effects {
     }
   }
 
+  private partyAt: Point = PLACES.emptyHouse;
+
   onEvent(event: GameEvent, world: World): void {
     const tile = (index: number) => tileCenter(world.tiles[index]!);
     const above = (slot: Slot, burst: Burst) => {
@@ -128,11 +130,26 @@ export class Effects {
       case 'collected':
         this.burst(event.x, 0.4, event.z, { count: event.golden ? 40 : 12, colors: event.golden ? ['#ffc93c', '#fff3b0'] : ['#ffffff', '#fff3b0'], speed: 1.5, up: 3, size: 0.07, life: 0.9, gravity: 5 });
         break;
+      case 'gifted': case 'wishGranted': case 'heart': {
+        const villager = world.villagers.find((v) => v.id === event.villager);
+        const count = event.type === 'gifted' && !event.favourite ? 8 : 24;
+        if (villager) this.burst(villager.x, 1.7, villager.z, { count, colors: ['#ff6b8b', '#ffb3c6', '#ffffff'], speed: 0.9, up: 2, size: 0.09, life: 1.4, gravity: 0, spread: 0.35 });
+        break;
+      }
+      case 'baking': case 'bakeReady': case 'bakeTaken':
+        this.burst(PLACES.bakery.x, 1.3, PLACES.bakery.z, { count: 18, colors: ['#ffffff', '#ffe9c9', '#ffc93c'], speed: 1, up: 2, size: 0.09, life: 1.2, gravity: 0.5, spread: 0.8 });
+        break;
+      case 'animalPainted': {
+        const animal = world.animals.find((a) => a.id === event.animal);
+        if (animal) this.burst(animal.x, 0.7, animal.z, { count: 24, colors: PARTY, speed: 1.4, up: 2.2, size: 0.07, life: 1, spread: 0.3 });
+        break;
+      }
       case 'greeted':
         above(event.slot, { count: 4, colors: ['#ff6b8b'], speed: 0.4, up: 1.5, size: 0.07, life: 0.9, gravity: 0 });
         break;
       case 'villagerArrived':
         this.partyLeft = 9;
+        this.partyAt = event.id === 'baker' ? PLACES.bakery : PLACES.emptyHouse;
         break;
     }
   }
@@ -142,7 +159,7 @@ export class Effects {
       const before = Math.floor(this.partyLeft / 0.5);
       this.partyLeft -= seconds;
       if (Math.floor(this.partyLeft / 0.5) !== before)
-        this.burst(PLACES.emptyHouse.x + (Math.random() - 0.5) * 6, 3.4, PLACES.emptyHouse.z + 0.4, { count: 22, colors: PARTY, speed: 2.4, up: 3.4, size: 0.08, life: 2, gravity: 3.2 });
+        this.burst(this.partyAt.x + (Math.random() - 0.5) * 6, 3.4, this.partyAt.z + 0.4, { count: 22, colors: PARTY, speed: 2.4, up: 3.4, size: 0.08, life: 2, gravity: 3.2 });
     }
     this.bits = this.bits.filter((bit) => (bit.age += seconds) < bit.life);
     this.bits.forEach((bit, i) => {

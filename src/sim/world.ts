@@ -1,7 +1,8 @@
 import { DECO_KINDS } from '../data/decorations';
+import { FRIEND_IDS } from '../data/friends';
 import { SPOTS } from '../data/layout';
 import { HOUR } from './time';
-import type { Tile, World } from './types';
+import type { Friend, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -28,6 +29,8 @@ export const fieldFor = (ideas: readonly unknown[]): Tile[] => [
   ...FIELD_IDEAS.filter((id) => ideas.includes(id)).flatMap((id) => FIELD_PARTS[id]()),
 ];
 
+export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false, wish: null });
+
 export function createWorld(seed: number): World {
   return {
     rng: seed >>> 0,
@@ -35,7 +38,7 @@ export function createWorld(seed: number): World {
     clock: 8 * HOUR,
     day: 1,
     coins: 0,
-    seeds: { sunflower: 0, strawberry: 0, tomato: 0, pumpkin: 0, watermelon: 0 },
+    seeds: { sunflower: 0, wheat: 0, strawberry: 0, tomato: 0, pumpkin: 0, watermelon: 0 },
     sprinklers: 0,
     basket: {
       carrot: { normal: 0, golden: 0 },
@@ -44,11 +47,18 @@ export function createWorld(seed: number): World {
       tomato: { normal: 0, golden: 0 },
       pumpkin: { normal: 0, golden: 0 },
       watermelon: { normal: 0, golden: 0 },
+      wheat: { normal: 0, golden: 0 },
+      bread: { normal: 0, golden: 0 },
+      cookies: { normal: 0, golden: 0 },
+      carrotCake: { normal: 0, golden: 0 },
+      strawberryTart: { normal: 0, golden: 0 },
+      pizza: { normal: 0, golden: 0 },
+      pumpkinPie: { normal: 0, golden: 0 },
       egg: { normal: 0, golden: 0 },
       wool: { normal: 0, golden: 0 },
     },
     tiles: fieldFor([]),
-    deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0 },
+    deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0 },
     ideas: [],
     goldenSeen: false,
     arrival: 'none',
@@ -63,6 +73,7 @@ export function createWorld(seed: number): World {
       spot,
       waitTicks: 0,
       seat: null,
+      chat: 0,
     })),
     animals: [],
     fences: [],
@@ -71,5 +82,7 @@ export function createWorld(seed: number): World {
     decorations: [],
     decoBox: Object.fromEntries(DECO_KINDS.map((kind) => [kind, 0])) as World['decoBox'],
     cosy: [],
+    friends: Object.fromEntries(FRIEND_IDS.map((id) => [id, newFriend()])) as World['friends'],
+    oven: [],
   };
 }

@@ -1,5 +1,9 @@
+import { RAINBOW } from '../data/animals';
+import { FRIENDS, MAX_HEARTS, POINTS } from '../data/friends';
 import { DECO_COLORS } from '../data/decorations';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
+import { bake, bakeryOpen, runOven, somethingReady, takeBakes } from './bakery';
+import { addPoints, friendsMorning, giveGift, grantWish, type Help, helps } from './friends';
 import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
 import { growTiles, harvest, plant, water } from './farming';
 import { buyDeco, decoById, growCosy, placeDeco, returnDeco, seatPlace, sitDown, takeDeco } from './decorations';
@@ -8,8 +12,8 @@ import { buyIdea } from './ideas';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { AnimalKind, Avatar, CropId, DecoKind, GiftHat, GoodId, IdeaId, Player, ProductId, Slot, World } from './types';
-import { type Hint, hintFor, moveVillagers, welcomeNewcomer } from './villagers';
+import type { AnimalKind, Avatar, BakeId, CropId, DecoKind, FriendId, GiftHat, GoodId, IdeaId, PaidSeed, Player, ProductId, Slot, World } from './types';
+import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
 export type Command =
   | { type: 'join'; slot: Slot; avatar: Avatar }
@@ -27,6 +31,10 @@ export type Command =
   | { type: 'paintDeco'; slot: Slot; deco: number; color: number }
   | { type: 'come' | 'returnAnimal'; slot: Slot; animal: number }
   | { type: 'feed'; slot: Slot; animal: number; crop: CropId }
+  | { type: 'animalColor'; slot: Slot; animal: number }
+  | { type: 'giveGift'; slot: Slot; villager: FriendId; item: ProductId }
+  | { type: 'grantWish'; slot: Slot; villager: FriendId }
+  | { type: 'bake'; slot: Slot; id: BakeId }
   | { type: 'rename'; slot: Slot; animal: number; name: string }
   | { type: 'buyIdea'; slot: Slot; id: IdeaId }
   | { type: 'saveAvatar'; slot: Slot; avatar: Avatar };
@@ -38,8 +46,17 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'decoBox' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'decoBox' | 'ideas' | 'wardrobe' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
+  | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
+  | { type: 'gifted'; slot: Slot; villager: FriendId; favourite: boolean }
+  | { type: 'wishGranted'; slot: Slot; villager: FriendId; coins: number; present: PaidSeed | DecoKind }
+  | { type: 'heart'; villager: FriendId; hearts: number }
+  | { type: 'friendsHelped'; helps: Help[] }
+  | { type: 'baking'; slot: Slot; id: BakeId }
+  | { type: 'bakeReady'; id: BakeId }
+  | { type: 'bakeTaken'; slot: Slot; items: BakeId[]; golden: boolean }
+  | { type: 'animalPainted'; slot: Slot; animal: number; kind: AnimalKind }
   | { type: 'decoBought' | 'decoReturned'; slot: Slot; kind: DecoKind }
   | { type: 'decoPlaced'; slot: Slot; deco: number; kind: DecoKind; x: number; z: number }
   | { type: 'decoTaken'; slot: Slot; kind: DecoKind; x: number; z: number }
@@ -52,17 +69,25 @@ export type GameEvent =
   | { type: 'fed'; slot: Slot; animal: number; kind: AnimalKind; favourite: boolean }
   | { type: 'fencePlaced' | 'fencePicked'; slot: Slot; gx: number; gz: number }
   | { type: 'collected'; slot: Slot; good: GoodId; golden: boolean; x: number; z: number }
-  | { type: 'greeted'; slot: Slot; villager: string; hint: Hint }
+  | { type: 'greeted'; slot: Slot; villager: FriendId; hint: Hint }
   | { type: 'waved' | 'hopped' | 'wentToBed'; slot: Slot }
   | { type: 'morning' }
   | { type: 'gift'; hat: GiftHat }
-  | { type: 'villagerArrived'; id: string };
+  | { type: 'villagerArrived'; id: 'newcomer' | 'baker' };
 
 /** Hands over a special hat, once. */
 function gift(world: World, hat: GiftHat): GameEvent[] {
   if (world.gifts.includes(hat)) return [];
   world.gifts.push(hat);
   return [{ type: 'gift', hat }];
+}
+
+/** A friendship grows; the last heart of some brings a hat. */
+function befriend(world: World, villager: FriendId, points: number): GameEvent[] {
+  return addPoints(world, villager, points).flatMap((hearts) => {
+    const { hat } = FRIENDS[villager];
+    return [{ type: 'heart' as const, villager, hearts }, ...(hat && hearts === MAX_HEARTS ? gift(world, hat) : [])];
+  });
 }
 
 /** The target tile and, with the right idea, the ones beside it in the same row. */
@@ -159,8 +184,14 @@ function act(world: World, player: Player): GameEvent[] {
     case 'bed':
       player.inBed = true;
       return [{ type: 'wentToBed', slot }];
-    case 'villager':
-      return [{ type: 'greeted', slot, villager: target.id, hint: hintFor(world) }];
+    case 'bakery':
+      return somethingReady(world) ? [{ type: 'bakeTaken', slot, ...takeBakes(world) }] : [{ type: 'openMenu', slot, menu: 'bakery' }];
+    case 'villager': {
+      const { id: villager } = target;
+      if (world.friends[villager].hello) return [{ type: 'openMenu', slot, menu: 'friend', villager }];
+      world.friends[villager].hello = true;
+      return [{ type: 'greeted', slot, villager, hint: hintFor(world) }, ...befriend(world, villager, POINTS.hello)];
+    }
   }
 }
 
@@ -177,6 +208,10 @@ function care(world: World, player: Player, command: Extract<Command, { animal: 
     case 'rename':
       animal.name = command.name.trim().slice(0, 20) || animal.name;
       return [];
+    case 'animalColor':
+      if (!helps(world, 'newcomer', 1)) return [];
+      animal.color = (animal.color + 1) % (RAINBOW + 1);
+      return [{ type: 'animalPainted', ...about }];
     case 'returnAnimal':
       returnAnimal(world, animal);
       return [{ type: 'animalReturned', ...about }];
@@ -245,7 +280,18 @@ function run(world: World, command: Command): GameEvent[] {
       deco.color = player.decoColor = command.color;
       return [{ type: 'decoPainted', slot, x: deco.gx, z: deco.gz, color: command.color }];
     }
-    case 'come': case 'feed': case 'rename': case 'returnAnimal':
+    case 'giveGift': {
+      const points = giveGift(world, command.villager, command.item);
+      if (!points) return [];
+      return [{ type: 'gifted', slot, villager: command.villager, favourite: FRIENDS[command.villager].favourites.includes(command.item) }, ...befriend(world, command.villager, points)];
+    }
+    case 'grantWish': {
+      const thanks = grantWish(world, command.villager);
+      return thanks ? [{ type: 'wishGranted', slot, villager: command.villager, ...thanks }, ...befriend(world, command.villager, POINTS.wish)] : [];
+    }
+    case 'bake':
+      return bakeryOpen(world) && bake(world, command.id) ? [{ type: 'baking', slot, id: command.id }] : [];
+    case 'come': case 'feed': case 'animalColor': case 'rename': case 'returnAnimal':
       return care(world, player, command);
     case 'saveAvatar':
       saveAvatar(world, command.avatar);
@@ -258,14 +304,21 @@ function tick(world: World): GameEvent[] {
   growTiles(world);
   moveVillagers(world);
   moveAnimals(world);
-  if (!advanceClock(world).morning) return [];
+  const events: GameEvent[] = runOven(world).map((id) => ({ type: 'bakeReady', id }));
+  if (!advanceClock(world).morning) return events;
   animalMorning(world);
-  const events: GameEvent[] = [{ type: 'morning' }];
+  events.push({ type: 'morning' });
+  const helped = friendsMorning(world);
   if (world.arrival === 'pending') {
     world.arrival = 'done';
-    welcomeNewcomer(world);
+    welcome(world, 'newcomer');
     events.push({ type: 'villagerArrived', id: 'newcomer' }, ...gift(world, 'partyHat'));
   }
+  if (world.ideas.includes('bakery') && !bakeryOpen(world)) {
+    welcome(world, 'baker');
+    events.push({ type: 'villagerArrived', id: 'baker' });
+  }
+  if (helped.length > 0) events.push({ type: 'friendsHelped', helps: helped });
   return events;
 }
 

@@ -73,8 +73,13 @@ export function returnAnimal(world: World, a: Animal): void {
 }
 
 /** Gives one ordinary crop from the basket. Golden ones are for the children. */
+export function canFeed(world: World, a: Animal, crop: CropId): boolean {
+  // A friend may have fed it already, but there is always room for its favourite.
+  return world.basket[crop].normal > 0 && (a.fed === 0 || (a.fed === 1 && ANIMALS[a.kind].favourite === crop));
+}
+
 export function feed(world: World, a: Animal, crop: CropId): boolean {
-  if (a.fed || world.basket[crop].normal < 1) return false;
+  if (!canFeed(world, a, crop)) return false;
   world.basket[crop].normal--;
   a.fed = ANIMALS[a.kind].favourite === crop ? 2 : 1;
   return true;

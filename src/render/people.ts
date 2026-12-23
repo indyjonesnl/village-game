@@ -41,6 +41,10 @@ export class People {
       case 'greeted':
         player(event.slot, 'wave', 0.9);
         return this.act(`villager-${event.villager}`, 'wave', 1.4);
+      case 'gifted': case 'wishGranted':
+        player(event.slot, 'plant', 0.45);
+        return this.act(`villager-${event.villager}`, 'cheer', 1.8);
+      case 'baking': case 'bakeTaken': return player(event.slot, 'cheer', 0.9);
       case 'gift':
         player(0, 'cheer', 2);
         return player(1, 'cheer', 2);

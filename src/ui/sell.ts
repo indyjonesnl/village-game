@@ -48,6 +48,9 @@ export class SellScreen implements Screen {
       return { id, icon: id, label: TEXT[id], enabled: this.stock(id) > 0, extra: facts };
     });
     const all: MenuItem = { id: 'all', icon: 'basket', label: TEXT.sellAll, enabled: basketCount(world) > 0, extra: el('div', 'facts', price(basketValue(world))) };
+    const many = crops.length > 9;
+    this.el.classList.toggle('compact', many);
+    this.grid.columns = many ? 5 : 4;
     this.grid.setItems([all, ...crops, backItem(this.backButton())]);
   }
 

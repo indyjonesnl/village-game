@@ -3,7 +3,7 @@ import { type Note, SOUNDS, type SoundName } from './sounds';
 
 const MAX_SOUNDS = 12;
 const LOOK_AHEAD = 0.3;
-const VOICES: Record<string, number> = { shopkeeper: 210, gardener: 150, child: 380, newcomer: 260 };
+const VOICES: Record<string, number> = { shopkeeper: 210, gardener: 150, child: 380, newcomer: 260, baker: 180 };
 
 /** Makes every sound itself, so there is nothing to download. Silent until the first button press. */
 export class AudioEngine {

@@ -14,6 +14,8 @@ import { ControlsScreen } from './controls';
 import { IdeaTreeScreen } from './ideaTree';
 import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
 import { PauseScreen } from './pause';
+import { BakeryScreen } from './bakery';
+import { FriendCard } from './friend';
 import { DecoBoxScreen, DecoCard, DecoCartScreen } from './decorating';
 import { AnimalCard } from './animalCard';
 import { AnimalStoreScreen } from './animalStore';
@@ -168,7 +170,7 @@ test('animal card: when the other child feeds it or sells the food, the selectio
     screen.handle(input({ dx: 1 }));
     const selected = () => screen.el.querySelector<HTMLElement>('.selected')!.dataset.id;
     expect(selected()).toBe('sunflower');
-    step(world, [happens === 'feed' ? { type: 'feed', slot: 0, animal: 1, crop: 'carrot' } : { type: 'sell', slot: 0, crop: 'all' }]);
+    step(world, [happens === 'feed' ? { type: 'feed', slot: 0, animal: 1, crop: 'sunflower' } : { type: 'sell', slot: 0, crop: 'all' }]);
     screen.refresh();
     expect(selected()).toBe('sunflower');
     const { name } = world.animals[0]!;
@@ -194,6 +196,68 @@ test('animal card: another name, come along, and giving back asks twice', () => 
   expect(other.world.animals[0]!.follow).toBe(0);
   other.world.animals = [];
   expect(other.screen.handle(input()), 'the animal is gone').toBe('close');
+});
+
+function friend() {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.basket.carrot.normal = 3;
+  world.basket.sunflower.normal = 1;
+  Object.assign(world.friends.gardener, { points: 17, wish: { item: 'carrot', count: 4 } });
+  return { world, screen: new FriendCard(() => world, (c) => void step(world, [c]), 0, 'gardener', portraits, () => 'Space') };
+}
+function oven() {
+  const world = createWorld(1);
+  world.villagers.push({ ...world.villagers[0]!, id: 'baker' });
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.basket.wheat.normal = 3;
+  return { world, screen: new BakeryScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space') };
+}
+
+test('friend card: hearts, a wish first, then gifts with a heart on the favourites', () => {
+  const { world, screen } = friend();
+  expect(screen.el.querySelectorAll('.hearts .icon:not(.dark)')).toHaveLength(2);
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['wish', 'carrot', 'sunflower', 'back']);
+  expect(screen.handle(input({ press: 'do' })), 'three of four carrots').toBe('stay');
+  expect(screen.el.querySelector('[data-id=sunflower] .gives')).not.toBeNull();
+  world.basket.carrot.normal = 4;
+  screen.refresh();
+  expect(choose(screen, 'wish')).toBe('close');
+  expect([world.friends.gardener.wish, world.coins]).toEqual([null, 20]);
+});
+
+test('friend card: when the other child was first, nothing else slides under the selection', () => {
+  const { world, screen } = friend();
+  world.basket.carrot.normal = 9;
+  screen.refresh();
+  step(world, [{ type: 'grantWish', slot: 0, villager: 'gardener' }, { type: 'giveGift', slot: 0, villager: 'gardener', item: 'sunflower' }]);
+  screen.refresh();
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['wish', 'carrot', 'sunflower', 'back']);
+  expect(screen.handle(input({ press: 'do' }))).toBe('stay');
+  expect(choose(screen, 'carrot'), 'one gift a day').toBe('stay');
+  expect(world.basket.carrot.normal).toBe(5);
+});
+
+test('bakery: shows what each bake needs and what is in the oven', () => {
+  const { world, screen } = oven();
+  expect(buttons(screen.el)).toHaveLength(7);
+  expect(screen.el.querySelectorAll('[data-id=carrotCake] .missing')).toHaveLength(2);
+  expect(choose(screen, 'pizza')).toBe('stay');
+  expect(world.oven).toHaveLength(0);
+  expect(choose(screen, 'bread')).toBe('stay');
+  expect(world.oven).toHaveLength(1);
+  expect(screen.el.querySelectorAll('.oven .bar')).toHaveLength(1);
+});
+
+test('animal card: best friends of the animal store can paint', () => {
+  const { world, screen } = card();
+  expect(buttons(screen.el).some((b) => b.dataset.id === 'color')).toBe(false);
+  world.villagers.push({ ...world.villagers[0]!, id: 'newcomer' });
+  world.friends.newcomer.points = 40;
+  screen.refresh();
+  const { color } = world.animals[0]!;
+  expect(choose(screen, 'color')).toBe('close');
+  expect(world.animals[0]!.color).toBe((color + 1) % 4);
 });
 
 function decorating() {
@@ -314,7 +378,7 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
 
 test('idea tree: every idea can be reached with the stick', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower', 'strawberry', 'bigField'];
+  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag'];
   const tree = new IdeaTreeScreen(() => world, () => {}, 0);
   const seen = new Set<string>();
   // A child who wanders around long enough finds everything.
@@ -555,6 +619,8 @@ test('every picture button also has words', () => {
     selling().screen,
     store().screen,
     card().screen,
+    friend().screen,
+    oven().screen,
     ...Object.values(decorating()).filter((made): made is DecoCard | DecoBoxScreen | DecoCartScreen => 'handle' in made),
     new IdeaTreeScreen(() => world, () => {}, 0),
     new WardrobeScreen(testAvatar('a'), [], portraits, () => {}),

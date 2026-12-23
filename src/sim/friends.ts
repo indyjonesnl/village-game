@@ -1,0 +1,129 @@
+import { BAKE_IDS, RECIPES } from '../data/bakery';
+import { CROP_IDS } from '../data/crops';
+import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
+import { FRIEND_IDS, FRIENDS, HEART_POINTS, HELP_HEARTS, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
+import { inBasket } from './bakery';
+import { bakeryOpen, sellPrice, shopItems } from './economy';
+import { water } from './farming';
+import { nextRandom } from './rng';
+import type { DecoKind, FriendId, PaidSeed, ProductId, World } from './types';
+
+/** Pictures of what friends did this morning. */
+export type Help = PaidSeed | 'can' | 'basket' | 'coin' | 'chicken' | 'bread';
+
+export const heartsOf = (world: World, id: FriendId): number => Math.floor(world.friends[id].points / HEART_POINTS);
+
+/** Whether someone lives here and is a good (0) or the best (1) of friends. */
+export const helps = (world: World, id: FriendId, level: 0 | 1): boolean =>
+  world.villagers.some((v) => v.id === id) && heartsOf(world, id) >= HELP_HEARTS[level];
+
+/** Returns every heart that was reached. */
+export function addPoints(world: World, id: FriendId, points: number): number[] {
+  const friend = world.friends[id];
+  const before = heartsOf(world, id);
+  friend.points = Math.min(MAX_HEARTS * HEART_POINTS, friend.points + points);
+  const reached = Array.from({ length: heartsOf(world, id) - before }, (_, i) => before + i + 1);
+  world.deeds.hearts += reached.length;
+  return reached;
+}
+
+/** Ordinary ones go first, golden ones only when nothing else is left. */
+function take(world: World, item: ProductId, count: number): boolean {
+  const pile = world.basket[item];
+  if (inBasket(world, item) < count) return false;
+  const normal = Math.min(pile.normal, count);
+  pile.normal -= normal;
+  pile.golden -= count - normal;
+  return true;
+}
+
+/** Gives one thing, once a day. Returns the points it was worth, or 0 when it could not be given. */
+export function giveGift(world: World, id: FriendId, item: ProductId): number {
+  const friend = world.friends[id];
+  const golden = world.basket[item].normal === 0;
+  if (friend.gifted || !take(world, item, 1)) return 0;
+  friend.gifted = true;
+  return POINTS.gift + (item in RECIPES ? POINTS.baked : 0) + (FRIENDS[id].favourites.includes(item) ? POINTS.favourite : 0) + (golden ? POINTS.golden : 0);
+}
+
+const pick = <T>(world: World, list: readonly T[]): T => list[Math.floor(nextRandom(world) * list.length)]!;
+const seedsOnSale = (world: World) => shopItems(world).filter((item): item is PaidSeed => item !== 'sprinkler' && item !== 'fence');
+
+function giveSeeds(world: World): PaidSeed | null {
+  const kinds = seedsOnSale(world);
+  if (kinds.length === 0) return null;
+  const seed = pick(world, kinds);
+  world.seeds[seed] += SEEDS_GIVEN;
+  return seed;
+}
+
+/** Hands over what was wished for: worth its price at the crate, and a present on top. */
+export function grantWish(world: World, id: FriendId): { coins: number; present: PaidSeed | DecoKind } | null {
+  const { wish } = world.friends[id];
+  if (!wish || !take(world, wish.item, wish.count)) return null;
+  world.friends[id].wish = null;
+  const coins = sellPrice(wish.item) * wish.count;
+  world.coins += coins;
+  const seed = nextRandom(world) < 0.5 ? giveSeeds(world) : null;
+  if (seed) return { coins, present: seed };
+  const piece = pick(world, SHOP_DECOS.filter((kind) => DECORATIONS[kind].price <= PRESENT_PRICE));
+  world.decoBox[piece]++;
+  return { coins, present: piece };
+}
+
+/** What the children can grow, find or have baked by now. */
+function possible(world: World, id: FriendId): ProductId[] {
+  const seeds = seedsOnSale(world);
+  const raw: ProductId[] = CROP_IDS.filter((crop) => crop === 'carrot' || seeds.includes(crop));
+  if (world.animals.some((a) => a.kind === 'chicken')) raw.push('egg');
+  if (world.animals.some((a) => a.kind === 'bunny')) raw.push('wool');
+  if (!bakeryOpen(world) || id === 'baker') return raw;
+  return [...raw, ...BAKE_IDS.filter((bake) => Object.keys(RECIPES[bake].needs).every((part) => raw.includes(part as ProductId)))];
+}
+
+function newWish(world: World, id: FriendId) {
+  const item = pick(world, possible(world, id));
+  const price = sellPrice(item);
+  const crop = CROP_IDS.some((known) => known === item);
+  return { item, count: !crop ? 1 : price <= 12 ? 4 : price <= 25 ? 3 : price <= 60 ? 2 : 1 };
+}
+
+/** A new day: friends lend a hand, and everybody has a wish. */
+export function friendsMorning(world: World): Help[] {
+  const done: Help[] = [];
+  if (helps(world, 'shopkeeper', 0)) {
+    const seed = giveSeeds(world);
+    if (seed) done.push(seed);
+  }
+  if (helps(world, 'gardener', 0)) {
+    // Ideas fill up by what the children do themselves.
+    const { water: before } = world.deeds;
+    let left: number = WATERED[helps(world, 'gardener', 1) ? 1 : 0];
+    for (let i = 0; i < world.tiles.length && left > 0; i++) if (water(world, i)) left--;
+    if (world.deeds.water > before) done.push('can');
+    world.deeds.water = before;
+  }
+  if (helps(world, 'child', 0) && world.goods.length > 0) {
+    for (const good of world.goods) world.basket[good.id][good.golden ? 'golden' : 'normal']++;
+    world.goods = [];
+    done.push('basket');
+  }
+  if (helps(world, 'child', 1)) {
+    world.coins += SURPRISE_COINS;
+    done.push('coin');
+  }
+  if (helps(world, 'newcomer', 0) && world.animals.length > 0) {
+    for (const animal of world.animals) animal.fed = 1;
+    done.push('chicken');
+  }
+  if (helps(world, 'baker', 0)) {
+    world.basket.bread.normal++;
+    done.push('bread');
+  }
+  for (const id of FRIEND_IDS) {
+    const friend = world.friends[id];
+    friend.hello = friend.gifted = false;
+    if (!friend.wish && world.villagers.some((v) => v.id === id)) friend.wish = newWish(world, id);
+  }
+  return done;
+}

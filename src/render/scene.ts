@@ -16,7 +16,7 @@ import { type View, viewports } from './views';
 const CAMERA_OFFSET = new THREE.Vector3(0, 7.6, 8);
 /** How long everybody looks at the new neighbour. */
 const GLANCE_SECONDS = 5;
-const NEW_HOUSE = new THREE.Vector3(PLACES.emptyHouse.x, 0, PLACES.emptyHouse.z);
+const NEW_HOME = { newcomer: new THREE.Vector3(PLACES.emptyHouse.x, 0, PLACES.emptyHouse.z), baker: new THREE.Vector3(PLACES.bakery.x, 0, PLACES.bakery.z) };
 const PICTURE = { width: 320, height: 180 };
 
 /** Draws the village, once for each player. Only reads the world. */
@@ -64,7 +64,10 @@ export class VillageScene implements DrawTarget {
     this.people.onEvent(event);
     this.animals.onEvent(event);
     if (this.world) this.effects.onEvent(event, this.world);
-    if (event.type === 'villagerArrived') this.celebrating = true;
+    if (event.type === 'villagerArrived') {
+      this.celebrating = true;
+      this.newHome = NEW_HOME[event.id];
+    }
   }
 
   everyoneWaves(): void {
@@ -115,10 +118,11 @@ export class VillageScene implements DrawTarget {
   }
 
   private celebrating = false;
+  private newHome = NEW_HOME.newcomer;
 
   private follow(slot: Slot, seconds: number): void {
     const player = this.people.position(`player${slot}`);
-    const target = player && this.glanceLeft > 0 ? NEW_HOUSE : player;
+    const target = player && this.glanceLeft > 0 ? this.newHome : player;
     const focus = this.focus[slot]!;
     if (!target) {
       // Still choosing a character: look at the place where players appear.

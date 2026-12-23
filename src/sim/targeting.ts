@@ -1,22 +1,22 @@
 import { DECORATIONS } from '../data/decorations';
-import { ANIMAL_STORE, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
-import { basketCount, storeOpen } from './economy';
+import { ANIMAL_STORE, BAKERY, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
+import { bakeryOpen, basketCount, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
 import { canDecorate, decoAhead, decoSpot, freeSeat } from './decorations';
 import { canFence, cellAhead, fenceAt } from './fences';
 import { playerAt } from './players';
-import type { DecoKind, Player, Slot, World } from './types';
+import type { DecoKind, FriendId, Player, Slot, World } from './types';
 
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'ideaTree' | 'bed' | 'wardrobe' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'ideaTree' | 'bed' | 'wardrobe' }
   | { kind: 'deco'; id: number; action: 'card' | 'sit' }
   | { kind: 'placeDeco'; deco: DecoKind; gx: number; gz: number; turn: number }
   | { kind: 'decoBox' }
   | { kind: 'fence'; gx: number; gz: number; action: 'place' | 'pick' }
   | { kind: 'animal'; id: number; action: 'pet' | 'card' | 'stay' }
-  | { kind: 'villager'; id: string }
+  | { kind: 'villager'; id: FriendId }
   | null;
 
 const REACH = 1.8;
@@ -64,6 +64,7 @@ export function findTarget(world: World, slot: Slot): Target {
   if (basketCount(world) > 0) consider({ kind: 'crate' }, PLACES.crate);
   consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
+  if (bakeryOpen(world)) consider({ kind: 'bakery' }, { x: Math.max(BAKERY.x - 2, Math.min(player.x, BAKERY.x + 2)), z: PLACES.bakery.z });
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
   for (const kind of ['decoCart', 'bed', 'wardrobe'] as const) consider({ kind }, PLACES[kind]);
