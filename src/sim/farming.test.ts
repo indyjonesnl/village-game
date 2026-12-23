@@ -1,0 +1,147 @@
+import { expect, test } from 'vitest';
+import { CROPS } from '../data/crops';
+import { growTiles, harvest, isRipe, isWet, plant, water } from './farming';
+import { DAY, HOUR } from './time';
+import type { World } from './types';
+import { createWorld } from './world';
+
+const grow = (w: World, steps: number) => {
+  for (let i = 0; i < steps; i++) growTiles(w);
+};
+const ripe = (w: World, index: number) => isRipe(w.tiles[index]!.crop!);
+
+test('a dry carrot ripens in exactly 12 hours', () => {
+  const w = createWorld(1);
+  plant(w, 0, 'carrot');
+  grow(w, 12 * HOUR - 1);
+  expect(ripe(w, 0)).toBe(false);
+  grow(w, 1);
+  expect(ripe(w, 0)).toBe(true);
+});
+
+test('a watered carrot ripens in exactly 6 hours', () => {
+  const w = createWorld(1);
+  plant(w, 0, 'carrot');
+  water(w, 0);
+  grow(w, 6 * HOUR - 1);
+  expect(ripe(w, 0)).toBe(false);
+  grow(w, 1);
+  expect(ripe(w, 0)).toBe(true);
+});
+
+test('crop values match the design', () => {
+  expect(CROPS).toEqual({
+    carrot: { seedPrice: 0, sellPrice: 5, dryHours: 12 },
+    sunflower: { seedPrice: 5, sellPrice: 12, dryHours: 16 },
+    strawberry: { seedPrice: 10, sellPrice: 25, dryHours: 24 },
+    pumpkin: { seedPrice: 20, sellPrice: 60, dryHours: 48 },
+  });
+});
+
+test('watering lasts 12 hours', () => {
+  const w = createWorld(1);
+  w.seeds.pumpkin = 1;
+  plant(w, 0, 'pumpkin');
+  water(w, 0);
+  grow(w, 5999);
+  expect(isWet(w, 0)).toBe(true);
+  grow(w, 1);
+  expect(isWet(w, 0)).toBe(false);
+});
+
+test('a ripe crop waits forever', () => {
+  const w = createWorld(1);
+  plant(w, 0, 'carrot');
+  grow(w, 12 * HOUR);
+  const before = structuredClone(w.tiles[0]!.crop);
+  grow(w, 100 * DAY);
+  expect(w.tiles[0]!.crop).toEqual(before);
+});
+
+test('an unwatered crop still ripens and is never golden', () => {
+  const w = createWorld(1);
+  for (let i = 0; i < 200; i++) {
+    plant(w, 0, 'carrot');
+    grow(w, 12 * HOUR);
+    expect(harvest(w, 0)).toEqual({ crop: 'carrot', golden: false });
+  }
+  expect(w.goldenSeen).toBe(false);
+});
+
+test('the first well watered crop is golden, even when watered a moment late', () => {
+  const w = createWorld(1);
+  plant(w, 0, 'carrot');
+  grow(w, 200);
+  water(w, 0);
+  grow(w, 6 * HOUR);
+  expect(harvest(w, 0)).toEqual({ crop: 'carrot', golden: true });
+  expect(w.goldenSeen).toBe(true);
+  expect(w.basket.carrot).toEqual({ normal: 0, golden: 1 });
+});
+
+test('later watered crops are golden about 15% of the time', () => {
+  const w = createWorld(7);
+  w.goldenSeen = true;
+  let golden = 0;
+  for (let i = 0; i < 10000; i++) {
+    w.tiles[0]!.crop = { id: 'carrot', growth: 6000, wetGrowth: 6000 };
+    if (harvest(w, 0)!.golden) golden++;
+  }
+  expect(golden).toBeGreaterThan(1300);
+  expect(golden).toBeLessThan(1700);
+});
+
+test('an unripe crop cannot be removed', () => {
+  const w = createWorld(1);
+  plant(w, 0, 'carrot');
+  grow(w, 100);
+  const before = structuredClone(w);
+  expect(harvest(w, 0)).toBeNull();
+  expect(w).toEqual(before);
+});
+
+test('paid crops need a seed, carrots never do', () => {
+  const w = createWorld(1);
+  expect(plant(w, 0, 'pumpkin')).toBe(false);
+  w.seeds.pumpkin = 1;
+  expect(plant(w, 0, 'pumpkin')).toBe(true);
+  expect(w.seeds.pumpkin).toBe(0);
+  expect(plant(w, 1, 'carrot')).toBe(true);
+});
+
+test('planting never replaces a crop or a sprinkler', () => {
+  const w = createWorld(1);
+  plant(w, 0, 'carrot');
+  w.tiles[1]!.sprinkler = true;
+  expect(plant(w, 0, 'carrot')).toBe(false);
+  expect(plant(w, 1, 'carrot')).toBe(false);
+});
+
+test('a sprinkler keeps exactly its 8 neighbours wet', () => {
+  const w = createWorld(1);
+  const centre = w.tiles.findIndex((t) => t.gx === 1 && t.gz === 1);
+  w.tiles[centre]!.sprinkler = true;
+  const wet = w.tiles.flatMap((t, i) => (isWet(w, i) ? [[t.gx, t.gz]] : []));
+  expect(wet).toEqual([[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]);
+});
+
+test('water only counts for a dry, growing crop', () => {
+  const w = createWorld(1);
+  expect(water(w, 0)).toBe(false);
+  plant(w, 0, 'carrot');
+  expect(water(w, 0)).toBe(true);
+  expect(water(w, 0)).toBe(false);
+  grow(w, 6 * HOUR);
+  w.tiles[0]!.wetTicks = 0;
+  expect(water(w, 0)).toBe(false);
+  expect(w.deeds).toEqual({ harvest: 0, water: 1, plant: 1, harvestStrawberry: 0 });
+});
+
+test('a second harvest of the same tile gives nothing', () => {
+  const w = createWorld(1);
+  w.tiles[0]!.crop = { id: 'strawberry', growth: 24 * HOUR, wetGrowth: 0 };
+  expect(harvest(w, 0)).not.toBeNull();
+  expect(harvest(w, 0)).toBeNull();
+  expect(w.basket.strawberry.normal).toBe(1);
+  expect(w.deeds).toMatchObject({ harvest: 1, harvestStrawberry: 1 });
+});

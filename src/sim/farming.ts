@@ -1,0 +1,76 @@
+import { ALWAYS_WET_SHARE, CROPS, GOLDEN_CHANCE, WET_HOURS } from '../data/crops';
+import { nextRandom } from './rng';
+import { HOUR } from './time';
+import type { Crop, CropId, World } from './types';
+
+export const WET_TICKS = WET_HOURS * HOUR;
+
+/** Growth points a crop needs: one per step on dry soil, two on wet. */
+export const ripeAt = (id: CropId): number => CROPS[id].dryHours * HOUR;
+
+export const isRipe = (crop: Crop): boolean => crop.growth >= ripeAt(crop.id);
+
+export function isWet(world: World, index: number): boolean {
+  const tile = world.tiles[index];
+  if (!tile) return false;
+  if (tile.wetTicks > 0) return true;
+  return world.tiles.some(
+    (other) =>
+      other.sprinkler && other !== tile && Math.abs(other.gx - tile.gx) <= 1 && Math.abs(other.gz - tile.gz) <= 1,
+  );
+}
+
+/** One step of growing and drying. */
+export function growTiles(world: World): void {
+  world.tiles.forEach((tile, index) => {
+    const crop = tile.crop;
+    if (crop && !isRipe(crop)) {
+      const wet = isWet(world, index);
+      const points = Math.min(wet ? 2 : 1, ripeAt(crop.id) - crop.growth);
+      crop.growth += points;
+      if (wet) crop.wetGrowth += points;
+    }
+    if (tile.wetTicks > 0) tile.wetTicks--;
+  });
+}
+
+export function plant(world: World, index: number, crop: CropId): boolean {
+  const tile = world.tiles[index];
+  if (!tile || tile.crop || tile.sprinkler) return false;
+  if (crop !== 'carrot') {
+    if (world.seeds[crop] < 1) return false;
+    world.seeds[crop]--;
+  }
+  tile.crop = { id: crop, growth: 0, wetGrowth: 0 };
+  world.deeds.plant++;
+  return true;
+}
+
+export function canWater(world: World, index: number): boolean {
+  const crop = world.tiles[index]?.crop;
+  return !!crop && !isRipe(crop) && !isWet(world, index);
+}
+
+export function water(world: World, index: number): boolean {
+  if (!canWater(world, index)) return false;
+  world.tiles[index]!.wetTicks = WET_TICKS;
+  world.deeds.water++;
+  return true;
+}
+
+export function harvest(world: World, index: number): { crop: CropId; golden: boolean } | null {
+  const tile = world.tiles[index];
+  const crop = tile?.crop;
+  if (!tile || !crop || !isRipe(crop)) return null;
+  const wetShare = crop.wetGrowth / ripeAt(crop.id);
+  // Always roll, so the village's random sequence does not depend on the lesson below.
+  const lucky = nextRandom(world) < GOLDEN_CHANCE * wetShare;
+  const lesson = !world.goldenSeen && wetShare >= ALWAYS_WET_SHARE;
+  const golden = lucky || lesson;
+  if (golden) world.goldenSeen = true;
+  world.basket[crop.id][golden ? 'golden' : 'normal']++;
+  world.deeds.harvest++;
+  if (crop.id === 'strawberry') world.deeds.harvestStrawberry++;
+  tile.crop = null;
+  return { crop: crop.id, golden };
+}
