@@ -3,10 +3,9 @@ import { growTiles, harvest, plant, water } from './farming';
 import { buyIdea } from './ideas';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
 import { findTarget, type Target } from './targeting';
-import { advanceClock } from './time';
+import { advanceClock, stepsUntilMorning } from './time';
 import type { Avatar, CropId, GiftHat, IdeaId, Player, Slot, World } from './types';
-
-export type Hint = 'ideas' | 'harvest' | 'water' | 'sell' | 'plant' | 'enjoy';
+import { type Hint, hintFor, moveVillagers, welcomeNewcomer } from './villagers';
 
 export type Command =
   | { type: 'join'; slot: Slot; avatar: Avatar }
@@ -31,6 +30,13 @@ export type GameEvent =
   | { type: 'morning' }
   | { type: 'gift'; hat: GiftHat }
   | { type: 'villagerArrived'; id: string };
+
+/** Hands over a special hat, once. */
+function gift(world: World, hat: GiftHat): GameEvent[] {
+  if (world.gifts.includes(hat)) return [];
+  world.gifts.push(hat);
+  return [{ type: 'gift', hat }];
+}
 
 /** The target tile and, with the right idea, the ones beside it in the same row. */
 function row(world: World, index: number, wide: boolean): number[] {
@@ -57,12 +63,14 @@ function workTile(world: World, player: Player, target: Extract<Target, { kind: 
     }
     case 'harvest': {
       const result = harvest(world, tile);
-      return result ? [{ type: 'harvested', slot, tile, ...result }] : [];
+      if (!result) return [];
+      return [{ type: 'harvested', slot, tile, ...result }, ...(result.golden ? gift(world, 'goldenCrown') : [])];
     }
     case 'placeSprinkler':
       world.sprinklers--;
       world.tiles[tile]!.sprinkler = true;
-      return [{ type: 'sprinklerPlaced', slot, tile }];
+      if (world.arrival === 'none') world.arrival = 'pending';
+      return [{ type: 'sprinklerPlaced', slot, tile }, ...gift(world, 'sprinklerCap')];
     case 'pickSprinkler':
       world.sprinklers++;
       world.tiles[tile]!.sprinkler = false;
@@ -89,7 +97,7 @@ function act(world: World, player: Player): GameEvent[] {
       player.inBed = true;
       return [{ type: 'wentToBed', slot }];
     case 'villager':
-      return [{ type: 'greeted', slot, villager: target.id, hint: 'enjoy' }];
+      return [{ type: 'greeted', slot, villager: target.id, hint: hintFor(world) }];
   }
 }
 
@@ -129,7 +137,21 @@ function run(world: World, command: Command): GameEvent[] {
   }
 }
 
-/** Runs the commands in order, then one step of time. */
+/** One step of time. */
+function tick(world: World): GameEvent[] {
+  growTiles(world);
+  moveVillagers(world);
+  if (!advanceClock(world).morning) return [];
+  const events: GameEvent[] = [{ type: 'morning' }];
+  if (world.arrival === 'pending') {
+    world.arrival = 'done';
+    welcomeNewcomer(world);
+    events.push({ type: 'villagerArrived', id: 'newcomer' }, ...gift(world, 'partyHat'));
+  }
+  return events;
+}
+
+/** Runs the commands in order, then one step of time, or a whole night when everyone is in bed. */
 export function step(world: World, commands: Command[]): GameEvent[] {
   for (const player of world.players) player.moving = false;
   const events: GameEvent[] = [];
@@ -138,7 +160,9 @@ export function step(world: World, commands: Command[]): GameEvent[] {
     dropMissingItems(world);
   }
   for (const player of world.players) if (player.hopTicks > 0) player.hopTicks--;
-  growTiles(world);
-  advanceClock(world);
+  const asleep = world.players.length > 0 && world.players.every((p) => p.inBed);
+  const steps = asleep ? stepsUntilMorning(world) : 1;
+  for (let i = 0; i < steps; i++) events.push(...tick(world));
+  if (asleep) for (const player of world.players) player.inBed = false;
   return events;
 }

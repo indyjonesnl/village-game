@@ -1,0 +1,90 @@
+import { expect, test } from 'vitest';
+import { IDEAS } from '../data/ideas';
+import { PLACES, tileCenter } from '../data/layout';
+import { CROP_IDS } from '../data/crops';
+import { shopItems } from './economy';
+import { plant } from './farming';
+import { canBuyIdea } from './ideas';
+import { nextRandom } from './rng';
+import { type Command, step } from './step';
+import { testAvatar } from './testing';
+import type { Slot, World } from './types';
+import { createWorld } from './world';
+
+function check(w: World, planted: number, harvested: number) {
+  const counts = [w.coins, w.sprinklers, ...Object.values(w.seeds), ...CROP_IDS.flatMap((id) => [w.basket[id].normal, w.basket[id].golden])];
+  if (counts.some((n) => n < 0 || !Number.isInteger(n))) throw new Error(`bad count at tick ${w.tick}: ${counts}`);
+  const standing = w.tiles.filter((t) => t.crop).length;
+  if (planted !== harvested + standing) throw new Error(`lost a crop at tick ${w.tick}: ${planted} != ${harvested} + ${standing}`);
+  if (w.tiles.some((t) => t.crop && t.sprinkler)) throw new Error('crop under a sprinkler');
+}
+
+test('two wild players can never break or lose anything', { timeout: 120_000 }, () => {
+  let ideas = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const w = createWorld(seed);
+    const dice = createWorld(seed + 1000);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(nextRandom(dice) * list.length)]!;
+    const heading = [0, 0];
+    let planted = 0;
+    let harvested = 0;
+    step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
+    for (let i = 0; i < 50_000; i++) {
+      const commands: Command[] = [];
+      for (const slot of [0, 1] as Slot[]) {
+        const roll = nextRandom(dice);
+        if (roll < 0.002) Object.assign(w.players[slot]!, pick([PLACES.crate, PLACES.shop, tileCenter(pick(w.tiles))]), { z: w.players[slot]!.z });
+        if (roll < 0.03) heading[slot] = nextRandom(dice) * 7;
+        if (roll < 0.01) Object.assign(w.players[slot]!, tileCenter(pick(w.tiles)));
+        if (roll < 0.5) commands.push({ type: 'move', slot, x: Math.sin(heading[slot]!), z: Math.cos(heading[slot]!) });
+        else if (roll < 0.9) commands.push({ type: 'do', slot });
+        else if (roll < 0.93) commands.push({ type: 'cycle', slot, dir: 1 });
+        else if (roll < 0.94) commands.push({ type: 'buy', slot, item: pick(['sunflower', 'strawberry', 'pumpkin', 'sprinkler'] as const) });
+        else if (roll < 0.945) commands.push({ type: 'sellBack', slot, item: pick(['sunflower', 'strawberry', 'pumpkin', 'sprinkler'] as const) });
+        else if (roll < 0.95) commands.push({ type: 'buyIdea', slot, id: pick(IDEAS).id });
+        else commands.push({ type: 'hop', slot });
+      }
+      for (const e of step(w, commands)) {
+        if (e.type === 'planted') planted += e.tiles.length;
+        if (e.type === 'harvested') harvested++;
+      }
+      check(w, planted, harvested);
+      if (i % 5000 === 0) {
+        const copy = structuredClone(w);
+        const empty = copy.tiles.findIndex((t) => !t.crop && !t.sprinkler);
+        if (empty >= 0) expect(plant(copy, empty, 'carrot')).toBe(true);
+      }
+    }
+    expect(harvested).toBeGreaterThan(10);
+    ideas += w.ideas.length;
+  }
+  expect(ideas).toBeGreaterThan(20);
+});
+
+test('patient play reaches every idea and the newcomer', () => {
+  const w = createWorld(1);
+  step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  const p = w.players[0]!;
+  const doAt = (x: number, z: number, facing = 0) => {
+    Object.assign(p, { x, z, facing });
+    return step(w, [{ type: 'do', slot: 0 }]);
+  };
+  let sprinklerTick = 0;
+  for (let round = 0; round < 400 && (w.ideas.length < IDEAS.length || w.arrival !== 'done'); round++) {
+    for (const idea of IDEAS) if (canBuyIdea(w, idea.id)) step(w, [{ type: 'buyIdea', slot: 0, id: idea.id }]);
+    if (w.ideas.includes('sprinkler') && !sprinklerTick) sprinklerTick = w.tick;
+    if (shopItems(w).includes('strawberry') && w.deeds.harvestStrawberry < 5) step(w, [{ type: 'buy', slot: 0, item: 'strawberry' }]);
+    for (let i = 0; i < w.tiles.length; i++) {
+      const { x, z } = tileCenter(w.tiles[i]!);
+      p.held = w.sprinklers ? 'sprinkler' : w.seeds.strawberry ? 'strawberry' : 'carrot';
+      if (!w.tiles[i]!.sprinkler) for (let n = 0; n < 3; n++) doAt(x, z);
+    }
+    doAt(PLACES.crate.x, PLACES.crate.z + 1.2, Math.PI);
+    for (let i = 0; i < 1000; i++) step(w, []);
+  }
+  expect(w.ideas).toHaveLength(IDEAS.length);
+  expect(w.arrival).toBe('done');
+  // An efficient player needs roughly 5 to 25 minutes (1200 steps each) for the sprinkler.
+  expect(sprinklerTick).toBeGreaterThan(5 * 1200);
+  expect(sprinklerTick).toBeLessThan(25 * 1200);
+});
