@@ -336,6 +336,31 @@ test('wardrobe: up and down change the option, shoulder buttons the colour', () 
   expect(result.value).toEqual({ ...testAvatar('a'), hair: 1, hairColor: 1, hat: 0, shoesColor: 11 });
 });
 
+test('wardrobe: do goes to the next colour, or the next kind for parts without colours', () => {
+  const { screen, result, goTo } = wardrobe(testAvatar('a'));
+  goTo('top');
+  screen.handle(input({ press: 'do' }));
+  goTo('hat');
+  screen.handle(input({ press: 'do' }));
+  goTo('done');
+  screen.handle(input({ press: 'do' }));
+  const before = testAvatar('a');
+  expect(result.value).toEqual({ ...before, topColor: before.topColor + 1, hat: 0 });
+});
+
+test('wardrobe: the colours show the keys that change them, and can be clicked', () => {
+  const screen = new WardrobeScreen(testAvatar('a'), [], portraits, () => {}, () => 0, (action) => (action === 'prev' ? ',' : '.'));
+  const row = screen.el.querySelector('.swatches')!;
+  const chosen = () => [...row.querySelectorAll('.swatch')].findIndex((s) => s.classList.contains('chosen'));
+  expect([...row.querySelectorAll('.cap')].map((cap) => cap.textContent)).toEqual([',', '.']);
+  const start = chosen();
+  row.querySelectorAll<HTMLElement>('.cap')[1]!.click();
+  expect(chosen()).toBe(start + 1);
+  screen.handle(input({ dx: -1 }));
+  screen.handle(input({ dx: -1 }));
+  expect(row.children, 'a face has no colours').toHaveLength(0);
+});
+
 test('wardrobe: going back keeps the old look', () => {
   const look = testAvatar('a');
   const { screen, result, goTo } = wardrobe(look);

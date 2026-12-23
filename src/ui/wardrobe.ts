@@ -12,7 +12,7 @@ type ColorKey = 'hairColor' | 'topColor' | 'bottomColor' | 'shoesColor';
 const COLOR_OF: Partial<Record<Part, ColorKey>> = { hair: 'hairColor', top: 'topColor', bottom: 'bottomColor', shoes: 'shoesColor' };
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-/** Dressing up: left and right pick a part, up and down change it, shoulder buttons change its colour. */
+/** Dressing up: left and right pick a part, up and down change it, Do and the shoulder buttons change its colour. */
 export class WardrobeScreen implements Screen {
   readonly el: HTMLElement;
   private readonly grid = new MenuGrid(
@@ -37,6 +37,8 @@ export class WardrobeScreen implements Screen {
     private readonly portraits: Portraits,
     private readonly onDone: (look: Avatar | null) => void,
     private readonly random: () => number = Math.random,
+    /** What is printed on the buttons for the colour before and after. */
+    private readonly buttonFor: (action: 'prev' | 'next') => string = () => '',
   ) {
     this.look = { ...look };
     this.canvas.width = 300;
@@ -44,7 +46,10 @@ export class WardrobeScreen implements Screen {
     this.el = el('div', 'panel wardrobe', el('div', 'stage', this.arrows[0], this.canvas, this.arrows[1]), this.swatches, this.grid.el);
     this.arrows[0].addEventListener('click', () => this.change(-1));
     this.arrows[1].addEventListener('click', () => this.change(1));
-    this.grid.onClick = (id) => (this.leaving = this.press(id) === 'close');
+    this.grid.onClick = (id) => {
+      if (id === 'done' || id === 'dice') this.leaving = this.press(id) === 'close';
+      else this.showColors();
+    };
     this.grid.select(3);
     this.showColors();
   }
@@ -91,16 +96,24 @@ export class WardrobeScreen implements Screen {
   private showColors(): void {
     const key = this.part && COLOR_OF[this.part];
     for (const arrow of this.arrows) arrow.classList.toggle('off', !this.part);
+    if (!key) return this.swatches.replaceChildren();
+    const cap = (action: 'prev' | 'next', dir: number) => {
+      const button = el('span', 'cap', this.buttonFor(action));
+      button.addEventListener('click', () => this.recolor(dir));
+      return button;
+    };
     this.swatches.replaceChildren(
-      ...(key ? COLORS : []).map((color, i) => {
-        const swatch = el('span', i === this.look[key!] ? 'swatch chosen' : 'swatch');
+      cap('prev', -1),
+      ...COLORS.map((color, i) => {
+        const swatch = el('span', i === this.look[key] ? 'swatch chosen' : 'swatch');
         swatch.style.background = color;
         swatch.addEventListener('click', () => {
-          this.look = { ...this.look, [key!]: i };
+          this.look = { ...this.look, [key]: i };
           this.showColors();
         });
         return swatch;
       }),
+      cap('next', 1),
     );
   }
 
@@ -112,7 +125,8 @@ export class WardrobeScreen implements Screen {
     if (id === 'dice') {
       this.look = { ...randomAvatar(this.random, this.look.id), name: this.look.name };
       this.since = 0;
-    } else this.change(1);
+    } else if (this.part && COLOR_OF[this.part]) this.recolor(1);
+    else this.change(1);
     this.showColors();
     return 'stay';
   }

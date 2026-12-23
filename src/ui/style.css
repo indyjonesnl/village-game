@@ -129,6 +129,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .stage .icon { width: 42px; height: 42px; cursor: pointer; }
 .stage .off { visibility: hidden; }
 .swatches { display: flex; gap: 6px; height: 34px; align-items: center; }
+.swatches .cap { cursor: pointer; margin: 0 6px; }
 .swatch { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--edge); cursor: pointer; }
 .swatch.chosen { transform: scale(1.35); box-shadow: 0 0 0 3px var(--ink); }
 .wardrobe .grid { gap: 3px; margin-top: 16px; }

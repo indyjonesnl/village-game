@@ -152,6 +152,11 @@ export class App {
     return buttonName(this.options.settings.keys, this.options.input.deviceOf(slot), 'hop');
   }
 
+  /** The buttons this player uses to change a colour. */
+  private colorButtons(slot: Slot): (action: 'prev' | 'next') => string {
+    return (action) => buttonName(this.options.settings.keys, this.options.input.deviceOf(slot), action);
+  }
+
   private showParents(): void {
     this.openWhole(
       new ParentsScreen({
@@ -232,7 +237,7 @@ export class App {
       new WardrobeScreen(look, this.world.gifts, this.options.portraits, (chosen) => {
         if (chosen) this.join(slot, chosen);
         else this.chooseCharacter(slot);
-      }),
+      }, Math.random, this.colorButtons(slot)),
     );
   }
 
@@ -316,7 +321,7 @@ export class App {
         this.game.send({ type: 'saveAvatar', slot, avatar: look });
         this.game.step();
         void this.save();
-      }),
+      }, Math.random, this.colorButtons(slot)),
     );
   }
 
