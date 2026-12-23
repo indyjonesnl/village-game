@@ -1,6 +1,9 @@
-import { COSY_PRESENTS, DECO_COLORS, DECO_KINDS, DECORATIONS, SHOP_DECOS } from '../data/decorations';
+import { COSY_PRESENTS, DECO_COLORS, DECO_KINDS, DECORATIONS, GARDEN_SHOP, HOME_SHOP } from '../data/decorations';
 import { TEXT } from '../data/en';
+import { STYLES, stylePicture } from '../data/house';
 import { decoById } from '../sim/decorations';
+import { isIndoors } from '../sim/house';
+import { playerAt } from '../sim/players';
 import type { Command } from '../sim/step';
 import type { DecoKind, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
@@ -30,6 +33,11 @@ abstract class DecoScreen implements Screen {
     this.grid.onClick = (id) => this.pick(id);
   }
 
+  /** Whether there was an earlier page to go to. */
+  protected stepBack(): boolean {
+    return false;
+  }
+
   /** Everything the menu depends on. */
   protected abstract state(): unknown;
   protected abstract show(): void;
@@ -46,14 +54,19 @@ abstract class DecoScreen implements Screen {
     this.show();
   }
 
+  /** Back goes out, or first to an earlier page. */
+  protected goBack(): void {
+    this.leaving = true;
+  }
+
   private pick(id: string): void {
-    if (id === 'back') this.leaving = true;
+    if (id === 'back') this.goBack();
     else this.choose(id);
     if (!this.leaving) this.refresh();
   }
 
   handle(input: MenuInput): 'stay' | 'close' {
-    if (this.leaving || this.gone() || input.pressed.has('hop')) return 'close';
+    if (this.leaving || this.gone() || (input.pressed.has('hop') && !this.stepBack())) return 'close';
     this.grid.move(input.dx, input.dz);
     if (input.pressed.has('do')) this.pick(this.grid.current!.id);
     return this.leaving ? 'close' : 'stay';
@@ -61,6 +74,16 @@ abstract class DecoScreen implements Screen {
 }
 
 const stock = (count: number) => el('span', 'stock', String(count));
+
+const possible = ({ coins, decoBox }: World, kind: DecoKind, givingBack: boolean): boolean => (givingBack ? decoBox[kind] > 0 : coins >= DECORATIONS[kind].price);
+const priceTag = (price: number) => el('span', 'price', picture(icon('coin')), String(price));
+const forSale = (world: World, kind: DecoKind, givingBack: boolean): MenuItem => ({
+  id: kind,
+  icon: kind,
+  label: TEXT[kind],
+  enabled: possible(world, kind, givingBack),
+  extra: el('div', 'facts', priceTag(DECORATIONS[kind].price), world.decoBox[kind] ? stock(world.decoBox[kind]) : null),
+});
 
 /** The gardener's cart: everything for the garden, or giving it back. */
 export class DecoCartScreen extends DecoScreen {
@@ -80,64 +103,151 @@ export class DecoCartScreen extends DecoScreen {
   }
 
   protected show(): void {
-    const { coins, decoBox } = this.world();
-    setText(this.coins, String(coins));
+    setText(this.coins, String(this.world().coins));
     this.el.classList.toggle('giving-back', this.givingBack);
     this.grid.setItems([
-      ...SHOP_DECOS.map((kind): MenuItem => ({
-        id: kind,
-        icon: kind,
-        label: TEXT[kind],
-        enabled: this.possible(kind),
-        extra: el('div', 'facts', el('span', 'price', picture(icon('coin')), String(DECORATIONS[kind].price)), decoBox[kind] ? stock(decoBox[kind]) : null),
-      })),
+      ...GARDEN_SHOP.map((kind) => forSale(this.world(), kind, this.givingBack)),
       { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true },
       backItem(this.backButton()),
     ]);
     this.grid.button('giveBack')!.classList.toggle('on', this.givingBack);
   }
 
-  private possible(kind: DecoKind): boolean {
-    const { coins, decoBox } = this.world();
-    return this.givingBack ? decoBox[kind] > 0 : coins >= DECORATIONS[kind].price;
-  }
-
   protected choose(id: string): void {
     if (id === 'giveBack') this.givingBack = !this.givingBack;
-    else if (this.possible(id as DecoKind)) this.send({ type: this.givingBack ? 'returnDeco' : 'buyDeco', slot: this.slot, kind: id as DecoKind });
+    else if (possible(this.world(), id as DecoKind, this.givingBack)) this.send({ type: this.givingBack ? 'returnDeco' : 'buyDeco', slot: this.slot, kind: id as DecoKind });
     else animate(this.grid.button(id)!, 'wobble');
   }
 }
 
+type Page = 'start' | 'furniture' | 'fun' | 'wall' | 'floor';
+const PAGES: Record<'furniture' | 'fun', DecoKind[]> = {
+  furniture: HOME_SHOP.slice(0, HOME_SHOP.indexOf('piano')),
+  fun: HOME_SHOP.slice(HOME_SHOP.indexOf('piano')),
+};
+
+/** The furniture catalogue of one room, with its wallpapers and floors. */
+export class CatalogScreen extends DecoScreen {
+  private page: Page;
+  private givingBack = false;
+  private readonly coins: HTMLElement;
+
+  constructor(world: () => World, send: Send, slot: Slot, private readonly room: number, backButton: () => string = () => '') {
+    const coins = el('span', 'number');
+    super('catalog compact', 4, [picture(icon('catalog')), el('div', 'purse', picture(icon('coin')), coins)], world, send, slot, backButton);
+    this.coins = coins;
+    this.page = 'start';
+    this.refresh();
+  }
+
+  protected state() {
+    const { coins, decoBox, home } = this.world();
+    return [coins, decoBox, home, this.page, this.givingBack];
+  }
+
+  private open(page: Page): void {
+    this.page = page;
+    this.givingBack = false;
+    this.grid.select(0);
+    this.refresh();
+    this.grid.select(0);
+  }
+
+  protected stepBack(): boolean {
+    if (this.page === 'start') return false;
+    this.open('start');
+    return true;
+  }
+
+  protected goBack(): void {
+    if (!this.stepBack()) this.leaving = true;
+  }
+
+  protected show(): void {
+    const world = this.world();
+    setText(this.coins, String(world.coins));
+    const back = backItem(this.backButton());
+    const { page } = this;
+    if (page === 'start')
+      return this.grid.setItems([
+        { id: 'furniture', icon: 'sofa', label: TEXT.furniture, enabled: true },
+        { id: 'fun', icon: 'teddy', label: TEXT.funThings, enabled: true },
+        { id: 'wall', icon: 'wallpaper', label: TEXT.wallpaper, enabled: true },
+        { id: 'floor', icon: 'flooring', label: TEXT.flooring, enabled: true },
+        back,
+      ]);
+    if (page === 'furniture' || page === 'fun') {
+      this.grid.setItems([...PAGES[page].map((kind) => forSale(world, kind, this.givingBack)), { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }, back]);
+      this.grid.button('giveBack')!.classList.toggle('on', this.givingBack);
+      return;
+    }
+    const owned = page === 'wall' ? world.home.walls : world.home.floors;
+    this.grid.setItems([
+      ...STYLES[page].map((style, i): MenuItem => ({
+        id: `${page}${i}`,
+        icon: picture(stylePicture(style, 2), 'icon swatch'),
+        label: `${TEXT[page === 'wall' ? 'wallpaper' : 'flooring']} ${i + 1}`,
+        enabled: owned.includes(i) || world.coins >= style.price,
+        extra: el('div', 'facts', owned.includes(i) ? picture(icon('tick'), 'icon gives') : priceTag(style.price)),
+      })),
+      back,
+    ]);
+    this.grid.button(`${page}${world.home.rooms[this.room]![page]}`)?.classList.add('on');
+  }
+
+  protected choose(id: string): void {
+    const { page, slot } = this;
+    if (page === 'start') return this.open(id as Page);
+    if (id === 'giveBack') this.givingBack = !this.givingBack;
+    else if (this.grid.current && !this.grid.current.enabled) animate(this.grid.button(id)!, 'wobble');
+    else if (page === 'wall' || page === 'floor') this.send({ type: 'restyle', slot, room: this.room, part: page, style: Number(id.slice(page.length)) });
+    else this.send({ type: this.givingBack ? 'returnDeco' : 'buyDeco', slot, kind: id as DecoKind });
+  }
+}
+
+/** With more kinds than this, the box has a page for the house and one for the garden. */
+const ONE_PAGE = 14;
+
 /** What the children have: choose a piece to put down. */
 export class DecoBoxScreen extends DecoScreen {
   private readonly cosy: HTMLElement;
+  private home: boolean;
 
   constructor(world: () => World, send: Send, slot: Slot, backButton: () => string = () => '') {
     const cosy = el('div', 'cosy');
     super('deco-box', 4, [picture(icon('decoBox')), cosy], world, send, slot, backButton);
     this.cosy = cosy;
+    this.home = isIndoors(playerAt(world(), slot)?.x ?? 0);
     this.refresh();
   }
 
   protected state() {
     const { decoBox, cosy } = this.world();
-    return [decoBox, cosy.length];
+    return [decoBox, cosy.length, this.home];
   }
 
   protected show(): void {
     const { decoBox, cosy } = this.world();
     const next = COSY_PRESENTS.find((present) => present.hearts > cosy.length);
     this.cosy.replaceChildren(picture(icon('heart')), el('span', 'number', next ? `${cosy.length}/${next.hearts}` : String(cosy.length)), ...(next ? [picture(icon('present'))] : []));
-    const owned = DECO_KINDS.filter((kind) => decoBox[kind] > 0);
+    const all = DECO_KINDS.filter((kind) => decoBox[kind] > 0);
+    const paged = all.length > ONE_PAGE;
+    const owned = paged ? all.filter((kind) => !!DECORATIONS[kind].home === this.home) : all;
+    this.el.classList.toggle('compact', paged);
+    this.grid.columns = paged ? 5 : 4;
     this.grid.setItems([
       ...owned.map((kind): MenuItem => ({ id: kind, icon: kind, label: TEXT[kind], enabled: true, extra: el('div', 'facts', stock(decoBox[kind])) })),
+      ...(paged ? [{ id: 'page', icon: this.home ? ('smallTree' as const) : ('home' as const), label: this.home ? TEXT.forGarden : TEXT.forHome, enabled: true }] : []),
       backItem(this.backButton()),
     ]);
-    if (owned.length === 0) this.grid.el.prepend(el('div', 'empty', picture(icon('decoCart')), el('span', 'label', TEXT.emptyBox)));
+    if (all.length === 0) this.grid.el.prepend(el('div', 'empty', picture(icon('decoCart')), el('span', 'label', TEXT.emptyBox)));
   }
 
   protected choose(id: string): void {
+    if (id === 'page') {
+      this.home = !this.home;
+      return;
+    }
     this.send({ type: 'chooseDeco', slot: this.slot, kind: id as DecoKind });
     this.leaving = true;
   }

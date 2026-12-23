@@ -62,11 +62,11 @@ test('two players, from an empty village to the new neighbour', async ({ page })
   await press(page, 'e');
   await expect.poll(async () => (await world(page)).arrival).toBe('pending');
 
-  await put(page, 0, -11.6, -4.1, NORTH);
+  await put(page, 0, 96.7, 0, NORTH);
   await press(page, 'e');
   await expect.poll(async () => (await world(page)).players[0]!.inBed).toBe(true);
   expect((await world(page)).day).toBe(1);
-  await put(page, 1, -11.6, -4.1, NORTH);
+  await put(page, 1, 96.7, 0, NORTH);
   await press(page, 'Enter');
   await expect.poll(async () => (await world(page)).day).toBe(2);
   const morning = await world(page);

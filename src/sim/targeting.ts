@@ -1,17 +1,20 @@
 import { DECORATIONS } from '../data/decorations';
+import { DOORMAT, ROOMS } from '../data/house';
 import { ANIMAL_STORE, BAKERY, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
 import { bakeryOpen, basketCount, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
-import { canDecorate, decoAhead, decoSpot, freeSeat } from './decorations';
+import { canDecorate, decoAhead, decoSpot, freeSeat, layerOf } from './decorations';
 import { canFence, cellAhead, fenceAt } from './fences';
+import { roomOpen } from './house';
 import { playerAt } from './players';
 import type { DecoKind, FriendId, Player, Slot, World } from './types';
 
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'ideaTree' | 'bed' | 'wardrobe' }
-  | { kind: 'deco'; id: number; action: 'card' | 'sit' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
+  | { kind: 'catalog'; room: number }
+  | { kind: 'deco'; id: number; action: 'card' | 'sit' | 'use' | 'sleep' }
   | { kind: 'placeDeco'; deco: DecoKind; gx: number; gz: number; turn: number }
   | { kind: 'decoBox' }
   | { kind: 'fence'; gx: number; gz: number; action: 'place' | 'pick' }
@@ -67,7 +70,9 @@ export function findTarget(world: World, slot: Slot): Target {
   if (bakeryOpen(world)) consider({ kind: 'bakery' }, { x: Math.max(BAKERY.x - 2, Math.min(player.x, BAKERY.x + 2)), z: PLACES.bakery.z });
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
-  for (const kind of ['decoCart', 'bed', 'wardrobe'] as const) consider({ kind }, PLACES[kind]);
+  for (const kind of ['decoCart', 'bed', 'wardrobe', 'homeDoor'] as const) consider({ kind }, PLACES[kind]);
+  consider({ kind: 'doormat' }, DOORMAT);
+  ROOMS.forEach((room, i) => roomOpen(world, i) && consider({ kind: 'catalog', room: i }, room.catalog));
   const follower = world.animals.find((a) => a.follow === slot && Math.hypot(a.x - player.x, a.z - player.z) < FOLLOWER_REACH);
   if (player.held === 'fence' && !best) {
     // Building comes before gardening and petting, but a friend can always be told to stay.
@@ -79,11 +84,11 @@ export function findTarget(world: World, slot: Slot): Target {
   if (player.held === 'decoBox' && !best) {
     if (follower) return { kind: 'animal', id: follower.id, action: 'stay' };
     const piece = decoAhead(world, player);
-    if (piece) return { kind: 'deco', id: piece.id, action: 'card' };
-    if (player.deco) {
-      const spot = decoSpot(player, player.deco);
-      if (canDecorate(world, player.deco, spot.gx, spot.gz, spot.turn)) return { kind: 'placeDeco', deco: player.deco, ...spot };
-    }
+    const spot = player.deco && decoSpot(player, player.deco);
+    const place: Target = player.deco && spot && canDecorate(world, player.deco, spot.gx, spot.gz, spot.turn) ? { kind: 'placeDeco', deco: player.deco, ...spot } : null;
+    // A chair goes on the rug and a sofa below the painting, instead of opening their cards.
+    if (piece && !(place && layerOf(piece.kind) !== layerOf(place.deco))) return { kind: 'deco', id: piece.id, action: 'card' };
+    if (place) return place;
   }
   world.tiles.forEach((tile, index) => {
     const action = tileAction(world, player, index);
@@ -92,7 +97,11 @@ export function findTarget(world: World, slot: Slot): Target {
   });
   for (const villager of world.villagers) consider({ kind: 'villager', id: villager.id }, villager, 0.5);
   for (const a of world.animals) if (a.follow === null) consider({ kind: 'animal', id: a.id, action: a.petted ? 'card' : 'pet' }, a, 0.3);
-  for (const d of world.decorations) if (DECORATIONS[d.kind].seats && freeSeat(world, d, player)) consider({ kind: 'deco', id: d.id, action: 'sit' }, { x: d.gx, z: d.gz }, 0.3, 0.3);
+  for (const d of world.decorations) {
+    const { seats, use } = DECORATIONS[d.kind];
+    const action = use ? (use === 'sleep' ? 'sleep' : 'use') : seats && freeSeat(world, d, player) ? 'sit' : null;
+    if (action) consider({ kind: 'deco', id: d.id, action }, { x: d.gx, z: d.gz }, 0.3, 0.3);
+  }
   if (!best && follower) return { kind: 'animal', id: follower.id, action: 'stay' };
   // The box opens only where there is nothing else to do.
   return best ?? (player.held === 'decoBox' ? { kind: 'decoBox' } : null);

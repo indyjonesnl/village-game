@@ -79,7 +79,7 @@ export class AudioEngine {
   }
 
   /** Call every frame: keeps the music going a little ahead of time. */
-  update(night: boolean): void {
+  update(night: boolean, party = false): void {
     const { context } = this;
     if (!context || context.state !== 'running') return;
     if (!this.musicGain) {
@@ -91,7 +91,7 @@ export class AudioEngine {
     if (this.volumes.music === 0) return;
     this.nextBeat = Math.max(this.nextBeat, context.currentTime + 0.05);
     while (this.nextBeat < context.currentTime + LOOK_AHEAD) {
-      const { notes, seconds } = this.tune.next(night);
+      const { notes, seconds } = this.tune.next(night, party);
       for (const note of notes) this.sing(note, this.nextBeat, this.musicGain);
       this.nextBeat += seconds;
     }

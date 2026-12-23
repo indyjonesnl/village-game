@@ -148,7 +148,7 @@ test('water only counts for a dry, growing crop', () => {
   grow(w, 6 * HOUR);
   w.tiles[0]!.wetTicks = 0;
   expect(water(w, 0)).toBe(false);
-  expect(w.deeds).toEqual({ harvest: 0, water: 1, plant: 1, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0 });
+  expect(w.deeds).toEqual({ harvest: 0, water: 1, plant: 1, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0, cosy: 0 });
 });
 
 test('a second harvest of the same tile gives nothing', () => {

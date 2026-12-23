@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DECO_COLORS, DECO_KINDS, DECORATIONS, MAX_DECORATIONS } from '../data/decorations';
+import { isIndoors } from '../sim/house';
 import { findTarget } from '../sim/targeting';
 import type { Decoration, DecoKind, World } from '../sim/types';
 import { instanced } from './crops';
@@ -155,6 +156,157 @@ const MODELS: Record<DecoKind, (add: Add) => void> = {
     add(block(0.42, 0.06, 0.05), '#f0c850', [0, 0.15, 0.45]);
     add(star(0.09), '#fff3dc', [0, 0.84, 0.43]);
   },
+  chair(add) {
+    add(block(0.56, 0.08, 0.54), OWN, [0, 0.43, 0.02]);
+    for (const x of [-0.23, 0.23]) {
+      add(block(0.06, 0.42, 0.06), WOOD, [x, 0.21, 0.23]);
+      add(block(0.06, 1, 0.06), WOOD, [x, 0.5, -0.24]);
+    }
+    for (const y of [0.68, 0.88]) add(block(0.46, 0.12, 0.05), WOOD, [0, y, -0.24]);
+  },
+  sofa(add) {
+    add(block(1.8, 0.26, 0.78), OWN_DARK, [0, 0.23, 0]);
+    for (const x of [-0.38, 0.38]) add(pill(0.12, 0.5), OWN, [x, 0.4, 0.06], [0, 0, Math.PI / 2], [1, 1.02, 2.4]);
+    add(pill(0.16, 1.36), OWN, [0, 0.72, -0.3], [0, 0, Math.PI / 2], [1.7, 1, 0.9]);
+    for (const x of [-0.82, 0.82]) add(pill(0.12, 0.52), OWN, [x, 0.5, 0], [Math.PI / 2, 0, 0], [1, 1, 1.5]);
+    for (const x of [-0.75, 0.75]) for (const z of [-0.28, 0.28]) add(tube(0.04, 0.03, 0.12, 8), DARK_WOOD, [x, 0.06, z]);
+    add(block(0.3, 0.3, 0.1), '#fff3dc', [0.52, 0.65, -0.1], [-0.3, 0, 0.2]);
+  },
+  beanbag(add) {
+    add(ball(0.44, 16), OWN, [0, 0.24, 0], [0, 0, 0], [1, 0.62, 1]);
+    add(ball(0.32, 14), OWN, [0, 0.47, -0.2], [0, 0, 0], [1.1, 0.9, 0.6]);
+    add(ball(0.05, 8), OWN_DARK, [0, 0.78, -0.22]);
+  },
+  cosyBed(add) {
+    add(block(0.94, 0.24, 1.84), WOOD, [0, 0.2, 0]);
+    add(block(0.86, 0.2, 1.74), '#ffffff', [0, 0.42, 0]);
+    add(block(0.9, 0.12, 1.15), OWN, [0, 0.5, 0.29]);
+    for (let i = 0; i < 6; i++) add(ball(0.06, 8), '#ffffff', [-0.28 + (i % 3) * 0.28, 0.56, 0.1 + Math.floor(i / 3) * 0.4], [0, 0, 0], [1, 0.3, 1]);
+    add(block(0.6, 0.14, 0.36), '#fff3dc', [0, 0.56, -0.6]);
+    add(block(0.96, 0.95, 0.1), WOOD, [0, 0.48, -0.9]);
+    add(new THREE.CylinderGeometry(0.48, 0.48, 0.1, 20, 1, false, 0, Math.PI), WOOD, [0, 0.95, -0.9], [Math.PI / 2, Math.PI / 2, 0], [1, 1, 0.5]);
+  },
+  table(add) {
+    add(block(1.4, 0.07, 0.86), LIGHT_WOOD, [0, 0.66, 0]);
+    add(block(0.5, 0.015, 0.88), OWN, [0, 0.7, 0]);
+    for (const x of [-0.6, 0.6]) for (const z of [-0.34, 0.34]) add(block(0.08, 0.64, 0.08), WOOD, [x, 0.32, z]);
+    add(tube(0.08, 0.06, 0.16, 12), '#ffffff', [0, 0.78, 0]);
+    for (let i = 0; i < 5; i++) add(ball(0.055, 8), ['#ff8fab', '#ffc93c', '#ffffff'][i % 3]!, [Math.sin(i * 1.26) * 0.08, 0.92, Math.cos(i * 1.26) * 0.08]);
+    add(tube(0.14, 0.09, 0.03, 14), '#ffffff', [-0.45, 0.71, 0.12]);
+    for (const x of [-0.05, 0.05]) add(ball(0.045, 8), '#d99a52', [-0.45 + x, 0.75, 0.12]);
+  },
+  bookcase(add) {
+    add(block(1.36, 1.6, 0.06), DARK_WOOD, [0, 0.82, -0.24]);
+    for (const x of [-0.66, 0.66]) add(block(0.07, 1.66, 0.5), OWN, [x, 0.83, 0]);
+    for (const y of [0.06, 0.58, 1.1, 1.64]) add(block(1.38, 0.07, 0.5), OWN, [0, y, 0]);
+    const spines = ['#e4572e', '#ffc93c', '#4cc9f0', '#5fb548', '#ff8fab', '#8f6fc4', '#ffffff'];
+    for (let row = 0; row < 3; row++)
+      for (let i = 0; i < 8; i++) {
+        if ((i + row * 3) % 7 === 6) continue;
+        const height = 0.3 + ((i * 5 + row * 3) % 4) * 0.035;
+        add(block(0.1, height, 0.28), spines[(i * 3 + row) % 7]!, [-0.52 + i * 0.14, 0.1 + row * 0.52 + height / 2, 0.02], [0, 0, i % 5 === 4 ? 0.12 : 0]);
+      }
+    add(ball(0.12, 10), '#c98a4b', [0.4, 1.79, 0]);
+  },
+  toyChest(add) {
+    add(block(0.94, 0.42, 0.6), OWN, [0, 0.23, 0]);
+    add(new THREE.CylinderGeometry(0.3, 0.3, 0.94, 16, 1, false, 0, Math.PI), OWN_DARK, [0, 0.46, -0.05], [-0.7, 0, Math.PI / 2], [0.7, 1, 1]);
+    add(star(0.13), '#ffc93c', [0, 0.27, 0.31]);
+    add(ball(0.13, 12), '#e4572e', [-0.25, 0.52, 0.12]);
+    add(block(0.17, 0.17, 0.17), '#ffc93c', [0.05, 0.52, 0.16], [0.3, 0.5, 0]);
+    add(ball(0.1, 10), '#c98a4b', [0.3, 0.55, 0.13]);
+    for (const x of [-0.07, 0.07]) add(ball(0.045, 8), '#c98a4b', [0.3 + x, 0.64, 0.13]);
+  },
+  floorLamp(add) {
+    add(tube(0.17, 0.2, 0.06, 16), DARK_WOOD, [0, 0.03, 0]);
+    add(tube(0.03, 0.03, 1.3, 8), DARK_WOOD, [0, 0.7, 0]);
+    add(new THREE.CylinderGeometry(0.15, 0.27, 0.32, 18, 1, true), OWN, [0, 1.42, 0]);
+  },
+  fireplace(add) {
+    for (const x of [-0.58, 0.58]) add(block(0.4, 1.1, 0.7), STONE, [x, 0.55, 0]);
+    add(block(1.56, 0.34, 0.7), STONE, [0, 1.05, 0]);
+    add(block(0.8, 0.9, 0.08), '#3a2c28', [0, 0.45, -0.3]);
+    add(block(0.8, 0.06, 0.7), '#5b4a42', [0, 0.03, 0]);
+    for (let i = 0; i < 9; i++) add(block(0.2, 0.13, 0.03), ['#a3adb8', '#c6ced7'][i % 2]!, [(i % 2 ? 0.6 : -0.6) + ((i % 3) - 1) * 0.06, 0.12 + i * 0.12, 0.355]);
+    add(block(1.66, 0.09, 0.8), OWN, [0, 1.26, 0]);
+    for (let i = 0; i < 3; i++) add(pill(0.05, 0.34), DARK_WOOD, [0, 0.11 + (i === 1 ? 0.08 : 0), (i - 1) * 0.1], [0, 0, Math.PI / 2]);
+    for (const [x, c] of [[-0.55, '#ff8fab'], [0.5, '#ffc93c']] as const) add(tube(0.05, 0.05, 0.2, 10), c, [x, 1.4, 0]);
+  },
+  piano(add) {
+    add(block(1.6, 1, 0.42), OWN, [0, 0.6, -0.2]);
+    add(block(1.66, 0.07, 0.5), OWN_DARK, [0, 1.12, -0.18]);
+    add(block(1.6, 0.1, 0.32), OWN, [0, 0.62, 0.12]);
+    add(block(1.46, 0.05, 0.22), '#ffffff', [0, 0.69, 0.14]);
+    for (let i = 0; i < 13; i++) if (![2, 6, 9].includes(i)) add(block(0.055, 0.04, 0.12), '#2f2f3a', [-0.66 + i * 0.11, 0.725, 0.1]);
+    for (const x of [-0.74, 0.74]) add(block(0.09, 0.6, 0.09), OWN_DARK, [x, 0.3, 0.22]);
+    add(block(0.5, 0.3, 0.02), '#fff3dc', [0, 0.92, 0.04], [-0.2, 0, 0]);
+    for (const x of [-0.12, 0.02, 0.14]) add(ball(0.025, 6), '#2f2f3a', [x, 0.92 + x * 0.3, 0.06]);
+  },
+  musicPlayer(add) {
+    add(block(0.7, 0.42, 0.5), OWN, [0, 0.3, 0]);
+    for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.18]) add(tube(0.03, 0.025, 0.1, 8), DARK_WOOD, [x, 0.05, z]);
+    for (const x of [-0.17, 0.17]) add(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), '#fff3dc', [x, 0.3, 0.25], [Math.PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 20), '#2f2f3a', [-0.06, 0.53, 0]);
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.035, 12), '#ffc93c', [-0.06, 0.535, 0]);
+    add(tube(0.025, 0.025, 0.3, 8), '#e09f1f', [0.25, 0.65, -0.12]);
+    add(new THREE.CylinderGeometry(0.26, 0.05, 0.34, 16, 1, true), '#ffc93c', [0.14, 0.9, 0.02], [0.9, 0, 0.3]);
+  },
+  fishTank(add) {
+    add(block(1.16, 0.42, 0.5), OWN, [0, 0.21, 0]);
+    add(block(1.1, 0.62, 0.05), '#6cc9ec', [0, 0.75, -0.21]);
+    for (const x of [-0.55, 0.55]) add(block(0.04, 0.66, 0.46), '#bfe9f5', [x, 0.75, 0]);
+    add(block(1.14, 0.05, 0.5), OWN_DARK, [0, 1.09, 0]);
+    add(block(1.08, 0.07, 0.44), '#f0d9a0', [0, 0.46, 0]);
+    for (const [x, h] of [[-0.42, 0.36], [-0.34, 0.24], [0.4, 0.3]] as const) add(cone(0.05, h, 7), LEAF, [x, 0.49 + h / 2, -0.1]);
+    add(ball(0.09, 8), STONE, [0.22, 0.53, -0.08]);
+    add(ball(0.06, 8), '#ff8fab', [0.1, 0.52, 0.04]);
+  },
+  teddy(add) {
+    const [fur, light] = ['#c98a4b', '#f0d9a0'];
+    add(ball(0.26, 14), fur, [0, 0.27, 0], [0, 0, 0], [1, 1.05, 0.9]);
+    add(ball(0.17, 12), light, [0, 0.27, 0.11], [0, 0, 0], [1, 1.1, 0.8]);
+    add(ball(0.23, 14), fur, [0, 0.67, 0.02]);
+    add(ball(0.1, 10), light, [0, 0.62, 0.2], [0, 0, 0], [1.1, 0.85, 0.8]);
+    add(ball(0.035, 8), '#3a2a1e', [0, 0.66, 0.28]);
+    for (const side of [-1, 1]) {
+      add(ball(0.08, 10), fur, [side * 0.17, 0.85, 0]);
+      add(ball(0.028, 8), '#3a2a1e', [side * 0.085, 0.73, 0.215]);
+      add(pill(0.075, 0.16), fur, [side * 0.28, 0.36, 0.08], [0.5, 0, side * 0.7]);
+      add(pill(0.09, 0.14), fur, [side * 0.17, 0.1, 0.22], [Math.PI / 2, 0, side * -0.3]);
+      add(ball(0.06, 8), light, [side * 0.2, 0.1, 0.37], [0, 0, 0], [1, 1, 0.5]);
+      add(cone(0.07, 0.13, 8), OWN, [side * 0.08, 0.48, 0.2], [0, 0, side * Math.PI / 2]);
+    }
+  },
+  // Pictures hang on the wall half a metre behind their square.
+  painting(add) {
+    add(block(0.86, 0.68, 0.06), LIGHT_WOOD, [0, 1.62, -0.45]);
+    add(block(0.74, 0.56, 0.02), '#aee3f7', [0, 1.62, -0.415]);
+    add(ball(0.3, 14), OWN, [-0.12, 1.36, -0.41], [0, 0, 0], [0.8, 0.8, 0.03]);
+    add(ball(0.24, 14), OWN_DARK, [0.17, 1.37, -0.405], [0, 0, 0], [0.75, 0.6, 0.03]);
+    add(ball(0.07, 10), '#ffc93c', [0.2, 1.77, -0.405], [0, 0, 0], [1, 1, 0.1]);
+  },
+  clock(add) {
+    add(new THREE.CylinderGeometry(0.33, 0.33, 0.07, 24), OWN, [0, 1.7, -0.45], [Math.PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 24), '#ffffff', [0, 1.7, -0.405], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 12; i++) add(ball(i % 3 ? 0.013 : 0.025, 6), '#5b4636', [Math.sin(i * 0.5236) * 0.22, 1.7 + Math.cos(i * 0.5236) * 0.22, -0.39]);
+    add(block(0.03, 0.19, 0.015), '#5b4636', [0, 1.79, -0.385]);
+    add(block(0.03, 0.14, 0.015), '#5b4636', [0.055, 1.665, -0.385], [0, 0, 1]);
+  },
+  roundRug(add) {
+    for (const [r, color] of [[1.08, OWN_DARK], [0.86, '#fff3dc'], [0.64, OWN], [0.3, '#fff3dc']] as const) add(new THREE.CylinderGeometry(r, r, 0.012, 32), color, [0, 0.03 - r * 0.02, 0]);
+  },
+  longRug(add) {
+    add(block(2.6, 0.012, 1.3), OWN_DARK, [0, 0.006, 0]);
+    add(block(2.3, 0.012, 1.04), '#fff3dc', [0, 0.012, 0]);
+    add(block(2.1, 0.012, 0.84), OWN, [0, 0.018, 0]);
+    for (const x of [-0.6, 0, 0.6]) add(star(0.2), '#fff3dc', [x, 0.026, 0], [-Math.PI / 2, 0, 0]);
+    for (const side of [-1, 1]) for (let i = 0; i < 9; i++) add(block(0.1, 0.01, 0.04), '#fff3dc', [side * 1.34, 0.006, -0.56 + i * 0.14]);
+  },
+  moonLamp(add) {
+    add(tube(0.2, 0.26, 0.12, 16), OWN, [0, 0.06, 0]);
+    add(tube(0.04, 0.05, 0.3, 8), OWN_DARK, [0, 0.25, 0]);
+    for (let i = 0; i < 3; i++) add(star(0.07), '#ffc93c', [Math.sin(i * 2.1) * 0.22, 0.12, Math.cos(i * 2.1) * 0.22]);
+  },
   gnome(add) {
     add(tube(0.12, 0.18, 0.3, 12), '#3a6ea5', [0, 0.17, 0]);
     add(ball(0.13, 12), '#f6cba6', [0, 0.42, 0]);
@@ -180,12 +332,18 @@ const MODELS: Record<DecoKind, (add: Add) => void> = {
 };
 
 /** Lights: where they hang, and how far they shine. */
-const LIGHTS: Partial<Record<DecoKind, { points: Triple[]; reach: number }>> = {
+const LIGHTS: Partial<Record<DecoKind, { points: Triple[]; reach: number; size?: number }>> = {
+  floorLamp: { points: [[0, 1.4, 0]], reach: 3, size: 1.5 },
+  moonLamp: { points: [[0, 0.68, 0]], reach: 3.2, size: 4 },
+  fireplace: { points: [], reach: 3 },
   lantern: { points: [[0, 1.03, 0]], reach: 2.6 },
   stringLights: { points: [-1, -0.67, -0.33, 0, 0.33, 0.67, 1].map((x): Triple => [x, 1.38 + (x / 1.33) ** 2 * 0.42, 0]), reach: 2.8 },
   campfire: { points: [], reach: 3 },
 };
+/** Whether a piece gives light: switches decide for some, and dusk for the rest. Indoors they are always welcome. */
+export const shines = (deco: Decoration, lamps: boolean): boolean => !!LIGHTS[deco.kind] && !deco.off && (DECORATIONS[deco.kind].use === 'switch' || lamps || isIndoors(deco.gx));
 const DROPS = 16;
+const FISH = 3;
 const SWING_TOP = 1.87;
 
 /** How far a used swing leans now. People on it lean along. */
@@ -233,7 +391,10 @@ export class DecorationView {
   private readonly flames: THREE.InstancedMesh;
   private readonly drops: THREE.InstancedMesh;
   private readonly bulbs: THREE.InstancedMesh;
+  private readonly fish: THREE.InstancedMesh;
   private readonly glow: THREE.InstancedMesh;
+  /** Light on the ground ends where the floor of the house ends: left, right and front. */
+  private readonly edges = [new THREE.Plane(new THREE.Vector3(1, 0, 0)), new THREE.Plane(new THREE.Vector3(-1, 0, 0)), new THREE.Plane(new THREE.Vector3(0, 0, -1))];
   private readonly bulbColors = { on: new THREE.Color('#ffe08a'), off: new THREE.Color('#fff6df') };
   private readonly colors = DECO_COLORS.map((color) => new THREE.Color(color));
   private readonly at = new THREE.Object3D();
@@ -260,14 +421,17 @@ export class DecorationView {
     const plain = () => new THREE.MeshBasicMaterial({ vertexColors: true });
     this.flames = instanced(flame.geometry('f'), plain(), MAX_DECORATIONS);
     this.drops = instanced(new Shaper<'d'>().add('d', ball(0.045, 6), '#bdeafc').geometry('d'), plain(), MAX_DECORATIONS * DROPS);
+    const fish = new Shaper<'f'>().add('f', ball(0.075, 10), '#f58220', { size: [1.4, 1, 0.6] }).add('f', cone(0.06, 0.1, 6), '#ffc93c', { at: [-0.13, 0, 0], turn: [0, 0, -Math.PI / 2], size: [1, 1, 0.4] });
+    for (const side of [-1, 1]) fish.add('f', ball(0.014, 6), '#2f2f3a', { at: [0.06, 0.02, side * 0.04] });
+    this.fish = instanced(fish.geometry('f'), plain(), MAX_DECORATIONS * FISH);
     this.bulbs = instanced(ball(0.08, 8), new THREE.MeshBasicMaterial(), MAX_DECORATIONS * 7);
-    this.glow = instanced(glowPools([[0, 0, 1]]), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_DECORATIONS);
-    for (const mesh of [this.flames, this.drops, this.bulbs, this.glow]) mesh.castShadow = false;
+    this.glow = instanced(glowPools([[0, 0, 1]]), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, clippingPlanes: this.edges }), MAX_DECORATIONS);
+    for (const mesh of [this.flames, this.drops, this.bulbs, this.glow, this.fish]) mesh.castShadow = false;
     this.group.add(...this.all());
   }
 
   private all(): THREE.InstancedMesh[] {
-    return [...this.pieces.values(), ...this.ghosts.values(), this.seats, this.flames, this.drops, this.bulbs, this.glow];
+    return [...this.pieces.values(), ...this.ghosts.values(), this.seats, this.flames, this.drops, this.bulbs, this.glow, this.fish];
   }
 
   private put(mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn = 0, lean = 0, size: Triple = [1, 1, 1]): void {
@@ -304,7 +468,12 @@ export class DecorationView {
   }
 
   /** The parts that move or shine. */
-  private lively({ id, kind, gx, gz }: Decoration, turn: number, time: number, lamps: boolean, used: boolean): void {
+  keepLightWithin(x0: number, x1: number, front: number): void {
+    [-x0, x1, front].forEach((constant, i) => (this.edges[i]!.constant = constant));
+  }
+
+  private lively(deco: Decoration, turn: number, time: number, lamps: boolean, used: boolean): void {
+    const { id, kind, gx, gz } = deco;
     if (kind === 'swing') this.put(this.seats, gx, SWING_TOP, gz, turn, used ? swingAngle(time) : Math.sin(time + id) * 0.04);
     if (kind === 'campfire') this.put(this.flames, gx, 0.05, gz, time * 0.7 + id, 0, [1, 0.9 + Math.sin(time * 7 + id) * 0.12 + Math.sin(time * 11) * 0.06, 1]);
     if (kind === 'fountain')
@@ -314,14 +483,23 @@ export class DecorationView {
         const out = 0.1 + age * 0.68;
         this.put(this.drops, gx + Math.sin(a) * out, 1.3 + age * 1.5 - age * age * 2.4, gz + Math.cos(a) * out);
       }
+    if (kind === 'fireplace' && !deco.off) this.put(this.flames, gx, 0.1, gz, turn, 0, [1.25, 0.95 + Math.sin(time * 7 + id) * 0.12 + Math.sin(time * 11) * 0.06, 0.8]);
+    if (kind === 'fishTank')
+      for (let i = 0; i < FISH; i++) {
+        const phase = time * (0.5 + i * 0.13) + id + i * 2.1;
+        const { x, y, z } = this.turned.set(Math.sin(phase) * 0.36, 0.64 + i * 0.13 + Math.sin(phase * 2.3) * 0.03, 0.02 + i * 0.05).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+        this.put(this.fish, gx + x, y, gz + z, turn + (Math.cos(phase) > 0 ? 0 : Math.PI));
+      }
     const light = LIGHTS[kind];
     if (!light) return;
+    const on = shines(deco, lamps);
+    const size = light.size ?? 1;
     for (const point of light.points) {
       const { x, y, z } = this.turned.set(...point).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
-      this.bulbs.setColorAt(this.bulbs.count, lamps ? this.bulbColors.on : this.bulbColors.off);
-      this.put(this.bulbs, gx + x, y, gz + z);
+      this.bulbs.setColorAt(this.bulbs.count, on ? this.bulbColors.on : this.bulbColors.off);
+      this.put(this.bulbs, gx + x, y, gz + z, 0, 0, [size, size, size]);
     }
-    if (lamps) this.put(this.glow, gx, 0, gz, 0, 0, [light.reach, 1, light.reach]);
+    if (on) this.put(this.glow, gx, 0, gz, 0, 0, [light.reach, 1, light.reach]);
   }
 }
 

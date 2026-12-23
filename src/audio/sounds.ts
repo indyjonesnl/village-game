@@ -32,12 +32,19 @@ export const SOUNDS = {
   cluck: [{ wave: 'square', from: 620, to: 880, at: 0, length: 0.07, gain: 0.14 }, { wave: 'square', from: 700, to: 480, at: 0.11, length: 0.12, gain: 0.14 }],
   squeak: [{ wave: 'sine', from: 1100, to: 1500, at: 0, length: 0.08, gain: 0.25 }, { wave: 'sine', from: 1300, to: 1700, at: 0.12, length: 0.09, gain: 0.25 }],
   hum: [{ wave: 'triangle', from: 240, to: 330, at: 0, length: 0.22, gain: 0.4 }, { wave: 'triangle', from: 330, to: 260, at: 0.24, length: 0.3, gain: 0.35 }],
+  door: [{ wave: 'sine', from: 240, to: 160, at: 0, length: 0.1, gain: 0.5 }, { wave: 'triangle', from: 660, at: 0.12, length: 0.2, gain: 0.25 }],
+  click: [{ wave: 'square', from: 900, to: 600, at: 0, length: 0.05, gain: 0.15 }],
+  piano0: tune('triangle', [523, 523, 784, 784, 880, 880, 784], 0.24, 0.5, 0.4),
+  piano1: tune('triangle', [523, 587, 659, 523, 523, 587, 659, 523], 0.24, 0.5, 0.4),
+  piano2: tune('triangle', [659, 587, 523, 587, 659, 659, 659], 0.24, 0.5, 0.4),
   ding: tune('sine', [1568, 2093], 0.12, 0.5, 0.25),
   gift: tune('triangle', [523, 523, 784, 1047], 0.13, 0.35, 0.4),
   arrival: tune('triangle', [392, 523, 659, 784, 659, 784, 1047, 1319], 0.15, 0.5, 0.4),
 } satisfies Record<string, Note[]>;
 
 const VOICES = { chicken: 'cluck', bunny: 'squeak', capybara: 'hum' } as const;
+
+const PIANO = ['piano0', 'piano1', 'piano2'] as const;
 
 export type SoundName = keyof typeof SOUNDS;
 
@@ -64,6 +71,11 @@ export function soundFor(event: GameEvent): SoundName {
     case 'bakeReady': return 'ding';
     case 'bakeTaken': return event.golden ? 'golden' : 'harvest';
     case 'animalPainted': return VOICES[event.kind];
+    case 'wentIn': case 'wentOut': return 'door';
+    case 'switched': return 'click';
+    case 'played': return PIANO[event.tune % PIANO.length]!;
+    case 'hugged': return 'hum';
+    case 'restyled': return event.bought ? 'buy' : 'open';
     case 'giftPiece': return 'gift';
     case 'petted': case 'fed': case 'animalBought': case 'animalComes': case 'animalStays': return VOICES[event.kind];
     case 'animalReturned': return 'back';

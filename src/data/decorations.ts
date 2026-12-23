@@ -15,6 +15,12 @@ export interface DecoInfo {
   /** Solid pieces cannot be walked through. */
   solid: boolean;
   seats?: Seat[];
+  /** Rugs lie under everything else and pictures hang above it; most things simply stand. */
+  layer?: 'floor' | 'wall';
+  /** Sold from the catalogue in the house instead of the cart. */
+  home?: true;
+  /** What do does with it. */
+  use?: 'switch' | 'play' | 'hug' | 'sleep';
 }
 
 const BENCH_SEATS: Seat[] = [{ x: -0.34, z: 0.02, height: 0.42, turn: 0 }, { x: 0.34, z: 0.02, height: 0.42, turn: 0 }];
@@ -36,14 +42,34 @@ export const DECORATIONS: Record<DecoKind, DecoInfo> = {
   snowman: { price: 50, half: [0.35, 0.35], solid: true },
   trough: { price: 40, half: [0.7, 0.3], solid: true },
   hutch: { price: 80, half: [0.7, 0.55], solid: true },
+  chair: { price: 20, half: [0.4, 0.4], solid: true, home: true, seats: [{ x: 0, z: 0.04, height: 0.45, turn: 0 }] },
+  sofa: { price: 80, half: [0.95, 0.45], solid: true, home: true, seats: [{ x: -0.38, z: 0.08, height: 0.42, turn: 0 }, { x: 0.38, z: 0.08, height: 0.42, turn: 0 }] },
+  beanbag: { price: 30, half: [0.45, 0.45], solid: true, home: true, seats: [{ x: 0, z: 0.08, height: 0.32, turn: 0 }] },
+  cosyBed: { price: 60, half: [0.5, 0.95], solid: true, home: true, use: 'sleep' },
+  table: { price: 40, half: [0.7, 0.45], solid: true, home: true },
+  bookcase: { price: 60, half: [0.7, 0.3], solid: true, home: true },
+  toyChest: { price: 30, half: [0.5, 0.35], solid: true, home: true },
+  floorLamp: { price: 30, half: [0.25, 0.25], solid: true, home: true, use: 'switch' },
+  fireplace: { price: 120, half: [0.8, 0.4], solid: true, home: true, use: 'switch' },
+  piano: { price: 150, half: [0.85, 0.45], solid: true, home: true, use: 'play' },
+  musicPlayer: { price: 60, half: [0.4, 0.3], solid: true, home: true, use: 'switch' },
+  fishTank: { price: 80, half: [0.6, 0.3], solid: true, home: true },
+  teddy: { price: 40, half: [0.4, 0.4], solid: true, home: true, use: 'hug' },
+  painting: { price: 20, half: [0.45, 0.3], solid: false, home: true, layer: 'wall' },
+  clock: { price: 15, half: [0.45, 0.3], solid: false, home: true, layer: 'wall' },
+  roundRug: { price: 30, half: [1.1, 1.1], solid: false, home: true, layer: 'floor' },
+  longRug: { price: 40, half: [1.4, 0.7], solid: false, home: true, layer: 'floor' },
+  moonLamp: { price: 0, half: [0.35, 0.35], solid: true, home: true, use: 'switch' },
   gnome: { price: 0, half: [0.25, 0.25], solid: true },
   goldenCapybara: { price: 0, half: [0.45, 0.6], solid: true },
 };
 export const DECO_KINDS = Object.keys(DECORATIONS) as DecoKind[];
 /** The rest are presents. */
 export const SHOP_DECOS = DECO_KINDS.filter((kind) => DECORATIONS[kind].price > 0);
+export const GARDEN_SHOP = SHOP_DECOS.filter((kind) => !DECORATIONS[kind].home);
+export const HOME_SHOP = SHOP_DECOS.filter((kind) => DECORATIONS[kind].home);
 export const DECO_COLORS = ['#e4572e', '#ffc93c', '#5fb548', '#4cc9f0', '#8f6fc4', '#ff8fab'];
-export const MAX_DECORATIONS = 150;
+export const MAX_DECORATIONS = 200;
 
 /** What a cosier village brings, by the number of hearts. */
 export const COSY_PRESENTS: { hearts: number; hat?: GiftHat; piece?: DecoKind }[] = [
@@ -51,4 +77,7 @@ export const COSY_PRESENTS: { hearts: number; hat?: GiftHat; piece?: DecoKind }[
   { hearts: 7, piece: 'gnome' },
   { hearts: 11, hat: 'butterflyHat' },
   { hearts: 16, piece: 'goldenCapybara' },
+  { hearts: 20, hat: 'nightCap' },
+  { hearts: 26, piece: 'moonLamp' },
+  { hearts: 33, hat: 'houseHat' },
 ];

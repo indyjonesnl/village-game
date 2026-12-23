@@ -18,7 +18,7 @@ import { AnimalStoreScreen } from './ui/animalStore';
 import type { IconName } from './ui/icons';
 import { BakeryScreen } from './ui/bakery';
 import { FriendCard } from './ui/friend';
-import { DecoBoxScreen, DecoCard, DecoCartScreen } from './ui/decorating';
+import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './ui/decorating';
 import { CharacterScreen } from './ui/characters';
 import { ControlsScreen } from './ui/controls';
 import { el, picture } from './ui/dom';
@@ -52,7 +52,7 @@ const SLOTS: Slot[] = [0, 1];
 const HELP_ICONS: Record<FriendId, IconName[]> = {
   shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'],
 };
-const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken']);
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled']);
 
 /** One player's part of the screen: what they see, and the menu they have open. */
 class Half {
@@ -411,6 +411,7 @@ export class App {
     for (const event of events) {
       if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
       if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
+      if (event.type === 'wentIn' || event.type === 'wentOut') this.halves.get(event.slot)?.hud.fade();
       if (event.type === 'giftPiece') this.halves.forEach((half) => half.hud.showCard(['present', event.kind], 'newPiece'));
       if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard([event.id === 'baker' ? 'bakery' : 'home', 'heart'], 'newFriend'));
       if (event.type === 'friendsHelped') this.halves.forEach((half) => half.hud.showCard(['heart', ...event.helps], 'friendsHelped'));
@@ -437,6 +438,7 @@ export class App {
       if (event.menu === 'deco') half?.open(new DecoCard(world, send, event.slot, event.deco, back));
       if (event.menu === 'animal') half?.open(new AnimalCard(world, send, event.slot, event.animal, back));
       if (event.menu === 'bakery') half?.open(new BakeryScreen(world, send, event.slot, back));
+      if (event.menu === 'catalog') half?.open(new CatalogScreen(world, send, event.slot, event.room, back));
       if (event.menu === 'friend') half?.open(new FriendCard(world, send, event.slot, event.villager, this.options.portraits, back));
       if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot, back));
       if (event.menu === 'wardrobe') this.openWardrobe(event.slot);

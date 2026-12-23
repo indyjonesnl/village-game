@@ -19,11 +19,13 @@ const PLACES: Record<IdeaId, { x: number; y: number }> = {
   seedBag: { x: 3, y: 1 },
   sprinkler: { x: 4, y: 1 },
   bakery: { x: 4, y: 0 },
-  sunflower: { x: 0.5, y: 2 },
-  bigCan: { x: 3.5, y: 2 },
+  leftRoom: { x: 0, y: 2 },
+  sunflower: { x: 1, y: 2 },
+  bigCan: { x: 3, y: 2 },
+  rightRoom: { x: 4, y: 2 },
 };
 const BACK_PLACE = { x: 2, y: 2 };
-const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin', hearts: 'heart' };
+const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin', hearts: 'talk', cosy: 'decoBox' };
 
 export class IdeaTreeScreen implements Screen {
   readonly el: HTMLElement;
@@ -80,6 +82,8 @@ export class IdeaTreeScreen implements Screen {
       el('span', world.coins >= idea.coins ? 'number good' : 'number', String(idea.coins)),
       // Children save their fruit for an idea unless this says that picking is what counts.
       ...(idea.deed.startsWith('harvest') ? [el('span', 'label', TEXT.pickedSoFar)] : []),
+      ...(idea.deed === 'hearts' ? [el('span', 'label', TEXT.heartsFromFriends)] : []),
+      ...(idea.deed === 'cosy' ? [el('span', 'label', TEXT.heartsFromDeco)] : []),
     );
   }
 

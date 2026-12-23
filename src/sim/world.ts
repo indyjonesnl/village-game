@@ -1,8 +1,9 @@
 import { DECO_KINDS } from '../data/decorations';
 import { FRIEND_IDS } from '../data/friends';
+import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { HOUR } from './time';
-import type { Friend, Tile, World } from './types';
+import type { Friend, Home, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -29,6 +30,7 @@ export const fieldFor = (ideas: readonly unknown[]): Tile[] => [
   ...FIELD_IDEAS.filter((id) => ideas.includes(id)).flatMap((id) => FIELD_PARTS[id]()),
 ];
 
+export const newHome = (): Home => ({ walls: [0], floors: [0], rooms: ROOMS.map(() => ({ wall: 0, floor: 0 })) });
 export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false, wish: null });
 
 export function createWorld(seed: number): World {
@@ -58,7 +60,7 @@ export function createWorld(seed: number): World {
       wool: { normal: 0, golden: 0 },
     },
     tiles: fieldFor([]),
-    deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0 },
+    deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0, cosy: 0 },
     ideas: [],
     goldenSeen: false,
     arrival: 'none',
@@ -74,6 +76,7 @@ export function createWorld(seed: number): World {
       waitTicks: 0,
       seat: null,
       chat: 0,
+      guest: 0,
     })),
     animals: [],
     fences: [],
@@ -84,5 +87,6 @@ export function createWorld(seed: number): World {
     cosy: [],
     friends: Object.fromEntries(FRIEND_IDS.map((id) => [id, newFriend()])) as World['friends'],
     oven: [],
+    home: newHome(),
   };
 }

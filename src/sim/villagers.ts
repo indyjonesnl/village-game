@@ -3,9 +3,12 @@ import { DECORATIONS } from '../data/decorations';
 import { freeSeat, seatPlace } from './decorations';
 import { basketCount } from './economy';
 import { canWater, isRipe } from './farming';
-import { covers } from './ground';
+import { heartsOf } from './friends';
+import { covers, solidAt } from './ground';
+import { ENTRANCE, isIndoors, wayThrough } from './house';
 import { canBuyIdea } from './ideas';
 import { isFree } from './movement';
+import { DOORMAT, VISIT_HEARTS } from '../data/house';
 import { IDEAS } from '../data/ideas';
 import { nextRandom } from './rng';
 import { STEPS_PER_SECOND } from './time';
@@ -123,8 +126,56 @@ function moveVillager(world: World, v: Villager): void {
   if (work !== undefined && spot.next.includes(work)) v.spot = work;
 }
 
+const VISIT_TICKS = 90 * STEPS_PER_SECOND;
+/** Children outside who are nearer than this would see a villager vanish. */
+const SIGHT = 13;
+const LIVING_ROOM = { x: 100, z: 1 };
+/** Where visitors leave the house again. */
+const HOME_SPOT = 8;
+
+/** Now and then a good friend drops by while a child is at home. */
+function invite(world: World): void {
+  if (world.tick % (10 * STEPS_PER_SECOND) !== 0 || world.villagers.some((v) => v.guest > 0)) return;
+  if (!world.players.some((p) => isIndoors(p.x)) || nextRandom(world) > 0.2) return;
+  const friends = world.villagers.filter((v) => heartsOf(world, v.id) >= VISIT_HEARTS && !v.seat && !world.players.some((p) => Math.hypot(p.x - v.x, p.z - v.z) < SIGHT));
+  const v = friends[Math.floor(nextRandom(world) * friends.length)];
+  if (!v) return;
+  Object.assign(v, { ...ENTRANCE, facing: Math.PI, guest: VISIT_TICKS, waitTicks: 0 });
+  const seats = world.decorations.filter((d) => isIndoors(d.gx) && freeSeat(world, d, v));
+  if (seats.length > 0) v.seat = freeSeat(world, seats[Math.floor(nextRandom(world) * seats.length)]!, v);
+}
+
+function visit(world: World, v: Villager): void {
+  const leave = () => Object.assign(v, { x: SPOTS[HOME_SPOT]!.x, z: SPOTS[HOME_SPOT]!.z, spot: HOME_SPOT, facing: 0, seat: null, guest: 0, waitTicks: 0 });
+  // Nobody sees the way out when nobody is home.
+  if (!world.players.some((p) => isIndoors(p.x))) return void leave();
+  if (v.guest > 1) v.guest--;
+  const going = v.guest === 1;
+  const seat = !going && v.seat ? seatPlace(world, v.seat) : null;
+  if (!seat) v.seat = null;
+  const goal = seat ?? (going ? DOORMAT : LIVING_ROOM);
+  const child = world.players.find((p) => Math.hypot(p.x - v.x, p.z - v.z) < 1.5);
+  const there = v.x === goal.x && v.z === goal.z;
+  if (there && going) return void leave();
+  if (child && !going && !(there && seat)) {
+    v.facing = Math.atan2(child.x - v.x, child.z - v.z);
+    return;
+  }
+  if (there) {
+    if (seat) v.facing = seat.facing;
+    return;
+  }
+  const next = wayThrough(world, v, goal, (x, z) => solidAt(world, x, z, 0.2));
+  const distance = Math.hypot(next.x - v.x, next.z - v.z);
+  if (distance <= STROLL) return void Object.assign(v, { x: next.x, z: next.z });
+  v.facing = Math.atan2(next.x - v.x, next.z - v.z);
+  v.x += ((next.x - v.x) / distance) * STROLL;
+  v.z += ((next.z - v.z) / distance) * STROLL;
+}
+
 export function moveVillagers(world: World): void {
-  for (const villager of world.villagers) moveVillager(world, villager);
+  invite(world);
+  for (const villager of world.villagers) (villager.guest > 0 ? visit : moveVillager)(world, villager);
 }
 
 const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PLACES.bakery, spot: BAKERY_SPOT } };
@@ -132,11 +183,11 @@ const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PL
 /** Someone new steps outside, with everybody around to say hello. */
 export function welcome(world: World, id: keyof typeof NEW_HOME): void {
   const { at: { x, z }, spot } = NEW_HOME[id];
-  world.villagers.push({ id, x, z, facing: 0, spot, waitTicks: 0, seat: null, chat: 0 });
+  world.villagers.push({ id, x, z, facing: 0, spot, waitTicks: 0, seat: null, chat: 0, guest: 0 });
   world.villagers.forEach((villager, i) => {
     villager.waitTicks = PARTY_TICKS;
     if (villager.id === id) return;
     const side = (i - 1) * 1.5;
-    Object.assign(villager, { x: x + side, z: z + 1.8, spot, seat: null, facing: Math.atan2(-side, -1.8) });
+    Object.assign(villager, { x: x + side, z: z + 1.8, spot, seat: null, guest: 0, facing: Math.atan2(-side, -1.8) });
   });
 }

@@ -2,7 +2,8 @@ import { ANIMAL_COLORS, ANIMAL_NAMES, ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } fr
 import { type Point, TILE, tileCenter } from '../data/layout';
 import { storeOpen } from './economy';
 import { solidAt } from './ground';
-import { isFree, moveCircle } from './movement';
+import { ENTRANCE, free, isIndoors, move } from './house';
+import { moveCircle } from './movement';
 import { playerAt } from './players';
 import { nextRandom } from './rng';
 import { HOUR, MORNING, STEPS_PER_SECOND } from './time';
@@ -22,7 +23,7 @@ export const animalById = (world: World, id: number): Animal | undefined => worl
 
 /** Whether an animal can stand here by itself: not in a fence, on the field or in a building. */
 export const animalFree = (world: World, x: number, z: number): boolean =>
-  isFree(x, z, RADIUS) &&
+  free(world, x, z, RADIUS) &&
   !solidAt(world, x, z, RADIUS - 0.05) &&
   !world.fences.some((f) => Math.abs(f.gx - x) < FENCE_REACH && Math.abs(f.gz - z) < FENCE_REACH) &&
   !world.tiles.some((tile) => {
@@ -37,7 +38,7 @@ function freeNear(world: World, x: number, z: number): Point {
       const at = { x: x + Math.sin((i * Math.PI) / 8) * r, z: z + Math.cos((i * Math.PI) / 8) * r };
       if (animalFree(world, at.x, at.z)) return at;
     }
-  return { x: 0, z: 20 };
+  return isIndoors(x) ? ENTRANCE : { x: 0, z: 20 };
 }
 
 function settle(world: World, a: Animal, near: Point): void {
@@ -91,14 +92,14 @@ function walkAlong(world: World, a: Animal, player: Player): void {
   const dz = player.z - a.z;
   const distance = Math.hypot(dx, dz);
   if (distance > LOST_DISTANCE) {
-    Object.assign(a, moveCircle(player.x, player.z, 0, 0, RADIUS));
+    Object.assign(a, move(world, player.x, player.z, 0, 0, RADIUS));
     return;
   }
   if (distance > 0.1) a.facing = Math.atan2(dx, dz);
   const gap = 1.2 + place * 0.6;
   if (distance <= gap) return;
   const speed = Math.min(distance - gap, (distance > gap + 1.5 ? 5.5 : 3.8) / STEPS_PER_SECOND);
-  Object.assign(a, moveCircle(a.x, a.z, (dx / distance) * speed, (dz / distance) * speed, RADIUS));
+  Object.assign(a, move(world, a.x, a.z, (dx / distance) * speed, (dz / distance) * speed, RADIUS));
 }
 
 function chooseGoal(world: World, a: Animal): void {

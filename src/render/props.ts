@@ -128,10 +128,12 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   pumpkin: [0, 4.05, 0.95],
   watermelon: [1.05, 3.85, 0.85],
   bakery: [-1.95, 2.4, 0.75],
+  leftRoom: [-2.15, 3.0, 0.3],
+  rightRoom: [2.15, 3.0, 0.3],
 };
 const BLOSSOM_COLORS: Record<IdeaId, string> = {
   sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b', wideField: '#b3743c', hugeField: '#95592b',
-  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a',
+  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a', leftRoom: '#6fb7ff', rightRoom: '#ff8fd0',
 };
 
 function ideaTreeMesh(): THREE.Mesh {
@@ -147,22 +149,8 @@ function ideaTreeMesh(): THREE.Mesh {
 
 function furniture(): THREE.Mesh {
   const s = new Shaper<'f'>();
-  const { bed, wardrobe, crate } = PLACES;
+  const { crate } = PLACES;
   const at = (p: { x: number; z: number }, x: number, y: number, z: number): Triple => [p.x + x, y, p.z + z];
-  s.add('f', block(1.2, 0.3, 1.8), WOOD, { at: at(bed, 0, 0.2, 0) });
-  s.add('f', block(1.1, 0.2, 1.7), '#ffffff', { at: at(bed, 0, 0.42, 0) });
-  s.add('f', block(1.14, 0.12, 1.1), '#4cc9f0', { at: at(bed, 0, 0.5, 0.31) });
-  for (let i = 0; i < 6; i++) s.add('f', ball(0.07, 8), '#ffd93d', { at: at(bed, -0.35 + (i % 3) * 0.35, 0.55, 0.1 + Math.floor(i / 3) * 0.4), size: [1, 0.3, 1] });
-  s.add('f', block(0.7, 0.14, 0.38), '#fff3dc', { at: at(bed, 0, 0.56, -0.58) });
-  s.add('f', block(1.2, 0.95, 0.12), WOOD, { at: at(bed, 0, 0.48, -0.92) });
-
-  s.add('f', block(1.2, 1.7, 0.55), '#d95d8a', { at: at(wardrobe, 0, 0.9, 0) });
-  s.add('f', block(1.35, 0.12, 0.68), '#a83f66', { at: at(wardrobe, 0, 1.8, 0) });
-  s.add('f', block(0.04, 1.5, 0.02), '#a83f66', { at: at(wardrobe, 0, 0.9, 0.29) });
-  s.add('f', block(0.42, 1.2, 0.03), '#bfe9f5', { at: at(wardrobe, 0.3, 0.95, 0.28) });
-  for (const x of [-0.08, 0.07]) s.add('f', ball(0.04, 8), '#ffc93c', { at: at(wardrobe, x, 0.9, 0.31) });
-  s.add('f', star(0.17), '#ffc93c', { at: at(wardrobe, -0.3, 1.05, 0.28) });
-
   for (const [y, w] of [[0.12, 1.1], [0.36, 1.1], [0.6, 1.1]] as const) {
     s.add('f', block(w, 0.18, 0.08), WOOD, { at: at(crate, 0, y, 0.4) });
     s.add('f', block(w, 0.18, 0.08), WOOD, { at: at(crate, 0, y, -0.4) });

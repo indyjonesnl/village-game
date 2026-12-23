@@ -3,7 +3,8 @@ import { PLACES, type Point } from '../data/layout';
 import { SHOP_ORDER, stockOf } from './economy';
 import { fenceAt } from './fences';
 import { covers } from './ground';
-import { isFree, moveCircle, PLAYER_RADIUS } from './movement';
+import { free, move } from './house';
+import { PLAYER_RADIUS } from './movement';
 import { STEPS_PER_SECOND } from './time';
 import type { Avatar, Held, Player, Slot, World } from './types';
 
@@ -25,7 +26,7 @@ export function saveAvatar(world: World, avatar: Avatar): boolean {
 export function join(world: World, slot: Slot, avatar: Avatar): void {
   if (playerAt(world, slot) || world.players.some((p) => p.avatarId === avatar.id) || !saveAvatar(world, avatar)) return;
   const spawn = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
-  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, moving: false });
+  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, moving: false });
 }
 
 const PUSH_TICKS = 8;
@@ -40,7 +41,7 @@ function besideDecorations(world: World, player: Player, to: Point): Point {
     return to;
   }
   const slides = [{ x: to.x, z: player.z }, { x: player.x, z: to.z }];
-  const slide = slides.find((s) => Math.hypot(s.x - player.x, s.z - player.z) > 0.06 && !bumps(s) && isFree(s.x, s.z, PLAYER_RADIUS));
+  const slide = slides.find((s) => Math.hypot(s.x - player.x, s.z - player.z) > 0.06 && !bumps(s) && free(world, s.x, s.z, PLAYER_RADIUS));
   if (slide) return slide;
   if (++player.pushTicks < PUSH_TICKS) return { x: player.x, z: player.z };
   player.pushTicks = 0;
@@ -52,7 +53,7 @@ export function walk(world: World, player: Player, x: number, z: number): void {
   const length = Math.hypot(x, z);
   if (length === 0) return;
   const speed = WALK_SPEED / STEPS_PER_SECOND / Math.max(1, length);
-  const to = moveCircle(player.x, player.z, x * speed, z * speed, PLAYER_RADIUS);
+  const to = move(world, player.x, player.z, x * speed, z * speed, PLAYER_RADIUS);
   player.seat = null;
   Object.assign(player, player.hopTicks > 0 ? to : besideDecorations(world, player, to));
   player.facing = Math.atan2(x, z);

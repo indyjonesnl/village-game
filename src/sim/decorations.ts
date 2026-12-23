@@ -1,14 +1,31 @@
 import { COSY_PRESENTS, DECORATIONS, MAX_DECORATIONS, SHOP_DECOS } from '../data/decorations';
+import { BED, DOORMAT, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, WARDROBE } from '../data/house';
 import type { Point } from '../data/layout';
 import { covers, halfSize, isGrass } from './ground';
+import { isIndoors, roomOpen } from './house';
 import type { Decoration, DecoKind, Player, SeatRef, World } from './types';
 
 const QUARTER = Math.PI / 2;
+/** Pictures belong to the squares along the back wall. */
+const WALL_ROW = Math.ceil(ROOM_BACK);
+/** Places in the house where children need to stand, and how much room they need. */
+const IN_FRONT: [x: number, z: number, room: number][] = [
+  [DOORMAT.x, DOORMAT.z, 0.55],
+  [DOORMAT.x, DOORMAT.z - 1, 0.4],
+  [WARDROBE.x, WARDROBE.z + 0.9, 0.35],
+  [BED.x + 1, BED.z + 0.4, 0.3],
+  ...ROOMS.map(({ catalog }): [number, number, number] => [catalog.x, catalog.z + 0.9, 0.35]),
+  ...DOORWAYS.map(({ x }): [number, number, number] => [x, DOORWAY_Z, 0.9]),
+];
+
+export const layerOf = (kind: DecoKind): 'floor' | 'stand' | 'wall' => DECORATIONS[kind].layer ?? 'stand';
 
 export const decoById = (world: World, id: number): Decoration | undefined => world.decorations.find((d) => d.id === id);
 
 /** Where a piece would go: in front of the player, and looking at them. */
 export function decoSpot(player: Player, kind: DecoKind): { gx: number; gz: number; turn: number } {
+  // Pictures jump to the wall when the child looks at it from nearby.
+  if (layerOf(kind) === 'wall' && isIndoors(player.x) && player.z < 0.8 && Math.cos(player.facing) < -0.5) return { gx: Math.round(player.x), gz: WALL_ROW, turn: 0 };
   const turn = (((Math.round((player.facing + Math.PI) / QUARTER) % 4) + 4) % 4);
   const reach = Math.max(1.1, DECORATIONS[kind].half[1] + 0.85);
   return { gx: Math.round(player.x + Math.sin(player.facing) * reach) + 0, gz: Math.round(player.z + Math.cos(player.facing) * reach) + 0, turn };
@@ -20,13 +37,31 @@ export function onGrass(kind: DecoKind, gx: number, gz: number, turn: number): b
   return [-1, 0, 1].every((x) => [-1, 0, 1].every((z) => isGrass(gx + x * w, gz + z * d)));
 }
 
+const inside = (x0: number, x1: number, x: number, w: number) => x - w >= x0 - 0.01 && x + w <= x1 + 0.01;
+const gapTo = (x: number, z: number, { gx, gz }: { gx: number; gz: number }, [w, d]: [number, number]) => Math.hypot(Math.max(0, Math.abs(x - gx) - w), Math.max(0, Math.abs(z - gz) - d));
+
+/** Whether a piece may be here at all, whatever else already is. */
+export function fits(world: World, kind: DecoKind, gx: number, gz: number, turn: number): boolean {
+  const layer = layerOf(kind);
+  if (!isIndoors(gx)) return layer !== 'wall' && onGrass(kind, gx, gz, turn);
+  const [w, d] = halfSize({ kind, turn });
+  const room = ROOMS.find((r, i) => inside(r.x0, r.x1, gx, w) && roomOpen(world, i));
+  if (!room) return false;
+  if (layer === 'wall') return gz === WALL_ROW && turn === 0 && Math.abs(gx - room.pane) >= 1 && Math.abs(gx - WARDROBE.x) >= w + WARDROBE.w / 2;
+  if (!inside(ROOM_BACK, ROOM_FRONT, gz, d)) return false;
+  if (layer === 'floor') return true;
+  if (FIXED.some((f) => Math.abs(f.x - gx) < f.w / 2 + w && Math.abs(f.z - gz) < f.d / 2 + d)) return false;
+  return IN_FRONT.every(([x, z, space]) => gapTo(x, z, { gx, gz }, [w, d]) > space);
+}
+
 export function canDecorate(world: World, kind: DecoKind, gx: number, gz: number, turn: number): boolean {
-  if (world.decorations.length >= MAX_DECORATIONS || !onGrass(kind, gx, gz, turn)) return false;
+  if (world.decorations.length >= MAX_DECORATIONS || !fits(world, kind, gx, gz, turn)) return false;
   const [w, d] = halfSize({ kind, turn });
   const near = (x: number, z: number, margin: number) => Math.abs(x - gx) < w + margin && Math.abs(z - gz) < d + margin;
   if (world.fences.some((f) => near(f.gx, f.gz, 0.4))) return false;
   if (DECORATIONS[kind].solid && world.animals.some((a) => a.follow === null && near(a.x, a.z, 0.35))) return false;
   return world.decorations.every((other) => {
+    if (layerOf(other.kind) !== layerOf(kind)) return true;
     const [ow, od] = halfSize(other);
     return Math.abs(other.gx - gx) >= w + ow - 0.05 || Math.abs(other.gz - gz) >= d + od - 0.05;
   });
@@ -36,7 +71,13 @@ export function canDecorate(world: World, kind: DecoKind, gx: number, gz: number
 export function decoAhead(world: World, player: Player): Decoration | undefined {
   const x = player.x + Math.sin(player.facing) * 0.8;
   const z = player.z + Math.cos(player.facing) * 0.8;
-  return world.decorations.find((d) => covers(d, x, z)) ?? world.decorations.find((d) => covers(d, x, z, 0.3));
+  // What stands on a rug or below a picture is nearest at hand.
+  for (const layer of ['stand', 'wall', 'floor'] as const) {
+    const pieces = world.decorations.filter((d) => layerOf(d.kind) === layer);
+    const found = pieces.find((d) => covers(d, x, z)) ?? pieces.find((d) => covers(d, x, z, 0.3));
+    if (found) return found;
+  }
+  return undefined;
 }
 
 export function buyDeco(world: World, player: Player, kind: DecoKind): boolean {
@@ -77,6 +118,7 @@ export function takeDeco(world: World, player: Player, deco: Decoration): void {
 export function growCosy(world: World, kind: DecoKind): { hearts: number; present: (typeof COSY_PRESENTS)[number] | undefined } | null {
   if (!SHOP_DECOS.includes(kind) || world.cosy.includes(kind)) return null;
   world.cosy.push(kind);
+  world.deeds.cosy = world.cosy.length;
   const hearts = world.cosy.length;
   const present = COSY_PRESENTS.find((p) => p.hearts === hearts);
   if (present?.piece) world.decoBox[present.piece]++;

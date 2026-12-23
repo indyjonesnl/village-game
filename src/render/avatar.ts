@@ -155,6 +155,20 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
       for (let i = 0; i < 6; i++) put(ball(0.15, 10), WHITE, [Math.sin(i * 1.047) * 0.17, y + 0.3, Math.cos(i * 1.047) * 0.17]);
       put(ball(0.18, 10), WHITE, [0, y + 0.36, 0]);
       break;
+    case 'nightCap':
+      cap('#5b6db0');
+      put(ring(0.27, 0.05), WHITE, [0, y + 0.06, 0], [Math.PI / 2, 0, 0]);
+      put(cone(0.2, 0.42), '#5b6db0', [0.12, y + 0.3, -0.05], [-0.2, 0, -0.7]);
+      put(ball(0.075, 8), WHITE, [0.31, y + 0.42, -0.09]);
+      put(star(0.07), GOLD, [0, y + 0.16, 0.25]);
+      break;
+    case 'houseHat':
+      put(block(0.34, 0.26, 0.3), '#fff0d2', [0, y + 0.24, 0]);
+      put(cone(0.33, 0.24, 4), '#e4572e', [0, y + 0.49, 0], [0, Math.PI / 4, 0]);
+      put(block(0.09, 0.15, 0.02), '#2a9d8f', [0, y + 0.19, 0.155]);
+      for (const side of [-1, 1]) put(block(0.06, 0.06, 0.02), '#9fe0ff', [side * 0.11, y + 0.27, 0.155]);
+      put(block(0.06, 0.14, 0.06), '#c96f4a', [0.13, y + 0.52, -0.04]);
+      break;
     case 'partyHat':
       put(cone(0.2, 0.42), '#ff8fab', [0, y + 0.36, 0]);
       for (const [r, up] of [[0.16, 0.25], [0.1, 0.38]] as const) put(ring(r, 0.018), GOLD, [0, y + up, 0], [Math.PI / 2, 0, 0]);

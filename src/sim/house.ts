@@ -1,0 +1,74 @@
+import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, INDOOR_X, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
+import type { Point } from '../data/layout';
+import { isFree, moveCircle } from './movement';
+import type { World } from './types';
+
+const TOUCH = 1e-6;
+
+export const isIndoors = (x: number): boolean => x > INDOOR_X;
+export const roomOpen = (world: World, room: number): boolean => {
+  const found = ROOMS[room];
+  return !!found && (found.idea === null || world.ideas.includes(found.idea));
+};
+
+/** Whether a circle fits here, inside the walls and clear of what belongs to the house. */
+function houseFree(world: World, x: number, z: number, radius: number): boolean {
+  const r = radius - TOUCH;
+  if (FIXED.some((f) => Math.abs(f.x - x) < f.w / 2 + r && Math.abs(f.z - z) < f.d / 2 + r)) return false;
+  if (ROOMS.some((room, i) => x >= room.x0 + r && x <= room.x1 - r && z >= ROOM_BACK + r && z <= ROOM_FRONT - r && roomOpen(world, i))) return true;
+  return DOORWAYS.some((door) => Math.abs(door.x - x) <= radius + TOUCH && Math.abs(z - DOORWAY_Z) <= DOORWAY_HALF - r && roomOpen(world, door.room));
+}
+
+/** Whether a circle can be here, in the village or in the house. */
+export const free = (world: World, x: number, z: number, radius: number): boolean => (isIndoors(x) ? houseFree(world, x, z, radius) : isFree(x, z, radius));
+
+/** Moves a circle, sliding along whatever it touches. */
+export function move(world: World, x: number, z: number, dx: number, dz: number, radius: number): Point {
+  if (!isIndoors(x)) return moveCircle(x, z, dx, dz, radius);
+  for (const [mx, mz] of [[dx, dz], [dx / 2, dz / 2], [dx, 0], [0, dz]] as const) if (houseFree(world, x + mx, z + mz, radius)) return { x: x + mx, z: z + mz };
+  return { x, z };
+}
+
+/** Pays once for a wallpaper or floor; after that it can go in any room, any time. */
+export function restyle(world: World, room: number, part: 'wall' | 'floor', style: number): 'bought' | 'changed' | null {
+  const info = STYLES[part][style];
+  if (!info || !roomOpen(world, room)) return null;
+  const owned = part === 'wall' ? world.home.walls : world.home.floors;
+  const known = owned.includes(style);
+  if (!known) {
+    if (world.coins < info.price) return null;
+    world.coins -= info.price;
+    owned.push(style);
+  }
+  world.home.rooms[room]![part] = style;
+  return known ? 'changed' : 'bought';
+}
+
+/** The next point on the way to a goal in the house, around solid things where possible. */
+export function wayThrough(world: World, from: Point, to: Point, blocked: (x: number, z: number) => boolean): Point {
+  const key = (x: number, z: number) => x * 100 + z;
+  const start = { x: Math.round(from.x), z: Math.round(from.z) };
+  const goal = { x: Math.round(to.x), z: Math.round(to.z) };
+  if (start.x === goal.x && start.z === goal.z) return to;
+  // Searched backwards, so the first step that reaches the start is the one to take.
+  const seen = new Set([key(goal.x, goal.z)]);
+  const queue = [goal];
+  for (let at = queue.shift(); at; at = queue.shift())
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const next = { x: at.x + dx, z: at.z + dz };
+      if (seen.has(key(next.x, next.z))) continue;
+      const crossing = DOORWAYS.some((d) => Math.min(at.x, next.x) < d.x && Math.max(at.x, next.x) > d.x);
+      if (crossing && at.z !== DOORWAY_Z) continue;
+      if (next.x === start.x && next.z === start.z) return at === goal ? to : at;
+      if (!houseFree(world, next.x, next.z, 0.3) || blocked(next.x, next.z)) continue;
+      seen.add(key(next.x, next.z));
+      queue.push(next);
+    }
+  return to;
+}
+
+export const ENTRANCE: Point = { x: DOORMAT.x, z: DOORMAT.z - 1.3 };
+
+/** Whether someone hears a music player that is on. */
+export const musicNear = (world: World): boolean =>
+  world.decorations.some((d) => d.kind === 'musicPlayer' && !d.off && world.players.some((p) => Math.hypot(p.x - d.gx, p.z - d.gz) < 12));

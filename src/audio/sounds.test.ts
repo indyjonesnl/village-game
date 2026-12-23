@@ -21,6 +21,8 @@ const EVENTS: GameEvent[] = [
   { type: 'gifted', slot: 0, villager: 'child', favourite: true }, { type: 'wishGranted', slot: 0, villager: 'child', coins: 5, present: 'bench' }, { type: 'heart', villager: 'child', hearts: 1 },
   { type: 'friendsHelped', helps: ['can'] }, { type: 'baking', slot: 0, id: 'bread' }, { type: 'bakeReady', id: 'bread' }, { type: 'bakeTaken', slot: 0, items: ['bread'], golden: false },
   { type: 'animalPainted', slot: 0, animal: 1, kind: 'bunny' },
+  { type: 'wentIn', slot: 0 }, { type: 'wentOut', slot: 0 }, { type: 'switched', slot: 0, deco: 1, kind: 'floorLamp', on: true }, { type: 'played', slot: 0, x: 0, z: 0, tune: 2 }, { type: 'hugged', slot: 0, x: 0, z: 0 },
+  { type: 'restyled', slot: 0, room: 0, part: 'wall', bought: true },
   { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
 ];
 

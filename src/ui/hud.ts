@@ -1,4 +1,6 @@
 import { TEXT, type TextKey } from '../data/en';
+import { DECORATIONS } from '../data/decorations';
+import { DOORMAT, ROOMS } from '../data/house';
 import { PLACES, tileCenter } from '../data/layout';
 import type { DeviceId } from '../input/device';
 import type { SaveStatus } from '../save/session';
@@ -14,7 +16,7 @@ import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3 };
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
 export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -45,6 +47,10 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     }
     case 'deco': {
       const { gx: x, gz: z } = world.decorations.find((d) => d.id === target.id)!;
+      const { kind, off } = world.decorations.find((d) => d.id === target.id)!;
+      const uses = { switch: off ? 'sun' : 'moon', play: 'music', hug: 'heart', sleep: 'bed' } as const;
+      const { use } = DECORATIONS[kind];
+      if (target.action === 'use' || target.action === 'sleep') return { icon: kind === 'musicPlayer' ? 'music' : uses[use!], x, y: 1.9, z };
       return { icon: target.action === 'sit' ? 'sit' : 'hand', x, y: 1.6, z };
     }
     case 'placeDeco':
@@ -55,10 +61,14 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     }
     case 'fence':
       return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
+    case 'doormat':
+      return { icon: 'leave', ...DOORMAT, y: 0.7 };
+    case 'catalog':
+      return { icon: 'catalog', ...ROOMS[target.room]!.catalog, y: 1.8 };
     case 'bakery':
       return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...PLACES.bakery, y: PLACE_HEIGHT.bakery };
     default: {
-      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe' } as const;
+      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }
@@ -78,6 +88,7 @@ export class Hud {
   private readonly count = el('span', 'number');
   private readonly choices = el('div', 'choices');
   private readonly sky = el('div', 'sky', picture(icon('sun'), 'icon sun'), picture(icon('moon'), 'icon moon'));
+  private readonly curtain = el('div', 'fade');
   private readonly action = el('div', 'action');
   private readonly bubble = el('div', 'bubble');
   private readonly notSaving = el('div', 'not-saving', picture(icon('notSaving')), el('span', 'label', TEXT.notSaving));
@@ -92,7 +103,12 @@ export class Hud {
   private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0 };
 
   constructor(private readonly slot: Slot, private readonly locate: Locate, private readonly doButton: (device: DeviceId | null) => string) {
-    this.el = el('div', 'hud', this.purse, this.sky, this.action, this.bubble, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
+    this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.action, this.bubble, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
+  }
+
+  /** Going in or out of the house. */
+  fade(): void {
+    animate(this.curtain, 'now');
   }
 
   greet(villager: string, hint: Hint): void {

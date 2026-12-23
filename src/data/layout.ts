@@ -1,4 +1,5 @@
 import type { Tile } from '../sim/types';
+import { BED, WARDROBE } from './house';
 
 export interface Point {
   x: number;
@@ -46,8 +47,9 @@ export const PLACES = {
   crate: { x: -1.5, z: 1 },
   shop: { x: 6, z: -5.6 },
   ideaTree: { x: -1, z: -9 },
-  bed: { x: -11.6, z: -5.6 },
-  wardrobe: { x: -8.4, z: -6.6 },
+  homeDoor: { x: -10, z: -6.9 },
+  bed: { x: BED.x, z: BED.z },
+  wardrobe: { x: WARDROBE.x, z: WARDROBE.z },
   animalStore: { x: 5, z: 1.6 },
   decoCart: { x: -14.5, z: -5.7 },
   bakery: { x: -19, z: 10.1 },
@@ -62,8 +64,6 @@ export const OBSTACLES: Obstacle[] = [
   { kind: 'box', ...ANIMAL_STORE },
   { kind: 'box', ...DECO_CART },
   { kind: 'box', ...BAKERY },
-  { kind: 'box', ...PLACES.bed, w: 1.2, d: 1.8 },
-  { kind: 'box', ...PLACES.wardrobe, w: 1.2, d: 0.6 },
   { kind: 'circle', ...PLACES.crate, r: 0.6 },
   { kind: 'circle', ...PLACES.ideaTree, r: 1 },
   { kind: 'circle', ...POND },

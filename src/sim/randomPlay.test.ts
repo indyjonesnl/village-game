@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { IDEAS } from '../data/ideas';
 import { PLACES, tileCenter } from '../data/layout';
+import { GARDEN_SHOP } from '../data/decorations';
 import { CROP_IDS } from '../data/crops';
 import { readSave } from '../save/format';
 import { shopItems } from './economy';
@@ -82,6 +83,13 @@ test('patient play reaches every idea and the newcomer', () => {
       const { x, z } = tileCenter(w.tiles[i]!);
       p.held = w.sprinklers ? 'sprinkler' : w.seeds.pumpkin ? 'pumpkin' : w.seeds.strawberry ? 'strawberry' : 'carrot';
       if (!w.tiles[i]!.sprinkler) for (let n = 0; n < 3; n++) doAt(x, z);
+    }
+    const piece = GARDEN_SHOP[w.cosy.length];
+    if (piece && w.coins >= 200) {
+      step(w, [{ type: 'buyDeco', slot: 0, kind: piece }]);
+      doAt(-2, 19);
+      w.decorations = [];
+      p.held = 'carrot';
     }
     for (const v of [...w.villagers]) doAt(v.x, v.z + 1, Math.PI);
     doAt(PLACES.crate.x, PLACES.crate.z + 1.2, Math.PI);

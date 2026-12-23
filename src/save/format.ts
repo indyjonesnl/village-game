@@ -4,15 +4,17 @@ import { FRIEND_IDS, HEART_POINTS, MAX_HEARTS } from '../data/friends';
 import { CROP_IDS } from '../data/crops';
 import { IDEAS } from '../data/ideas';
 import { DECO_COLORS, DECO_KINDS, MAX_DECORATIONS, SHOP_DECOS } from '../data/decorations';
+import { FLOORS, ROOMS, WALLPAPERS } from '../data/house';
 import { SPOTS } from '../data/layout';
-import { onGrass } from '../sim/decorations';
+import { fits } from '../sim/decorations';
 import { PRODUCT_IDS } from '../sim/economy';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { isGrass } from '../sim/ground';
+import { isIndoors } from '../sim/house';
 import { MAX_AVATARS } from '../sim/players';
 import { DAY } from '../sim/time';
 import type { World } from '../sim/types';
-import { fieldFor, newFriend } from '../sim/world';
+import { fieldFor, newFriend, newHome } from '../sim/world';
 
 export interface SaveFile {
   format: 'village-game';
@@ -30,7 +32,7 @@ export class SaveError extends Error {
 }
 
 type Dict = Record<string, unknown>;
-const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat'];
+const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat'];
 const LOOKS = ['skin', 'face', 'hair', 'hairColor', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
 
 const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -99,6 +101,8 @@ function addNewThings(world: Dict) {
   world.fencePieces ??= 0;
   deeds.harvestPumpkin ??= 0;
   deeds.hearts ??= 0;
+  deeds.cosy = list(world.cosy).length;
+  world.home ??= newHome();
   const friends = dict((world.friends ??= {}));
   for (const id of FRIEND_IDS) friends[id] ??= newFriend();
 }
@@ -156,9 +160,19 @@ function checkDecorations(world: Dict) {
     count(piece.id);
     count(piece.turn, 3);
     count(piece.color, DECO_COLORS.length - 1);
+    if (piece.off !== undefined) check(piece.off === true);
   }
   for (const kind of DECO_KINDS) count(dict(world.decoBox)[kind]);
   uniqueFrom(world.cosy, SHOP_DECOS);
+  const home = dict(world.home);
+  uniqueFrom(home.walls, WALLPAPERS.map((_, i) => i));
+  uniqueFrom(home.floors, FLOORS.map((_, i) => i));
+  const rooms = list(home.rooms).map(dict);
+  check(rooms.length === ROOMS.length);
+  for (const room of rooms) {
+    oneOf(room.wall, list(home.walls));
+    oneOf(room.floor, list(home.floors));
+  }
 }
 
 /** The village itself may change between versions: what no longer fits goes back to its owner. */
@@ -167,7 +181,7 @@ function tidyGround(world: World) {
   world.fencePieces += world.fences.length - fences.length;
   world.fences = fences;
   world.decorations = world.decorations.filter((d) => {
-    if (onGrass(d.kind, d.gx, d.gz, d.turn)) return true;
+    if (fits(world, d.kind, d.gx, d.gz, d.turn)) return true;
     world.decoBox[d.kind]++;
     return false;
   });
@@ -193,7 +207,7 @@ function checkWorld(world: Dict) {
     count(pile.golden);
   }
   const deeds = dict(world.deeds);
-  for (const key of ['harvest', 'water', 'plant', 'harvestStrawberry', 'harvestPumpkin', 'hearts']) count(deeds[key]);
+  for (const key of ['harvest', 'water', 'plant', 'harvestStrawberry', 'harvestPumpkin', 'hearts', 'cosy']) count(deeds[key]);
   uniqueFrom(world.ideas, IDEAS.map((idea) => idea.id));
   uniqueFrom(world.gifts, GIFTS);
   checkTiles(world);
@@ -209,6 +223,8 @@ function checkWorld(world: Dict) {
     count(villager.waitTicks);
     villager.seat = null;
     villager.chat = 0;
+    villager.guest = 0;
+    if (isIndoors(villager.x as number)) Object.assign(villager, { x: SPOTS[villager.spot as number]!.x, z: SPOTS[villager.spot as number]!.z });
   }
 }
 

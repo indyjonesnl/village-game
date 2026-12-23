@@ -1,7 +1,7 @@
 export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom';
 export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
 export type ProductId = CropId | GoodId | BakeId;
@@ -10,9 +10,11 @@ export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker
 export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
 export type DecoKind =
   | 'flowerBed' | 'bush' | 'smallTree' | 'steppingStones' | 'bench' | 'picnicTable' | 'swing' | 'lantern' | 'stringLights'
-  | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara';
+  | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara'
+  | 'chair' | 'sofa' | 'beanbag' | 'cosyBed' | 'table' | 'bookcase' | 'toyChest' | 'floorLamp' | 'fireplace' | 'piano' | 'musicPlayer' | 'fishTank' | 'teddy'
+  | 'painting' | 'clock' | 'roundRug' | 'longRug' | 'moonLamp';
 export type Held = CropId | 'sprinkler' | 'fence' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat';
 
 export interface Crop {
   id: CropId;
@@ -37,6 +39,8 @@ export interface Deeds {
   harvestPumpkin: number;
   /** Hearts earned with all villagers together. */
   hearts: number;
+  /** Cosiness hearts. */
+  cosy: number;
 }
 
 export interface Avatar {
@@ -72,6 +76,8 @@ export interface Player {
   hopTicks: number;
   held: Held;
   inBed: boolean;
+  /** The bed someone lies in; `turn` in quarter turns. */
+  bedAt: { x: number; z: number; turn: number } | null;
   /** The last place where this player changed a fence, so holding the button does not undo it. */
   fenceCell: string;
   /** The piece from the decoration box that goes down next, and its colour. */
@@ -80,6 +86,8 @@ export interface Player {
   seat: SeatRef | null;
   /** How long this player has been pushing against something. */
   pushTicks: number;
+  /** The last tune played on a piano. */
+  tune: number;
   moving: boolean;
 }
 
@@ -94,6 +102,8 @@ export interface Villager {
   seat: SeatRef | null;
   /** Steps until this villager stops for another chat. */
   chat: number;
+  /** Steps left of a visit to the children's house; 0 when not visiting. */
+  guest: number;
 }
 
 export interface Friend {
@@ -119,6 +129,15 @@ export interface Decoration {
   /** Quarter turns; 0 faces the camera. */
   turn: number;
   color: number;
+  /** A lamp or music player that was switched off. */
+  off?: true;
+}
+
+/** The inside of the children's house: which papers and floors they own, and what each room has. */
+export interface Home {
+  walls: number[];
+  floors: number[];
+  rooms: { wall: number; floor: number }[];
 }
 
 /** A fence piece fills one square metre around whole coordinates. */
@@ -187,4 +206,5 @@ export interface World {
   cosy: DecoKind[];
   friends: Record<FriendId, Friend>;
   oven: Bake[];
+  home: Home;
 }

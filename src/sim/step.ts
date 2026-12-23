@@ -1,6 +1,7 @@
 import { RAINBOW } from '../data/animals';
 import { FRIENDS, MAX_HEARTS, POINTS } from '../data/friends';
-import { DECO_COLORS } from '../data/decorations';
+import { DECO_COLORS, DECORATIONS } from '../data/decorations';
+import { PLACES } from '../data/layout';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
 import { bake, bakeryOpen, runOven, somethingReady, takeBakes } from './bakery';
 import { addPoints, friendsMorning, giveGift, grantWish, type Help, helps } from './friends';
@@ -8,11 +9,12 @@ import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
 import { growTiles, harvest, plant, water } from './farming';
 import { buyDeco, decoById, growCosy, placeDeco, returnDeco, seatPlace, sitDown, takeDeco } from './decorations';
 import { cellAhead, pickFence, placeFence } from './fences';
+import { ENTRANCE, restyle } from './house';
 import { buyIdea } from './ideas';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { AnimalKind, Avatar, BakeId, CropId, DecoKind, FriendId, GiftHat, GoodId, IdeaId, PaidSeed, Player, ProductId, Slot, World } from './types';
+import type { AnimalKind, Avatar, BakeId, CropId, Decoration, DecoKind, FriendId, GiftHat, GoodId, IdeaId, PaidSeed, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
 export type Command =
@@ -35,6 +37,7 @@ export type Command =
   | { type: 'giveGift'; slot: Slot; villager: FriendId; item: ProductId }
   | { type: 'grantWish'; slot: Slot; villager: FriendId }
   | { type: 'bake'; slot: Slot; id: BakeId }
+  | { type: 'restyle'; slot: Slot; room: number; part: 'wall' | 'floor'; style: number }
   | { type: 'rename'; slot: Slot; animal: number; name: string }
   | { type: 'buyIdea'; slot: Slot; id: IdeaId }
   | { type: 'saveAvatar'; slot: Slot; avatar: Avatar };
@@ -49,6 +52,12 @@ export type GameEvent =
   | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'decoBox' | 'ideas' | 'wardrobe' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
+  | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
+  | { type: 'wentIn' | 'wentOut'; slot: Slot }
+  | { type: 'switched'; slot: Slot; deco: number; kind: DecoKind; on: boolean }
+  | { type: 'played'; slot: Slot; x: number; z: number; tune: number }
+  | { type: 'hugged'; slot: Slot; x: number; z: number }
+  | { type: 'restyled'; slot: Slot; room: number; part: 'wall' | 'floor'; bought: boolean }
   | { type: 'gifted'; slot: Slot; villager: FriendId; favourite: boolean }
   | { type: 'wishGranted'; slot: Slot; villager: FriendId; coins: number; present: PaidSeed | DecoKind }
   | { type: 'heart'; villager: FriendId; hearts: number }
@@ -74,6 +83,9 @@ export type GameEvent =
   | { type: 'morning' }
   | { type: 'gift'; hat: GiftHat }
   | { type: 'villagerArrived'; id: 'newcomer' | 'baker' };
+
+/** How many little tunes the piano knows. */
+export const TUNES = 3;
 
 /** Hands over a special hat, once. */
 function gift(world: World, hat: GiftHat): GameEvent[] {
@@ -142,6 +154,36 @@ function decorate(world: World, player: Player, kind: DecoKind): GameEvent[] {
   return events;
 }
 
+/** What a lamp, piano, teddy or bed does. */
+function enjoy(player: Player, deco: Decoration): GameEvent[] {
+  const { slot } = player;
+  const at = { slot, x: deco.gx, z: deco.gz };
+  switch (DECORATIONS[deco.kind].use) {
+    case 'switch':
+      if (deco.off) delete deco.off;
+      else deco.off = true;
+      return [{ type: 'switched', slot, deco: deco.id, kind: deco.kind, on: !deco.off }];
+    case 'play':
+      player.tune = (player.tune + 1) % TUNES;
+      return [{ type: 'played', ...at, tune: player.tune }];
+    case 'hug':
+      return [{ type: 'hugged', ...at }];
+    case 'sleep':
+      return sleep(player, { x: deco.gx, z: deco.gz, turn: deco.turn });
+    default:
+      return [];
+  }
+}
+
+/** Two children in one bed lie side by side. */
+function sleep(player: Player, bed: { x: number; z: number; turn: number }): GameEvent[] {
+  const side = player.slot === 0 ? -0.22 : 0.22;
+  const angle = (bed.turn * Math.PI) / 2;
+  player.inBed = true;
+  player.bedAt = { x: bed.x + Math.cos(angle) * side, z: bed.z - Math.sin(angle) * side, turn: bed.turn };
+  return [{ type: 'wentToBed', slot: player.slot }];
+}
+
 function act(world: World, player: Player): GameEvent[] {
   const { slot } = player;
   const target = findTarget(world, slot);
@@ -159,6 +201,7 @@ function act(world: World, player: Player): GameEvent[] {
       return decorate(world, player, target.deco);
     case 'deco':
       if (target.action === 'card') return [{ type: 'openMenu', slot, menu: 'deco', deco: target.id }];
+      if (target.action !== 'sit') return enjoy(player, decoById(world, target.id)!);
       return sitDown(world, player, decoById(world, target.id)!) ? [{ type: 'satDown', slot }] : [];
     case 'fence': {
       const { gx, gz } = target;
@@ -182,8 +225,15 @@ function act(world: World, player: Player): GameEvent[] {
     case 'wardrobe':
       return [{ type: 'openMenu', slot, menu: 'wardrobe' }];
     case 'bed':
-      player.inBed = true;
-      return [{ type: 'wentToBed', slot }];
+      return sleep(player, { ...PLACES.bed, turn: 0 });
+    case 'homeDoor':
+      Object.assign(player, ENTRANCE, { facing: Math.PI, hopTicks: 0 });
+      return [{ type: 'wentIn', slot }];
+    case 'doormat':
+      Object.assign(player, { x: PLACES.homeDoor.x, z: PLACES.homeDoor.z + 1.4, facing: 0, hopTicks: 0 });
+      return [{ type: 'wentOut', slot }];
+    case 'catalog':
+      return [{ type: 'openMenu', slot, menu: 'catalog', room: target.room }];
     case 'bakery':
       return somethingReady(world) ? [{ type: 'bakeTaken', slot, ...takeBakes(world) }] : [{ type: 'openMenu', slot, menu: 'bakery' }];
     case 'villager': {
@@ -291,6 +341,11 @@ function run(world: World, command: Command): GameEvent[] {
     }
     case 'bake':
       return bakeryOpen(world) && bake(world, command.id) ? [{ type: 'baking', slot, id: command.id }] : [];
+    case 'restyle': {
+      const { room, part } = command;
+      const done = restyle(world, room, part, command.style);
+      return done ? [{ type: 'restyled', slot, room, part, bought: done === 'bought' }] : [];
+    }
     case 'come': case 'feed': case 'animalColor': case 'rename': case 'returnAnimal':
       return care(world, player, command);
     case 'saveAvatar':

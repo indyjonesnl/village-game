@@ -16,7 +16,7 @@ import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
 import { PauseScreen } from './pause';
 import { BakeryScreen } from './bakery';
 import { FriendCard } from './friend';
-import { DecoBoxScreen, DecoCard, DecoCartScreen } from './decorating';
+import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './decorating';
 import { AnimalCard } from './animalCard';
 import { AnimalStoreScreen } from './animalStore';
 import { SellScreen } from './sell';
@@ -249,6 +249,58 @@ test('bakery: shows what each bake needs and what is in the oven', () => {
   expect(screen.el.querySelectorAll('.oven .bar')).toHaveLength(1);
 });
 
+function catalog(room = 0) {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.coins = 100;
+  return { world, screen: new CatalogScreen(() => world, (c) => void step(world, [c]), 0, room, () => 'Space') };
+}
+
+test('catalogue: four pages; back returns to the first page before it closes', () => {
+  const { world, screen } = catalog();
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['furniture', 'fun', 'wall', 'floor', 'back']);
+  expect(choose(screen, 'furniture')).toBe('stay');
+  expect(buttons(screen.el).length).toBeLessThan(13);
+  choose(screen, 'sofa');
+  expect([world.decoBox.sofa, world.coins]).toEqual([1, 20]);
+  choose(screen, 'giveBack');
+  choose(screen, 'sofa');
+  expect([world.decoBox.sofa, world.coins]).toEqual([0, 100]);
+  expect(screen.handle(input({ press: 'hop' }))).toBe('stay');
+  choose(screen, 'fun');
+  expect(choose(screen, 'back')).toBe('stay');
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+});
+
+test('catalogue: wallpaper goes on the wall of this room, and owned ones have no price', () => {
+  const { world, screen } = catalog();
+  choose(screen, 'wall');
+  expect(buttons(screen.el)).toHaveLength(9);
+  choose(screen, 'wall2');
+  expect(world.home.rooms[0]!.wall).toBe(2);
+  expect(screen.el.querySelector('[data-id=wall2]')!.classList.contains('on')).toBe(true);
+  expect(screen.el.querySelector('[data-id=wall2] .price')).toBeNull();
+  choose(screen, 'back');
+  choose(screen, 'floor');
+  choose(screen, 'floor5');
+  choose(screen, 'floor3');
+  expect([world.home.rooms[0]!.floor, world.coins]).toEqual([5, 10]);
+});
+
+test('decoration box: a very full box gets a page for the house and one for the garden', () => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  for (const kind in world.decoBox) world.decoBox[kind as 'bench'] = 1;
+  const box = new DecoBoxScreen(() => world, () => {}, 0, () => 'Space');
+  const ids = () => buttons(box.el).map((b) => b.dataset.id);
+  expect([ids().includes('bench'), ids().includes('sofa')]).toEqual([true, false]);
+  expect(ids().length).toBeLessThan(21);
+  choose(box, 'page');
+  expect([ids().includes('bench'), ids().includes('sofa')]).toEqual([false, true]);
+  world.players[0]!.x = 100;
+  expect(buttons(new DecoBoxScreen(() => world, () => {}, 0).el).some((b) => b.dataset.id === 'sofa'), 'at home').toBe(true);
+});
+
 test('animal card: best friends of the animal store can paint', () => {
   const { world, screen } = card();
   expect(buttons(screen.el).some((b) => b.dataset.id === 'color')).toBe(false);
@@ -378,7 +430,7 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
 
 test('idea tree: every idea can be reached with the stick', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag'];
+  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag', 'leftRoom'];
   const tree = new IdeaTreeScreen(() => world, () => {}, 0);
   const seen = new Set<string>();
   // A child who wanders around long enough finds everything.
@@ -621,6 +673,7 @@ test('every picture button also has words', () => {
     card().screen,
     friend().screen,
     oven().screen,
+    catalog().screen,
     ...Object.values(decorating()).filter((made): made is DecoCard | DecoBoxScreen | DecoCartScreen => 'handle' in made),
     new IdeaTreeScreen(() => world, () => {}, 0),
     new WardrobeScreen(testAvatar('a'), [], portraits, () => {}),

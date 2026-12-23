@@ -124,6 +124,15 @@ export class Effects {
       case 'decoPainted':
         this.burst(event.x, 0.8, event.z, { count: 16, colors: [DECO_COLORS[event.color]!, '#ffffff'], speed: 1.3, up: 2, size: 0.07, life: 0.7, spread: 0.4 });
         break;
+      case 'hugged':
+        this.burst(event.x, 0.9, event.z, { count: 12, colors: ['#ff6b8b', '#ffb3c6'], speed: 0.7, up: 1.6, size: 0.08, life: 1.1, gravity: 0, spread: 0.3 });
+        break;
+      case 'played':
+        this.burst(event.x, 1.3, event.z, { count: 16, colors: PARTY, speed: 0.6, up: 1.8, size: 0.08, life: 1.6, gravity: 0, spread: 0.6 });
+        break;
+      case 'restyled':
+        above(event.slot, { count: 24, colors: PARTY, speed: 1.6, up: 2.5, size: 0.07, life: 1.1, gravity: 4 });
+        break;
       case 'cosier':
         for (const slot of [0, 1] as Slot[]) above(slot, { count: 14, colors: ['#ff6b8b', '#ffb3c6'], speed: 0.8, up: 2, size: 0.09, life: 1.4, gravity: 0, spread: 0.4 });
         break;

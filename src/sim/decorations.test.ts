@@ -90,7 +90,7 @@ test('with the box in hand a child can still harvest, greet and pet', () => {
   p.deco = 'bush';
   expect(findTarget(w, 0), 'nothing can be placed here').toEqual({ kind: 'tile', index: 0, action: 'harvest' });
   Object.assign(p, LAWN, { facing: 0, deco: null });
-  w.villagers = [{ id: 'child', x: LAWN.x, z: LAWN.z + 1, facing: 0, spot: 5, waitTicks: 99, seat: null, chat: 0 }];
+  w.villagers = [{ id: 'child', x: LAWN.x, z: LAWN.z + 1, facing: 0, spot: 5, waitTicks: 99, seat: null, chat: 0, guest: 0 }];
   expect(findTarget(w, 0)).toEqual({ kind: 'villager', id: 'child' });
   p.deco = 'bush';
   expect(findTarget(w, 0), 'a chosen piece goes first').toMatchObject({ kind: 'placeDeco' });
@@ -98,7 +98,7 @@ test('with the box in hand a child can still harvest, greet and pet', () => {
 
 test('pieces fit on open grass only, never through each other or a fence', () => {
   const { w } = village();
-  for (const kind of DECO_KINDS) {
+  for (const kind of DECO_KINDS.filter((k) => DECORATIONS[k].layer !== 'wall')) {
     expect(canDecorate(w, kind, LAWN.x, LAWN.z, 0), kind).toBe(true);
     for (const { x, z } of SPOTS) expect(canDecorate(w, kind, Math.round(x), Math.round(z), 0), `${kind} on a path`).toBe(false);
   }
@@ -147,14 +147,15 @@ test('children sit down on benches and swings, two on a bench, and walk off agai
   expect(q.seat, 'the bench is gone').toBeNull();
 });
 
-test('hearts count different kinds, never go down, and bring four presents', () => {
+test('hearts count different kinds, never go down, and bring presents', () => {
   const { w } = village();
   const events = SHOP_DECOS.flatMap((kind, i) => {
     w.players[0]!.held = 'decoBox';
     w.decorations = [];
     w.decoBox[kind] = 2;
     w.players[0]!.deco = kind;
-    Object.assign(w.players[0]!, LAWN, { facing: 0, hopTicks: 0 });
+    const wall = DECORATIONS[kind].layer === 'wall';
+    Object.assign(w.players[0]!, wall ? { x: 100, z: 0, facing: Math.PI } : { ...LAWN, facing: 0 }, { hopTicks: 0 });
     const first = act(w);
     expect(first, kind).toContainEqual({ type: 'cosier', kind, hearts: i + 1 });
     w.decorations = [];
@@ -163,9 +164,10 @@ test('hearts count different kinds, never go down, and bring four presents', () 
     expect(act(w).some((e) => e.type === 'cosier'), 'only the first counts').toBe(false);
     return first;
   });
-  expect(w.cosy).toHaveLength(16);
+  expect(w.cosy).toHaveLength(33);
   expect(events.filter((e) => e.type === 'gift' || e.type === 'giftPiece')).toEqual([
     { type: 'gift', hat: 'rainbowHat' }, { type: 'giftPiece', kind: 'gnome' }, { type: 'gift', hat: 'butterflyHat' }, { type: 'giftPiece', kind: 'goldenCapybara' },
+    { type: 'gift', hat: 'nightCap' }, { type: 'giftPiece', kind: 'moonLamp' }, { type: 'gift', hat: 'houseHat' },
   ]);
   expect([w.decoBox.gnome, w.decoBox.goldenCapybara]).toEqual([1, 1]);
 });

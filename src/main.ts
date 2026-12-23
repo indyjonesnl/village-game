@@ -10,6 +10,7 @@ import { VillageScene } from './render/scene';
 import { acquireWindowLock } from './save/session';
 import { SaveStore } from './save/store';
 import { daylight } from './render/daylight';
+import { musicNear } from './sim/house';
 import { Settings } from './settings';
 import { el, picture } from './ui/dom';
 import { icon, type IconName } from './ui/icons';
@@ -76,7 +77,7 @@ async function start() {
     if (last && quality.record(now - last)) scene.setQuality(quality.level);
     last = now;
     app.frame(now);
-    audio.update(daylight(app.world.clock).lamps);
+    audio.update(daylight(app.world.clock).lamps, musicNear(app.world));
   };
   await app.showTitle();
   requestAnimationFrame(frame);

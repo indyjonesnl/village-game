@@ -44,6 +44,8 @@ export class People {
       case 'gifted': case 'wishGranted':
         player(event.slot, 'plant', 0.45);
         return this.act(`villager-${event.villager}`, 'cheer', 1.8);
+      case 'played': case 'hugged': case 'restyled': return player(event.slot, 'cheer', 0.9);
+      case 'switched': return player(event.slot, 'plant', 0.45);
       case 'baking': case 'bakeTaken': return player(event.slot, 'cheer', 0.9);
       case 'gift':
         player(0, 'cheer', 2);
@@ -133,8 +135,9 @@ export class People {
       if (person.action) person.action = null;
       person.model.setPose('sit', this.time);
     } else if (player?.inBed) {
-      root.position.set(PLACES.bed.x + (player.slot === 0 ? -0.22 : 0.22), 0, PLACES.bed.z);
-      root.rotation.y = 0;
+      const bed = player.bedAt ?? { ...PLACES.bed, turn: 0 };
+      root.position.set(bed.x, 0, bed.z);
+      root.rotation.y = (bed.turn * Math.PI) / 2;
       person.model.setPose('sleep', this.time);
     } else if (player && player.hopTicks > 0) person.model.setPose('hop', (HOP_TICKS - player.hopTicks) / STEPS_PER_SECOND);
     else if (moving) person.model.setPose('walk', this.time);
