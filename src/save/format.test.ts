@@ -1,0 +1,73 @@
+import { expect, test } from 'vitest';
+import { step } from '../sim/step';
+import { testAvatar } from '../sim/testing';
+import { createWorld } from '../sim/world';
+import { exportVillage, importVillage, readSave, SaveError, type SaveFile, welcomeBack } from './format';
+
+const DAY_MS = 86_400_000;
+const makeFile = (): SaveFile => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.coins = 12;
+  return { format: 'village-game', version: 1, savedAt: 1000, picture: '', world };
+};
+const reason = (action: () => unknown) => {
+  try {
+    action();
+  } catch (error) {
+    return error instanceof SaveError ? error.reason : error;
+  }
+  return 'no error';
+};
+
+test('a round trip gives the same village with nobody in it', () => {
+  const file = makeFile();
+  const back = importVillage(exportVillage(file));
+  expect(back).toEqual({ ...file, world: { ...file.world, players: [] } });
+});
+
+test('a save from a newer game is recognised', () => {
+  expect(reason(() => readSave({ ...makeFile(), version: 2 }))).toBe('newer');
+});
+
+test('files that are not villages are refused', () => {
+  expect(reason(() => importVillage('hello'))).toBe('notOurs');
+  expect(reason(() => importVillage('{"a":1}'))).toBe('notOurs');
+  expect(reason(() => importVillage('null'))).toBe('notOurs');
+});
+
+const broken: [string, (w: any) => void][] = [
+  ['negative coins', (w) => (w.coins = -1)],
+  ['half a coin', (w) => (w.coins = 1.5)],
+  ['infinite coins', (w) => (w.coins = null)],
+  ['unknown crop', (w) => (w.tiles[0].crop = { id: 'banana', growth: 0, wetGrowth: 0 })],
+  ['missing tile', (w) => w.tiles.pop()],
+  ['field that does not fit its ideas', (w) => w.ideas.push('bigField')],
+  ['unknown idea', (w) => w.ideas.push('rocket')],
+  ['idea owned twice', (w) => w.ideas.push('sunflower', 'sunflower')],
+  ['missing basket', (w) => delete w.basket.carrot],
+  ['clock past midnight', (w) => (w.clock = 12000)],
+  ['villager without a place', (w) => (w.villagers[0].x = null)],
+  ['villager on an unknown path', (w) => (w.villagers[0].spot = 99)],
+  ['five characters', (w) => (w.avatars = ['a', 'b', 'c', 'd', 'e'].map(testAvatar))],
+  ['character without hair', (w) => delete w.avatars[0].hair],
+  ['no world', (w) => Object.keys(w).forEach((key) => delete w[key])],
+];
+test.each(broken)('damaged: %s', (_, damage) => {
+  const file = JSON.parse(JSON.stringify(makeFile()));
+  damage(file.world);
+  expect(reason(() => readSave(file))).toBe('damaged');
+});
+
+test('a present waits after three real days away', () => {
+  const coinsAfter = (away: number) => {
+    const w = createWorld(1);
+    const given = welcomeBack(w, 10 * DAY_MS, 10 * DAY_MS + away);
+    expect(given).toBe(w.coins === 20);
+    return w.coins;
+  };
+  expect(coinsAfter(3 * DAY_MS)).toBe(20);
+  expect(coinsAfter(400 * DAY_MS)).toBe(20);
+  expect(coinsAfter(2 * DAY_MS)).toBe(0);
+  expect(coinsAfter(-5 * DAY_MS)).toBe(0);
+});
