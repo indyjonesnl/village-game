@@ -9,6 +9,7 @@ import type { Command } from '../sim/step';
 import type { Avatar } from '../sim/types';
 import { createWorld } from '../sim/world';
 import { CharacterScreen } from './characters';
+import { ControlsScreen } from './controls';
 import { IdeaTreeScreen } from './ideaTree';
 import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
 import { PauseScreen } from './pause';
@@ -118,7 +119,7 @@ test('idea tree: every idea can be reached with the stick', () => {
     }
   };
   visit([[-1, 0], [0, 1], [0, 1], [0, -1], [1, 0], [1, 0], [1, 0], [1, 0], [0, -1], [-1, 0], [-1, 0], [0, 1], [0, 1], [-1, 0], [1, 0]]);
-  expect([...seen].sort()).toEqual(IDEAS.map((i) => i.id).sort());
+  expect([...seen].sort()).toEqual([...IDEAS.map((i) => i.id), 'back'].sort());
 });
 
 function wardrobe(look: Avatar) {
@@ -171,11 +172,11 @@ test('characters: someone already playing cannot be chosen, and a full village o
   const picked: unknown[] = [];
   const all = ['a', 'b', 'c', 'd'].map(testAvatar);
   const screen = new CharacterScreen(all, new Set(['a']), portraits, (p) => picked.push(p));
-  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['b', 'c', 'd']);
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['b', 'c', 'd', 'back']);
   screen.handle(input({ press: 'do' }));
   expect(picked).toEqual([all[1]]);
   const roomy = new CharacterScreen(all.slice(0, 2), new Set(['a']), portraits, (p) => picked.push(p));
-  expect(buttons(roomy.el).map((b) => b.dataset.id)).toEqual(['b', 'new']);
+  expect(buttons(roomy.el).map((b) => b.dataset.id)).toEqual(['b', 'new', 'back']);
 });
 
 test('title: empty, saved and damaged villages', () => {
@@ -214,6 +215,100 @@ test('pause: volume steps are remembered', () => {
   expect(new Settings().music).toBe(settings.music);
 });
 
+const chosen = (screen: { el: HTMLElement }) => screen.el.querySelector<HTMLElement>('.selected')!.dataset.id;
+
+test('shop, idea tree and characters show a way back with its key, for stick and mouse', () => {
+  const world = createWorld(1);
+  const picked: unknown[] = [];
+  const make = [
+    () => new ShopScreen(() => world, () => {}, 1, () => 'Right Shift'),
+    () => new IdeaTreeScreen(() => world, () => {}, 1, () => 'Right Shift'),
+  ];
+  for (const create of make) {
+    const byStick = create();
+    const back = byStick.el.querySelector<HTMLElement>('[data-id=back]')!;
+    expect(back.textContent).toContain('Right Shift');
+    for (const move of [{ dx: 1 }, { dx: 1 }, { dx: 1 }, { dz: -1 }, { dz: -1 }] as const) if (chosen(byStick) !== 'back') byStick.handle(input(move));
+    expect(chosen(byStick)).toBe('back');
+    expect(byStick.handle(input({ press: 'do' }))).toBe('close');
+    const byMouse = create();
+    byMouse.el.querySelector<HTMLElement>('[data-id=back]')!.click();
+    expect(byMouse.handle(input())).toBe('close');
+  }
+  const who = new CharacterScreen([], new Set(), portraits, (p) => picked.push(p), () => 'B');
+  who.el.querySelector<HTMLElement>('[data-id=back]')!.click();
+  expect(picked).toEqual(['back']);
+});
+
+test('wardrobe: a mouse click on ready also closes it', () => {
+  const { screen, result } = wardrobe(testAvatar('a'));
+  screen.el.querySelector<HTMLElement>('[data-id=done]')!.click();
+  expect(result.value).toEqual(testAvatar('a'));
+  expect(screen.handle(input())).toBe('close');
+});
+
+function controls() {
+  const settings = new Settings();
+  const state: { listen: ((code: string) => void) | null; closed: number } = { listen: null, closed: 0 };
+  const screen = new ControlsScreen(settings, (listener) => (state.listen = listener), () => state.closed++);
+  const cap = (id: string) => screen.el.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+  return { settings, state, screen, cap };
+}
+
+test('controls: an overview of all keys and controller buttons', () => {
+  const { screen, cap } = controls();
+  expect(cap('keysA:do').textContent).toContain('E');
+  expect(cap('keysB:hop').textContent).toContain('Right Shift');
+  expect(buttons(screen.el)).toHaveLength(2 * 9 + 2);
+  expect(screen.el.querySelector('.pad-buttons')!.textContent).toContain('LB');
+});
+
+test('controls: choose a key, press the new one, and it is remembered', () => {
+  const { settings, state, screen, cap } = controls();
+  cap('keysB:hop').click();
+  expect(cap('keysB:hop').className).toContain('waiting');
+  state.listen!('F5');
+  expect(cap('keysB:hop').className, 'not a usable key').toContain('waiting');
+  state.listen!('Backspace');
+  expect(state.listen).toBeNull();
+  expect(cap('keysB:hop').textContent).toContain('Backspace');
+  expect(new Settings().keys.keysB.hop).toBe('Backspace');
+  screen.el.querySelector<HTMLElement>('[data-id=reset]')!.click();
+  expect(settings.keys.keysB.hop).toBe('ShiftRight');
+  expect(new Settings().keys.keysB.hop).toBe('ShiftRight');
+});
+
+test('controls: Esc or the back button stops choosing without a change, then leaves', () => {
+  const { settings, state, screen, cap } = controls();
+  cap('keysA:do').click();
+  state.listen!('Escape');
+  expect(state.listen).toBeNull();
+  expect(settings.keys.keysA.do).toBe('KeyE');
+  cap('keysA:do').click();
+  expect(screen.handle(input({ press: 'hop' }))).toBe('stay');
+  expect(state.listen).toBeNull();
+  cap('keysA:pause').click();
+  state.listen!('Escape');
+  expect(settings.keys.keysA.pause).toBe('Escape');
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+  expect(state.closed).toBe(1);
+});
+
+test('controls: every key can be reached with the stick', () => {
+  const { screen } = controls();
+  const seen = new Set<string>();
+  for (let i = 0; i < 12; i++) screen.handle(input({ dz: -1 }));
+  for (let row = 0; row < 12; row++) {
+    for (const dx of [-1, 1] as const) {
+      screen.handle(input({ dx }));
+      seen.add(chosen(screen)!);
+    }
+    screen.handle(input({ dz: 1 }));
+    seen.add(chosen(screen)!);
+  }
+  expect(seen.size).toBe(20);
+});
+
 test('settings survive a browser that refuses storage', () => {
   vi.stubGlobal('localStorage', { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } });
   const settings = new Settings();
@@ -232,6 +327,7 @@ test('every picture button also has words', () => {
     new CharacterScreen([], new Set(), portraits, () => {}),
     new TitleScreen([], () => {}),
     new PauseScreen(new Settings(), () => {}),
+    controls().screen,
   ];
   const words = new Set<string>(Object.values(TEXT));
   for (const screen of screens)

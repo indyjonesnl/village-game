@@ -1,6 +1,7 @@
 import type { Button } from '../input/device';
 import type { SlotInput } from '../input/manager';
 import { el, picture } from './dom';
+import { TEXT } from '../data/en';
 import { icon, type IconName } from './icons';
 
 export interface MenuItem {
@@ -33,6 +34,16 @@ export interface Screen {
   refresh(seconds: number): void;
   dispose?(): void;
 }
+
+/** The way out of a menu, with the button that does the same. */
+export const backItem = (button: string, at?: MenuItem['at']): MenuItem => ({
+  id: 'back',
+  icon: 'back',
+  label: TEXT.back,
+  enabled: true,
+  at,
+  extra: el('span', 'cap', button),
+});
 
 const FIRST_REPEAT = 0.4;
 const NEXT_REPEAT = 0.2;

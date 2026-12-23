@@ -4,20 +4,22 @@ import type { Command } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
-import { MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
 /** Seeds and sprinklers: buy with Do, or switch to giving back. */
 export class ShopScreen implements Screen {
   readonly el: HTMLElement;
-  private readonly grid = new MenuGrid([], 5);
+  private readonly grid = new MenuGrid([], 4);
   private readonly coins = el('span', 'number');
   private givingBack = false;
   private shown = '';
+  private leaving = false;
 
   constructor(
     private readonly world: () => World,
     private readonly send: (command: Command) => void,
     private readonly slot: Slot,
+    private readonly backButton: () => string = () => '',
   ) {
     const purse = el('div', 'purse', picture(icon('coin')), this.coins);
     this.el = el('div', 'panel shop', el('div', 'heading', picture(icon('shop')), purse), this.grid.el);
@@ -34,7 +36,8 @@ export class ShopScreen implements Screen {
     setText(this.coins, String(world.coins));
     this.el.classList.toggle('giving-back', this.givingBack);
     if (items.length === 0) {
-      this.grid.el.replaceChildren(el('div', 'empty', picture(icon('ideas')), el('span', 'label', TEXT.hintIdeas)));
+      this.grid.setItems([backItem(this.backButton())]);
+      this.grid.el.prepend(el('div', 'empty', picture(icon('ideas')), el('span', 'label', TEXT.hintIdeas)));
       return;
     }
     const buttons: MenuItem[] = items.map((item) => ({
@@ -44,7 +47,7 @@ export class ShopScreen implements Screen {
       enabled: this.possible(item),
       extra: el('div', 'facts', el('span', 'price', picture(icon('coin')), String(priceOf(item))), el('span', 'stock', String(stockOf(world, item)))),
     }));
-    this.grid.setItems([...buttons, { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }]);
+    this.grid.setItems([...buttons, { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }, backItem(this.backButton())]);
     this.grid.button('giveBack')!.classList.toggle('on', this.givingBack);
   }
 
@@ -54,6 +57,10 @@ export class ShopScreen implements Screen {
   }
 
   private choose(id: string): void {
+    if (id === 'back') {
+      this.leaving = true;
+      return;
+    }
     if (id === 'giveBack') {
       this.givingBack = !this.givingBack;
       this.refresh();
@@ -68,6 +75,6 @@ export class ShopScreen implements Screen {
     if (input.pressed.has('hop')) return 'close';
     this.grid.move(input.dx, input.dz);
     if (input.pressed.has('do') && this.grid.current) this.choose(this.grid.current.id);
-    return 'stay';
+    return this.leaving ? 'close' : 'stay';
   }
 }

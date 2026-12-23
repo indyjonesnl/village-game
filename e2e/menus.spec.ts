@@ -72,6 +72,48 @@ test('a whole visit with a controller only, found back after reloading', async (
   expect(errors).toEqual([]);
 });
 
+test('player 2 leaves the shop with the shown key, changes that key, and it is remembered', async ({ page }) => {
+  const errors = collectErrors(page);
+  await startVillage(page);
+  await joinWithNewCharacter(page, 0);
+  await press(page, 'Enter');
+  await joinWithNewCharacter(page, 1);
+  const shop = page.locator('.half[data-slot="1"] .shop');
+  const visitShop = async () => {
+    await change(page, (w) => {
+      w.villagers = [];
+      Object.assign(w.players.find((p) => p.slot === 1)!, { x: 6, z: -4.6, facing: Math.PI });
+    });
+    await press(page, 'Enter');
+    await expect(shop).toBeVisible();
+  };
+  await visitShop();
+  await expect(shop.locator('[data-id=back]')).toContainText('Right Shift');
+  await press(page, 'ShiftRight');
+  await expect(shop).toHaveCount(0);
+  await visitShop();
+  while ((await shop.locator('.selected').getAttribute('data-id')) !== 'back') await press(page, 'ArrowRight');
+  await press(page, 'Enter');
+  await expect(shop).toHaveCount(0);
+
+  await press(page, 'Escape');
+  await page.locator('.pause [data-id=controls]').click();
+  await page.locator('[data-id="keysB:hop"]').click();
+  await press(page, 'Backspace');
+  await expect(page.locator('[data-id="keysB:hop"]')).toContainText('Backspace');
+  await press(page, 'Escape');
+  await expect(page.locator('.pause')).toBeVisible();
+  await press(page, 'Escape');
+  await visitShop();
+  await expect(shop.locator('[data-id=back]')).toContainText('Backspace');
+  await press(page, 'Backspace');
+  await expect(shop).toHaveCount(0);
+  await page.reload();
+  await page.locator('.title [data-id=controls]').click();
+  await expect(page.locator('[data-id="keysB:hop"]')).toContainText('Backspace');
+  expect(errors).toEqual([]);
+});
+
 test('a second window says the village is already open', async ({ context, page }) => {
   await startVillage(page);
   const second = await context.newPage();

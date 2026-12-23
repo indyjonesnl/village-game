@@ -29,6 +29,7 @@ export class WardrobeScreen implements Screen {
   private look: Avatar;
   private time = 0;
   private since = 9;
+  private leaving = false;
 
   constructor(
     look: Avatar,
@@ -43,7 +44,7 @@ export class WardrobeScreen implements Screen {
     this.el = el('div', 'panel wardrobe', el('div', 'stage', this.arrows[0], this.canvas, this.arrows[1]), this.swatches, this.grid.el);
     this.arrows[0].addEventListener('click', () => this.change(-1));
     this.arrows[1].addEventListener('click', () => this.change(1));
-    this.grid.onClick = (id) => this.press(id);
+    this.grid.onClick = (id) => (this.leaving = this.press(id) === 'close');
     this.grid.select(3);
     this.showColors();
   }
@@ -117,6 +118,7 @@ export class WardrobeScreen implements Screen {
   }
 
   handle(input: MenuInput): 'stay' | 'close' {
+    if (this.leaving) return 'close';
     if (input.pressed.has('hop')) {
       this.onDone(null);
       return 'close';

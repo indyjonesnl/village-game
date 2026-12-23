@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
+import { defaultKeys, rebind } from './bindings';
 import { InputManager } from './manager';
 
 type FakePad = { index: number; connected: boolean; axes: number[]; buttons: { pressed: boolean }[] };
@@ -159,6 +160,32 @@ test('browser shortcuts such as Ctrl+R stay with the browser', () => {
   input.assign('keysA', 0);
   expect(key('keydown', 'KeyR', { ctrlKey: true }).defaultPrevented).toBe(false);
   expect(input.poll().slots[0].pressed.size).toBe(0);
+});
+
+test('changed keys work at once and the old ones no longer do', () => {
+  let keys = defaultKeys();
+  input = new InputManager(target, () => [], () => keys);
+  input.assign('keysB', 1);
+  keys = rebind(keys, 'keysB', 'hop', 'Backspace');
+  key('keydown', 'ShiftRight');
+  expect(input.poll().slots[1].pressed.size).toBe(0);
+  expect(key('keydown', 'Backspace').defaultPrevented).toBe(true);
+  expect([...input.poll().slots[1].pressed]).toEqual(['hop']);
+});
+
+test('while a new key is being chosen, keys do nothing else', () => {
+  input.assign('keysA', 0);
+  key('keydown', 'KeyE');
+  input.poll();
+  const chosen: string[] = [];
+  input.captureKey((code) => chosen.push(code));
+  key('keydown', 'KeyE', { repeat: true });
+  key('keydown', 'KeyD');
+  expect(chosen).toEqual(['KeyD']);
+  expect(input.poll().slots[0]).toMatchObject({ x: 0, pressed: new Set() });
+  input.captureKey(null);
+  key('keydown', 'KeyE');
+  expect(input.poll().slots[0].pressed.has('do')).toBe(true);
 });
 
 test('every device is visible before anyone has joined, for the title screen', () => {

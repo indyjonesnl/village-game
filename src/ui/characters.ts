@@ -4,7 +4,7 @@ import { MAX_AVATARS } from '../sim/players';
 import type { Avatar } from '../sim/types';
 import { el, picture } from './dom';
 import { icon } from './icons';
-import { MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
 /** "Who are you?" The village's characters, and room for someone new. */
 export class CharacterScreen implements Screen {
@@ -19,6 +19,7 @@ export class CharacterScreen implements Screen {
     playing: Set<string>,
     private readonly portraits: Portraits,
     private readonly onPick: (pick: Avatar | 'new' | 'back') => void,
+    backButton: () => string = () => '',
   ) {
     this.free = avatars.filter((avatar) => !playing.has(avatar.id));
     this.canvases = this.free.map(() => Object.assign(el('canvas', 'portrait'), { width: 180, height: 230 }));
@@ -29,7 +30,8 @@ export class CharacterScreen implements Screen {
       enabled: true,
     }));
     if (avatars.length < MAX_AVATARS) items.push({ id: 'new', icon: 'plus', label: TEXT.newCharacter, enabled: true });
-    this.grid = new MenuGrid(items, items.length > 3 ? 2 : 3);
+    items.push(backItem(backButton()));
+    this.grid = new MenuGrid(items, 3);
     this.grid.onClick = (id) => this.pick(id);
     this.el = el('div', 'panel characters', el('div', 'heading', picture(icon('face'))), this.grid.el);
   }
@@ -43,7 +45,7 @@ export class CharacterScreen implements Screen {
   }
 
   private pick(id: string): void {
-    this.onPick(id === 'new' ? 'new' : this.free.find((avatar) => avatar.id === id)!);
+    this.onPick(id === 'new' || id === 'back' ? id : this.free.find((avatar) => avatar.id === id)!);
   }
 
   handle(input: MenuInput): 'stay' | 'close' {

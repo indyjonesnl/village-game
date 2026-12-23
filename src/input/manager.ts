@@ -1,4 +1,5 @@
 import type { Slot } from '../sim/types';
+import type { Keys } from './bindings';
 import type { Button, DeviceId, DeviceState } from './device';
 import { Gamepads } from './gamepad';
 import { Keyboard } from './keyboard';
@@ -30,8 +31,8 @@ export class InputManager {
   private readonly owners: [DeviceId | null, DeviceId | null] = [null, null];
   private readonly missing: [boolean, boolean] = [false, false];
 
-  constructor(target: EventTarget, getPads: () => (Gamepad | null)[]) {
-    this.keyboard = new Keyboard(target);
+  constructor(target: EventTarget, getPads: () => (Gamepad | null)[], keys?: () => Keys) {
+    this.keyboard = new Keyboard(target, keys);
     this.gamepads = new Gamepads(getPads);
   }
 
@@ -49,6 +50,15 @@ export class InputManager {
   setTyping(on: boolean): void {
     this.keyboard.typing = on;
     this.keyboard.letGo();
+  }
+
+  /** The next usable keys go to this listener instead of the game, until it is taken away with null. */
+  captureKey(listener: ((code: string) => void) | null): void {
+    this.keyboard.capture(listener);
+  }
+
+  deviceOf(slot: Slot): DeviceId | null {
+    return this.owners[slot];
   }
 
   poll(): InputFrame {

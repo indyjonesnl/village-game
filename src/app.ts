@@ -1,6 +1,7 @@
 import { randomAvatar } from './data/avatars';
 import { TEXT } from './data/en';
 import { type DrawTarget, Game } from './game';
+import { buttonName } from './input/bindings';
 import type { DeviceId, DeviceState } from './input/device';
 import type { InputFrame, InputManager, SlotInput } from './input/manager';
 import type { Portraits } from './render/portraits';
@@ -12,6 +13,7 @@ import type { GameEvent } from './sim/step';
 import type { Avatar, Slot, World } from './sim/types';
 import { createWorld } from './sim/world';
 import { CharacterScreen } from './ui/characters';
+import { ControlsScreen } from './ui/controls';
 import { el, picture } from './ui/dom';
 import { Hud } from './ui/hud';
 import { icon } from './ui/icons';
@@ -48,8 +50,8 @@ class Half {
   screen: Screen | null = null;
   private lostPanel: HTMLElement | null = null;
 
-  constructor(readonly slot: Slot, scene: AppScene) {
-    this.hud = new Hud(slot, (s, x, y, z) => scene.screenPosition(s, x, y, z));
+  constructor(readonly slot: Slot, scene: AppScene, settings: Settings) {
+    this.hud = new Hud(slot, (s, x, y, z) => scene.screenPosition(s, x, y, z), (device) => buttonName(settings.keys, device, 'do'));
     this.el = el('div', 'half', this.hud.el);
     this.el.dataset.slot = String(slot);
   }
@@ -127,7 +129,23 @@ export class App {
     this.game.loop.paused = false;
     const { store } = this.options;
     const slots = store ? await twice(() => store.list()).catch(() => []) : [];
-    this.openWhole(new TitleScreen(slots, (pick) => (pick === 'parents' ? this.showParents() : void this.startVillage(pick))));
+    this.openWhole(
+      new TitleScreen(slots, (pick) => {
+        if (pick === 'parents') this.showParents();
+        else if (pick === 'controls') this.showControls(() => void this.showTitle());
+        else void this.startVillage(pick);
+      }),
+    );
+  }
+
+  private showControls(onClose: () => void): void {
+    const { settings, input } = this.options;
+    this.openWhole(new ControlsScreen(settings, (listener) => input.captureKey(listener), onClose));
+  }
+
+  /** The button this player uses to go back. */
+  private backButton(slot: Slot): string {
+    return buttonName(this.options.settings.keys, this.options.input.deviceOf(slot), 'hop');
   }
 
   private showParents(): void {
@@ -172,7 +190,7 @@ export class App {
   // --- Joining and leaving ---------------------------------------------------
 
   private addHalf(slot: Slot): Half {
-    const half = new Half(slot, this.options.scene);
+    const half = new Half(slot, this.options.scene, this.options.settings);
     if (this.session) half.hud.setSaving(this.session.status);
     this.halves.set(slot, half);
     this.options.root.append(half.el);
@@ -200,7 +218,7 @@ export class App {
         if (pick === 'back') void this.leave(slot);
         else if (pick === 'new') this.dressNewcomer(slot);
         else this.join(slot, pick);
-      }),
+      }, () => this.backButton(slot)),
     );
   }
 
@@ -262,6 +280,7 @@ export class App {
 
   private closeWhole(): void {
     this.whole?.screen.el.remove();
+    this.whole?.screen.dispose?.();
     this.whole = null;
   }
 
@@ -272,6 +291,7 @@ export class App {
   private pause(slot: Slot): void {
     const pick = (choice: PausePick) => {
       this.closeWhole();
+      if (choice === 'controls') return this.showControls(() => this.pause(slot));
       this.updatePause();
       if (choice === 'leave') void this.leave(slot);
       if (choice === 'home') void this.goHome();
@@ -378,9 +398,10 @@ export class App {
       if (event.type !== 'openMenu') continue;
       const half = this.halves.get(event.slot);
       const world = () => this.world;
+      const back = () => this.backButton(event.slot);
       const send = (command: Parameters<Game['send']>[0]) => this.game.send(command);
-      if (event.menu === 'shop') half?.open(new ShopScreen(world, send, event.slot));
-      if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot));
+      if (event.menu === 'shop') half?.open(new ShopScreen(world, send, event.slot, back));
+      if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot, back));
       if (event.menu === 'wardrobe') this.openWardrobe(event.slot);
     }
     this.onEvents(events);

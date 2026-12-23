@@ -1,30 +1,25 @@
+import { type Action, canBind, defaultKeys, KEYBOARDS, type KeyboardId, type Keys } from './bindings';
 import type { Button, DeviceState } from './device';
 
-type Action = Button | 'up' | 'down' | 'left' | 'right';
-type KeyboardId = 'keysA' | 'keysB';
-
-const KEYS: Record<KeyboardId, Record<string, Action>> = {
-  keysA: {
-    KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-    KeyE: 'do', Space: 'hop', KeyQ: 'prev', KeyR: 'next', Escape: 'pause',
-  },
-  keysB: {
-    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-    Enter: 'do', ShiftRight: 'hop', Comma: 'prev', Period: 'next', Escape: 'pause',
-  },
-};
 const BUTTONS: Button[] = ['do', 'hop', 'prev', 'next', 'pause'];
 
 /** Two players on one keyboard. */
 export class Keyboard {
   typing = false;
+  private listener: ((code: string) => void) | null = null;
   private down = new Set<string>();
   private tapped = new Set<string>();
 
-  constructor(target: EventTarget) {
+  constructor(target: EventTarget, private readonly keys: () => Keys = defaultKeys) {
     target.addEventListener('keydown', (event) => this.onKey(event as KeyboardEvent, true));
     target.addEventListener('keyup', (event) => this.onKey(event as KeyboardEvent, false));
     target.addEventListener('blur', () => this.letGo());
+  }
+
+  /** While someone listens, keys go there and do nothing in the game. */
+  capture(listener: ((code: string) => void) | null): void {
+    this.listener = listener;
+    this.letGo();
   }
 
   letGo(): void {
@@ -33,7 +28,7 @@ export class Keyboard {
   }
 
   poll(): DeviceState[] {
-    const states = (Object.keys(KEYS) as KeyboardId[]).map((id) => this.read(id));
+    const states = KEYBOARDS.map((id) => this.read(id));
     this.tapped.clear();
     return states;
   }
@@ -41,19 +36,27 @@ export class Keyboard {
   private onKey(event: KeyboardEvent, down: boolean): void {
     const { code } = event;
     if (!down) this.down.delete(code);
-    if (this.typing || !(code in KEYS.keysA || code in KEYS.keysB)) return;
+    if (this.typing || !(this.listener ? canBind(code) : this.isUsed(code))) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     if (!down || event.repeat) return;
+    if (this.listener) {
+      this.listener(code);
+      return;
+    }
     this.down.add(code);
     this.tapped.add(code);
   }
 
+  private isUsed(code: string): boolean {
+    return KEYBOARDS.some((id) => Object.values(this.keys()[id]).includes(code));
+  }
+
   private read(id: KeyboardId): DeviceState {
-    const active = (codes: Set<string>) => new Set([...codes].map((code) => KEYS[id][code]));
-    const down = active(this.down);
-    const tapped = active(this.tapped);
-    const going = (action: Action) => Number(down.has(action) || tapped.has(action));
+    const keys = this.keys()[id];
+    const down = (action: Action) => this.down.has(keys[action]);
+    const tapped = (action: Action) => this.tapped.has(keys[action]);
+    const going = (action: Action) => Number(down(action) || tapped(action));
     const x = going('right') - going('left');
     const z = going('down') - going('up');
     const length = Math.max(1, Math.hypot(x, z));
@@ -61,8 +64,8 @@ export class Keyboard {
       id,
       x: x / length,
       z: z / length,
-      pressed: new Set(BUTTONS.filter((b) => tapped.has(b))),
-      held: new Set(BUTTONS.filter((b) => down.has(b))),
+      pressed: new Set(BUTTONS.filter(tapped)),
+      held: new Set(BUTTONS.filter(down)),
     };
   }
 }

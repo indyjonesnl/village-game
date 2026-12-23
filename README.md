@@ -16,7 +16,9 @@ Press the **Do** button to start. A second player joins at any time by pressing 
 | Choose what to hold | LB / RB | Q / R | , / . |
 | Pause | Menu | Esc | Esc |
 
-The picture above your character shows what Do will do.
+The picture above your character shows what Do will do. Every menu has a back button that shows its key.
+
+These are the usual keys. **Buttons** on the title screen or in the pause menu shows them all, and lets you change the keys of both players: choose one and press the new key. If that key was in use, the two swap. Controller buttons are fixed.
 
 ## Put it on the desktop or taskbar
 

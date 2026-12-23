@@ -25,8 +25,6 @@ const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
 const HINT_SECONDS = 5;
 const CARD_SECONDS = 5;
 
-export const doButton = (device: DeviceId | null): string => (device === 'keysA' ? 'E' : device === 'keysB' ? '↵' : 'A');
-
 function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): { icon: IconName; x: number; y: number; z: number } {
   switch (target.kind) {
     case 'tile': {
@@ -64,7 +62,7 @@ export class Hud {
   private hint: { villager: string; left: number } | null = null;
   private shown = { held: '', action: '', choices: '', coins: 0 };
 
-  constructor(private readonly slot: Slot, private readonly locate: Locate) {
+  constructor(private readonly slot: Slot, private readonly locate: Locate, private readonly doButton: (device: DeviceId | null) => string) {
     this.el = el('div', 'hud', this.purse, this.sky, this.action, this.bubble, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
   }
 
@@ -137,10 +135,11 @@ export class Hud {
       return;
     }
     const { icon: name, x, y, z } = targetPicture(world, this.slot, target);
-    const key = `${name}|${device}`;
+    const button = this.doButton(device);
+    const key = `${name}|${device}|${button}`;
     if (key !== this.shown.action) {
       this.shown.action = key;
-      this.action.replaceChildren(picture(icon(name)), el('span', device?.startsWith('pad') ? 'key pad' : 'key', doButton(device)));
+      this.action.replaceChildren(picture(icon(name)), el('span', device?.startsWith('pad') ? 'key pad' : 'key', button));
     }
     const at = this.locate(this.slot, x, y, z);
     const { left, top, width } = this.el.getBoundingClientRect();

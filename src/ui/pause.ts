@@ -3,7 +3,7 @@ import { type Settings, type Volume, VOLUME_STEPS } from '../settings';
 import { el } from './dom';
 import { MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
-export type PausePick = 'play' | 'leave' | 'wardrobe' | 'home';
+export type PausePick = 'play' | 'leave' | 'wardrobe' | 'controls' | 'home';
 
 export class PauseScreen implements Screen {
   readonly el: HTMLElement;
@@ -13,7 +13,7 @@ export class PauseScreen implements Screen {
     private readonly settings: Settings,
     private readonly onPick: (pick: PausePick) => void,
   ) {
-    this.grid = new MenuGrid(this.items(), 6);
+    this.grid = new MenuGrid(this.items(), 7);
     this.grid.onClick = (id) => this.choose(id);
     this.el = el('div', 'panel pause', this.grid.el);
   }
@@ -29,6 +29,7 @@ export class PauseScreen implements Screen {
       { id: 'wardrobe', icon: 'wardrobe', label: TEXT.wardrobe, enabled: true },
       volume('music'),
       volume('sound'),
+      { id: 'controls', icon: 'controls', label: TEXT.controls, enabled: true },
       { id: 'leave', icon: 'leave', label: TEXT.leave, enabled: true },
       { id: 'home', icon: 'home', label: TEXT.home, enabled: true },
     ];

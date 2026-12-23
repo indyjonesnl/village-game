@@ -116,6 +116,26 @@ test('a controller that dies closes its menu; coming back goes on playing', asyn
   expect(show(1)!.querySelector('.lost')).toBeNull();
 });
 
+test('the keys page opens from the title and from pause, and leads back there', async () => {
+  await start();
+  root.querySelector<HTMLElement>('.title [data-id=controls]')!.click();
+  await press(0, 1);
+  expect(root.querySelector('.title')).not.toBeNull();
+  expect(root.querySelector('.controls')).toBeNull();
+  await playTogether();
+  await press(0, 9);
+  root.querySelector<HTMLElement>('.pause [data-id=controls]')!.click();
+  expect(root.querySelector('.controls')).not.toBeNull();
+  const { tick } = app.world;
+  await frame(5);
+  expect(app.world.tick).toBe(tick);
+  await press(0, 1);
+  expect(root.querySelector('.pause')).not.toBeNull();
+  await press(0, 1);
+  await frame(5);
+  expect(app.world.tick).toBeGreaterThan(tick);
+});
+
 test('pause stops the world for both, and either child can continue', async () => {
   await playTogether();
   await press(0, 9);

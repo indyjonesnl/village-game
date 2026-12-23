@@ -37,8 +37,8 @@ async function start() {
     console.warn('No storage', error);
     return null;
   });
-  const input = new InputManager(window, () => navigator.getGamepads());
   const settings = new Settings();
+  const input = new InputManager(window, () => navigator.getGamepads(), () => settings.keys);
   const app = new App({ root, scene, input, store, settings, portraits: new PortraitStudio(), graphicsCard: scene.graphicsCard });
   const audio = new AudioEngine(settings);
   const quality = new QualityControl();
