@@ -2,7 +2,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import { App, type AppScene } from './app';
 import { InputManager } from './input/manager';
-import { readSave, type SaveFile } from './save/format';
+import { readSave, SaveError, type SaveFile } from './save/format';
 import type { SaveSlot, SaveStore } from './save/store';
 import { PLACES } from './data/layout';
 import { Settings } from './settings';
@@ -15,8 +15,9 @@ let pads: any[];
 let time: number;
 let root: HTMLElement;
 
+let drawn: string[] = [];
 const scene: AppScene = {
-  onEvent() {}, update() {}, draw() {}, takePicture: () => '', screenPosition: () => ({ x: 10, y: 10 }),
+  onEvent() {}, update() {}, draw: () => void drawn.push('view'), takePicture: () => (drawn.push('photo'), ''), screenPosition: () => ({ x: 10, y: 10 }),
 };
 const store = () => ({
   save: async (slot: SaveSlot, file: SaveFile) => void files.set(slot, structuredClone(file)),
@@ -156,6 +157,87 @@ test('without storage the game can still be played, with a warning picture', asy
   await press(0);
   expect(app.world.players).toHaveLength(1);
   expect(show(0)!.querySelector('.not-saving')!.classList.contains('shown')).toBe(true);
+});
+
+/** A village worth keeping, in a store that goes wrong. */
+async function openWith(broken: Partial<Record<'list' | 'load', (call: number) => void>>) {
+  const world = createWorld(1);
+  world.avatars = [testAvatar('a')];
+  world.coins = 999;
+  files.set(0, { format: 'village-game', version: 1, savedAt: time, picture: '', world });
+  const good = store() as any;
+  const calls = { list: 0, load: 0 };
+  await start({
+    ...good,
+    list: async () => (broken.list?.(++calls.list), good.list()),
+    load: async (slot: SaveSlot) => (broken.load?.(++calls.load), good.load(slot)),
+  });
+}
+const oops = () => {
+  throw new Error('disk trouble');
+};
+
+test('storage that fails once still finds the village', async () => {
+  await openWith({ list: (n) => n === 1 && oops(), load: (n) => n === 1 && oops() });
+  await press(0);
+  await press(0);
+  expect(app.world.coins).toBe(999);
+});
+
+test('a village that cannot be read is never written over', async () => {
+  await openWith({ list: oops, load: oops });
+  await press(0);
+  await press(0);
+  pads[0].axes = [1, 0];
+  await frame(60);
+  pads[0].axes = [0, 0];
+  await press(0);
+  expect(app.world.players).toHaveLength(1);
+  expect(show(0)!.querySelector('.not-saving')!.classList.contains('shown')).toBe(true);
+  await frame(1300);
+  expect(files.get(0)!.world.coins).toBe(999);
+});
+
+test('a damaged village leads back to the title', async () => {
+  await openWith({
+    load: () => {
+      throw new SaveError('damaged');
+    },
+  });
+  await press(0);
+  expect(root.querySelector('.title')).not.toBeNull();
+  expect(root.querySelector('.characters')).toBeNull();
+  expect(files.get(0)!.world.coins).toBe(999);
+});
+
+test('a village without characters is not kept', async () => {
+  await start();
+  await press(0);
+  await app.save();
+  expect(files.size).toBe(0);
+});
+
+test('the photo for the save is never the last thing drawn', async () => {
+  await playTogether();
+  for (let i = 0; i < 700; i++) {
+    drawn = [];
+    await frame();
+    if (drawn.includes('photo')) break;
+  }
+  expect(drawn).toContain('photo');
+  expect(drawn.at(-1)).toBe('view');
+});
+
+test('a controller that dies during pause leaves the other child able to go on', async () => {
+  await playTogether();
+  await press(1, 9);
+  pads[1] = null;
+  await frame(2);
+  await press(0);
+  expect(root.querySelector('.pause')).toBeNull();
+  const { tick } = app.world;
+  await frame(5);
+  expect(app.world.tick).toBeGreaterThan(tick);
 });
 
 test('gifts and the new neighbour are shown to both children, one after the other', async () => {

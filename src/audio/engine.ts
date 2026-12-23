@@ -43,7 +43,7 @@ export class AudioEngine {
 
   play(name: SoundName): void {
     const { context } = this;
-    if (!context || this.volumes.sound === 0 || this.playing >= MAX_SOUNDS) return;
+    if (context?.state !== 'running' || this.volumes.sound === 0 || this.playing >= MAX_SOUNDS) return;
     this.playing++;
     const gain = context.createGain();
     gain.gain.value = this.volumes.sound;
@@ -63,7 +63,7 @@ export class AudioEngine {
   /** Cheerful nonsense, each villager in their own voice. */
   babble(villager: string): void {
     const { context } = this;
-    if (!context || this.volumes.sound === 0) return;
+    if (context?.state !== 'running' || this.volumes.sound === 0) return;
     const gain = context.createGain();
     gain.gain.value = this.volumes.sound * 0.6;
     const mouth = context.createBiquadFilter();

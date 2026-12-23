@@ -56,14 +56,18 @@ function checkTiles(world: Dict) {
   tiles.forEach((value, i) => {
     const tile = dict(value);
     check(tile.gx === expected[i]!.gx && tile.gz === expected[i]!.gz);
-    count(tile.wetTicks, WET_TICKS);
+    // Growing times may be tuned later, so too much is trimmed, not refused.
+    count(tile.wetTicks);
+    tile.wetTicks = Math.min(tile.wetTicks as number, WET_TICKS);
     flag(tile.sprinkler);
     if (tile.crop === null) return;
     const crop = dict(tile.crop);
     const id = CROP_IDS.find((known) => known === crop.id);
     check(id !== undefined && !tile.sprinkler);
-    count(crop.growth, ripeAt(id));
-    count(crop.wetGrowth, crop.growth as number);
+    count(crop.growth);
+    count(crop.wetGrowth);
+    crop.growth = Math.min(crop.growth as number, ripeAt(id));
+    crop.wetGrowth = Math.min(crop.wetGrowth as number, crop.growth as number);
   });
 }
 

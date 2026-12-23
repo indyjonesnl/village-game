@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { IDEAS } from '../data/ideas';
 import { PLACES, tileCenter } from '../data/layout';
 import { CROP_IDS } from '../data/crops';
+import { readSave } from '../save/format';
 import { shopItems } from './economy';
 import { plant } from './farming';
 import { canBuyIdea } from './ideas';
@@ -50,6 +51,7 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
       }
       check(w, planted, harvested);
       if (i % 5000 === 0) {
+        expect(() => readSave({ format: 'village-game', version: 1, savedAt: i, picture: '', world: w })).not.toThrow();
         const copy = structuredClone(w);
         const empty = copy.tiles.findIndex((t) => !t.crop && !t.sprinkler);
         if (empty >= 0) expect(plant(copy, empty, 'carrot')).toBe(true);

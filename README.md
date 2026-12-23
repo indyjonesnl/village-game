@@ -22,6 +22,8 @@ The picture above your character shows what Do will do.
 
 Open the game in Chrome, Edge or Brave and choose **Install** in the address bar (or menu > Cast, save and share > Install page as app). It then has its own icon and window. After the first visit it also works without internet. A new version is used the next time the game is opened.
 
+**No sound?** In a browser tab, sound may stay off until a key or the mouse is used once; a controller button may not count.
+
 ## Saving
 
 The game saves by itself, in this browser on this computer. Clearing the browser's site data also clears the villages. To keep a copy or move a village to another computer: title screen > **parents** button > **Save a copy**, and **Open a copy** on the other computer.

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { ripeAt, WET_TICKS } from '../sim/farming';
 import { step } from '../sim/step';
 import { testAvatar } from '../sim/testing';
 import { createWorld } from '../sim/world';
@@ -57,6 +58,13 @@ test.each(broken)('damaged: %s', (_, damage) => {
   const file = JSON.parse(JSON.stringify(makeFile()));
   damage(file.world);
   expect(reason(() => readSave(file))).toBe('damaged');
+});
+
+test('after shorter growing times an old village still opens', () => {
+  const file = makeFile();
+  file.world.tiles[0] = { ...file.world.tiles[0]!, wetTicks: 999_999, crop: { id: 'carrot', growth: 999_999, wetGrowth: 999_999 } };
+  const [tile] = readSave(file).world.tiles;
+  expect(tile).toMatchObject({ wetTicks: WET_TICKS, crop: { growth: ripeAt('carrot'), wetGrowth: ripeAt('carrot') } });
 });
 
 test('a present waits after three real days away', () => {

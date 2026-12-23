@@ -65,6 +65,16 @@ test('at most 12 sounds at once, and room again when they end', () => {
   expect(started).toHaveLength(13);
 });
 
+test('while the browser still blocks sound nothing piles up', () => {
+  const { context, started } = fakeAudio();
+  Object.assign(context, { state: 'suspended' });
+  const audio = new AudioEngine({ music: 0, sound: 1 }, () => context);
+  audio.unlock();
+  for (let i = 0; i < 20; i++) audio.play('hop');
+  audio.babble('child');
+  expect(started).toHaveLength(0);
+});
+
 test('at volume zero nothing is started', () => {
   const { context, started } = fakeAudio();
   const audio = new AudioEngine({ music: 0, sound: 0 }, () => context);

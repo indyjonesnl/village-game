@@ -48,19 +48,25 @@ export class SaveStore {
     await tx.done;
   }
 
+  /** Null means an empty place. A village that is there but cannot be opened throws a SaveError. */
   async load(slot: SaveSlot): Promise<{ file: SaveFile; from: 'current' | 'previous' } | null> {
     const current = read(await this.db.get(TABLE, `${slot}:current`));
     if ('file' in current) return { file: current.file, from: 'current' };
-    if (current.problem === 'newer') return null;
+    if (current.problem === 'none') return null;
+    if (current.problem === 'newer') throw new SaveError('newer');
     const previous = read(await this.db.get(TABLE, `${slot}:previous`));
-    return 'file' in previous ? { file: previous.file, from: 'previous' } : null;
+    if ('file' in previous) return { file: previous.file, from: 'previous' };
+    throw new SaveError(current.problem);
   }
 
   async list(): Promise<SlotInfo[]> {
     const infos: SlotInfo[] = [];
     for (const slot of SAVE_SLOTS) {
       if ((await this.db.get(TABLE, `${slot}:current`)) === undefined) continue;
-      const loaded = await this.load(slot);
+      const loaded = await this.load(slot).catch((error: unknown) => {
+        if (error instanceof SaveError) return null;
+        throw error;
+      });
       infos.push(
         loaded
           ? { slot, picture: loaded.file.picture, savedAt: loaded.file.savedAt, state: 'ok' }

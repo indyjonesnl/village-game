@@ -4,7 +4,7 @@ import { type DrawTarget, Game } from './game';
 import type { DeviceId, DeviceState } from './input/device';
 import type { InputFrame, InputManager, SlotInput } from './input/manager';
 import type { Portraits } from './render/portraits';
-import { WELCOME_COINS, welcomeBack } from './save/format';
+import { SaveError, WELCOME_COINS, welcomeBack } from './save/format';
 import { SaveSession } from './save/session';
 import type { SaveSlot, SaveStore } from './save/store';
 import type { Settings } from './settings';
@@ -74,6 +74,9 @@ class Half {
   }
 }
 
+/** Storage can stumble for a moment, so it gets a second chance. */
+const twice = <T>(action: () => Promise<T>): Promise<T> => action().catch(action);
+
 function merge(devices: Pick<DeviceState, 'x' | 'z' | 'pressed' | 'held'>[]): SlotInput {
   const strongest = [...devices].sort((a, b) => Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z))[0];
   return {
@@ -122,7 +125,8 @@ export class App {
     for (const slot of SLOTS) this.removeHalf(slot);
     this.game.world = createWorld(Math.floor(this.now()) % 1000);
     this.game.loop.paused = false;
-    const slots = (await this.options.store?.list().catch(() => [])) ?? [];
+    const { store } = this.options;
+    const slots = store ? await twice(() => store.list()).catch(() => []) : [];
     this.openWhole(new TitleScreen(slots, (pick) => (pick === 'parents' ? this.showParents() : void this.startVillage(pick))));
   }
 
@@ -141,10 +145,19 @@ export class App {
     if (this.busy) return;
     this.busy = true;
     try {
-      const loaded = (await this.options.store?.load(slot).catch(() => null)) ?? null;
+      let { store } = this.options;
+      let loaded: Awaited<ReturnType<SaveStore['load']>> = null;
+      try {
+        if (store) loaded = await twice(() => store!.load(slot));
+      } catch (error) {
+        console.warn('Cannot open village', error);
+        if (error instanceof SaveError) return await this.showTitle();
+        // There may be a village here that cannot be read now: play, but never write over it.
+        store = null;
+      }
       this.game.world = loaded?.file.world ?? createWorld(Math.floor(this.now()));
       this.present = loaded !== null && welcomeBack(this.world, loaded.file.savedAt, this.now());
-      this.session = new SaveSession(this.options.store, slot, () => this.options.scene.takePicture());
+      this.session = new SaveSession(store, slot, () => this.options.scene.takePicture());
       this.session.onStatus((status) => this.halves.forEach((half) => half.hud.setSaving(status)));
       this.game.loop.paused = true;
       this.closeWhole();
@@ -229,12 +242,14 @@ export class App {
 
   private async goHome(): Promise<void> {
     this.game.loop.paused = true;
-    if (this.world.avatars.length > 0) await this.save();
+    await this.save();
     await this.showTitle();
   }
 
   save(): Promise<void> {
-    return this.session?.saveNow(this.world, this.now()) ?? Promise.resolve();
+    // Without characters nothing has happened yet.
+    if (!this.session || this.world.avatars.length === 0) return Promise.resolve();
+    return this.session.saveNow(this.world, this.now());
   }
 
   // --- Menus for everybody ---------------------------------------------------
@@ -295,12 +310,13 @@ export class App {
     if (this.whole) this.runWhole(input, seconds);
     else this.runHalves(input, seconds);
     this.game.control(walking.slots, walking.free);
+    // Before drawing: the photo for the save uses the same canvas.
+    if (this.session && this.world.players.length > 0) this.session.tick(this.world, this.now());
     this.game.loop.frame(nowMs);
     this.halves.forEach((half, slot) => {
       const menu = this.whole !== null || half.screen !== null;
       half.hud.update(this.world, seconds, input.slots[slot].device, menu);
     });
-    if (this.session && this.world.players.length > 0) this.session.tick(this.world, this.now());
   }
 
   private connect(input: InputFrame): void {

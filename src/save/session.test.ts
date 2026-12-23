@@ -53,6 +53,16 @@ test('a failing store is shown, never thrown, and tried again', async () => {
   expect(seen).toContain('notSaving');
 });
 
+test('a village that could not be read back is not written', async () => {
+  const store = fakeStore();
+  const s = session(store);
+  const w = createWorld(1);
+  w.coins = Number.NaN;
+  await s.saveNow(w, 1);
+  expect(store.saved).toHaveLength(0);
+  expect(s.status).toBe('notSaving');
+});
+
 test('without storage the game goes on and says so', async () => {
   const s = session(null);
   expect(s.status).toBe('notSaving');

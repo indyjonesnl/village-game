@@ -1,5 +1,5 @@
 import type { World } from '../sim/types';
-import type { SaveFile } from './format';
+import { readSave, type SaveFile } from './format';
 import type { SaveSlot, SaveStore } from './store';
 
 const INTERVAL_MS = 30_000;
@@ -51,6 +51,8 @@ export class SaveSession {
       this.waiting = null;
       this.setStatus('saving');
       try {
+        // Never write what could not be opened again.
+        readSave(file);
         await store.save(this.slot, file);
         this.setStatus('saved');
       } catch (error) {

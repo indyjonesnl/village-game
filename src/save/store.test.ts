@@ -47,7 +47,7 @@ test('when both copies are damaged nothing is thrown away', async () => {
   await store.save(0, makeFile(1));
   await raw('0:current', 'junk');
   await raw('0:previous', 'more junk');
-  expect(await store.load(0)).toBeNull();
+  await expect(store.load(0), 'not the same as an empty place').rejects.toThrow('Cannot read');
   expect(await store.list()).toMatchObject([{ slot: 0, state: 'damaged' }]);
   expect(await raw('0:current')).toBe('junk');
 });
@@ -57,7 +57,7 @@ test('a village from a newer game is never overwritten or replaced by an older c
   await store.save(0, makeFile(1));
   await store.save(0, makeFile(2));
   await raw('0:current', { ...makeFile(3), version: 2 });
-  expect(await store.load(0)).toBeNull();
+  await expect(store.load(0)).rejects.toThrow('newer');
   await expect(store.save(0, makeFile(4))).rejects.toThrow();
   expect((await raw('0:current')).version).toBe(2);
 });
