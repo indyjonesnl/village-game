@@ -41,6 +41,9 @@ export const SOUNDS = {
   plop: [{ wave: 'noise', from: 2400, to: 900, at: 0, length: 0.25, gain: 0.14 }, { wave: 'sine', from: 520, to: 180, at: 0.28, length: 0.12, gain: 0.45 }],
   splash: [{ wave: 'noise', from: 1500, to: 600, at: 0, length: 0.35, gain: 0.4 }, ...tune('sine', [880, 1175], 0.1, 0.18, 0.35)],
   bubble: tune('sine', [420, 560], 0.09, 0.08, 0.2),
+  swish: [{ wave: 'noise', from: 900, to: 2600, at: 0, length: 0.18, gain: 0.25 }],
+  knock: [{ wave: 'triangle', from: 260, to: 150, at: 0, length: 0.09, gain: 0.6 }],
+  log: [{ wave: 'noise', from: 2200, to: 1200, at: 0, length: 0.3, gain: 0.2 }, { wave: 'triangle', from: 220, to: 110, at: 0.25, length: 0.16, gain: 0.7 }],
   right: tune('triangle', [659, 988], 0.09, 0.2, 0.3),
   oops: [{ wave: 'sine', from: 330, to: 250, at: 0, length: 0.18, gain: 0.3 }],
   card: [{ wave: 'noise', from: 2600, to: 1400, at: 0, length: 0.07, gain: 0.2 }],
@@ -92,6 +95,9 @@ export function soundFor(event: GameEvent): SoundName {
     case 'fishBites': return 'splash';
     case 'fishAway': return 'bubble';
     case 'found': return event.golden ? 'golden' : event.first ? 'gift' : 'harvest';
+    case 'netMissed': return 'swish';
+    case 'knocked': return event.log ? 'log' : 'knock';
+    case 'foraged': return 'harvest';
     case 'donated': return 'idea';
     case 'flowerBought': return 'buy';
     case 'flowerReturned': return 'back';

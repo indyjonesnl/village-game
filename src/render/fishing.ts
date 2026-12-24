@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FISH } from '../data/finds';
-import { isBeach } from '../sim/beach';
+import { isBeach } from '../sim/regions';
 import type { Slot, World } from '../sim/types';
 import { SEA_LEVEL } from './beach';
 import { ball, cone, ring, Shaper, tube } from './shaper';

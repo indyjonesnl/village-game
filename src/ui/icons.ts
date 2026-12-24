@@ -30,7 +30,29 @@ const bunch = (blooms: string) => line('M24 42L14 18M24 42V16M24 42l10-24', LEAF
 const bell = (color: string) => path('M24 6c10 0 13 8 13 16 0 7 2 10 5 13H6c3-3 5-6 5-13 0-8 3-16 13-16z', color) + circle(24, 39, 4.500, INK) + circle(24, 5, 3, INK);
 const STAR = 'M24 3l6.500 13.500L45 18.500 34.500 28.500 37 43 24 36 11 43l2.500-14.500L3 18.500l14.500-2z';
 
+const butterfly = (wing: string, spot: string, lower = wing) =>
+  path('M23 25C18 6 4 4 3 13c0 9 9 14 20 12zM25 25C30 6 44 4 45 13c0 9-9 14-20 12z', wing) + path('M23 25C10 25 6 33 10 39c6 5 12-3 13-14zM25 25c13 0 17 8 13 14-6 5-12-3-13-14z', lower) +
+  circle(12, 14, 4, spot) + circle(36, 14, 4, spot) + circle(14, 34, 3, spot) + circle(34, 34, 3, spot) + line('M24 14v24', INK, 4) + line('M24 14l-5-8M24 14l5-8', INK, 2);
+
 const ICONS = {
+  caterpillar: [[8, 32], [16, 27], [24, 31], [32, 27]].map(([x, y], i) => circle(x!, y!, 7.500, i % 2 ? '#7bc950' : '#5fa83a')).join('') + circle(39, 22, 8.500, '#8fd95e') + circle(37, 21, 2, INK) + circle(43, 21, 2, INK) + line('M36 14l-3-7M42 14l3-7', INK, 2) + line('M37 26q3 2 5 0', INK, 1.500),
+  grasshopper: line('M17 28L10 12l-6 28', '#4f9a40', 4) + path('M8 29c4-9 24-12 32-6-2 10-22 14-32 6z', '#7bc950') + circle(39, 22, 6.500, '#8fd95e') + circle(41, 20, 2, INK) + line('M41 15c-4-7-9-9-15-9', '#4f9a40', 2) + line('M22 33l-4 8M31 32l3 8', '#4f9a40', 3),
+  bumblebee: path('M20 18C10 4 22 2 24 17zM27 17C27 2 40 6 30 19z', '#dff3ff') + `<ellipse cx="24" cy="28" rx="18" ry="13" fill="#ffd02e"/>` + path('M17 16.500h6v23h-6zM28 15.500h6v23h-6z', INK) + circle(10, 26, 2, INK) + line('M8 18L4 11M12 17l-1-8', INK, 2),
+  dragonfly: path('M22 17C10 6 2 9 3 14c2 6 12 7 19 5zM26 17c12-11 20-8 19-3-2 6-12 7-19 5zM22 21C10 19 5 25 8 29c5 3 11-2 14-7zM26 21c12-2 17 4 14 8-5 3-11-2-14-7z', '#bdeafc') + line('M24 16v28', '#2a9d8f', 5) + circle(24, 11, 6, '#38b6a5') + circle(20, 9, 3, RED) + circle(28, 9, 3, RED),
+  moth: butterfly('#c9b08c', '#8a6b48', '#b59a74'),
+  firefly: circle(24, 34, 14, '#fff6a8') + circle(24, 34, 9, '#ffe45e') + path('M15 12h18l-1 18H16z', '#6b4226') + path('M24 13L11 26 7 20zM24 13l13 13 4-6z', '#8a5a35') + circle(24, 10, 6, '#e4572e') + line('M21 5l-4-4M27 5l4-4', INK, 2),
+  stagBeetle: line('M18 13C10 10 10 3 15 2M30 13c8-3 8-10 3-11', '#4a2f22', 4) + line('M14 22L6 18M13 30H4M15 38l-7 6M34 22l8-4M35 30h9M33 38l7 6', '#4a2f22', 3) + `<ellipse cx="24" cy="31" rx="12" ry="14" fill="#7a4326"/>` + path('M15 13h18v8H15z', '#4a2f22') + line('M24 21v23', '#4a2f22', 2),
+  ladybird: circle(24, 28, 17, RED) + path('M10 18a17 17 0 0 1 28 0z', INK) + line('M24 18v27', INK, 2.500) + [[16, 26], [32, 26], [17, 36], [31, 36]].map(([x, y]) => circle(x!, y!, 3.500, INK)).join('') + circle(18, 14, 2, '#fff') + circle(30, 14, 2, '#fff') + line('M19 9l-4-6M29 9l4-6', INK, 2),
+  monarch: butterfly('#ff8c2e', '#fff3b0'),
+  peacock: butterfly('#9b5de5', '#4cc9f0', '#7b45c4'),
+  mantis: line('M24 44L20 24l4-10', '#5fb548', 7) + path('M17 5l7 3 7-3-3 11h-8z', '#8fd95e') + circle(18, 7, 2.500, INK) + circle(30, 7, 2.500, INK) + line('M22 23l-12-4 4 12M24 23l13-4-4 12', '#4f9a40', 4) + line('M21 34l-9 9M24 34l9 9', '#4f9a40', 3),
+  rainbowButterfly: path('M23 25C18 6 4 4 3 13c0 9 9 14 20 12z', '#e63946') + path('M25 25C30 6 44 4 45 13c0 9-9 14-20 12z', '#ff8c2e') + path('M23 25C10 25 6 33 10 39c6 5 12-3 13-14z', '#9b5de5') + path('M25 25c13 0 17 8 13 14-6 5-12-3-13-14z', '#3f8efc') + circle(12, 14, 4, '#ffd02e') + circle(36, 14, 4, '#fff3b0') + circle(14, 34, 3, '#38b36b') + circle(34, 34, 3, '#fff3b0') + line('M24 14v24', INK, 4) + line('M24 14l-5-8M24 14l5-8', INK, 2),
+  net: line('M5 44L23 25', '#a86f3f', 5) + path('M19 17c-2 12 6 20 17 17 8-2 10-10 8-20z', '#dff3ff') + line('M24 20l12 13M31 17l9 12M21 26l19-8M26 32l17-8', '#9fc9dc', 1.500) + `<ellipse cx="31" cy="16" rx="14" ry="8" transform="rotate(-14 31 16)" fill="none" stroke="${RED}" stroke-width="4"/>`,
+  forestPath: path('M13 2l11 17H2zM13 12l13 19H0z', '#3f8f4a') + path('M35 6l10 16H25zM35 15l12 17H23z', '#59b062') + path('M11 31h5v6h-5zM33 32h5v5h-5z', '#7d4f2b') + path('M20 46c1-7 3-10 1-15h5c3 5 3 9 9 15z', '#ecd3a0'),
+  mushroom: path('M18 26h12l3 17H15z', '#fff3dc') + path('M3 28C4 12 14 5 24 5s20 7 21 23z', RED) + circle(15, 18, 4, '#fff') + circle(27, 12, 3.500, '#fff') + circle(35, 21, 4, '#fff'),
+  berries: line('M24 6v10M24 12l-9 10M24 12l10 10', LEAF, 3) + path('M24 9C32 0 42 3 43 8c-6 5-13 5-19 1z', LEAF) + [[14, 28], [33, 28], [24, 37]].map(([x, y]) => circle(x!, y!, 9, '#5b6fd0') + circle(x! - 3, y! - 3, 2.500, '#aebcf5')).join(''),
+  forestPie: path('M4 26h40l-6 16H10z', '#c9803a') + `<ellipse cx="24" cy="26" rx="20" ry="8" fill="#e5ad68"/>` + circle(12, 24, 4, '#5b6fd0') + circle(36, 24, 4, '#5b6fd0') + circle(24, 29, 3.500, '#5b6fd0') + path('M21 18h6v7h-6z', '#fff3dc') + path('M14 19c0-13 20-13 20 0z', RED) + circle(21, 14, 2, '#fff') + circle(28, 15, 2, '#fff'),
+  wood: path('M12 12h27v24H12z', '#a86f3f') + line('M20 19h14M18 29h17', '#7d4f2b', 2.500) + `<ellipse cx="39" cy="24" rx="5" ry="12" fill="#8a5a35"/><ellipse cx="12" cy="24" rx="8" ry="12" fill="#e5bd86"/><ellipse cx="12" cy="24" rx="4.500" ry="7" fill="none" stroke="#a86f3f" stroke-width="2"/>`,
   redFlower: flower(FLOWER_COLORS.redFlower),
   yellowFlower: flower(FLOWER_COLORS.yellowFlower),
   blueFlower: flower(FLOWER_COLORS.blueFlower),

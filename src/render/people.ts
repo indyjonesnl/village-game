@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VILLAGER_LOOKS } from '../data/avatars';
+import { INSECTS } from '../data/finds';
 import { PLACES } from '../data/layout';
 import { HOP_TICKS } from '../sim/players';
 import type { GameEvent } from '../sim/step';
@@ -51,7 +52,10 @@ export class People {
       case 'played': case 'hugged': case 'restyled': return player(event.slot, 'cheer', 0.9);
       case 'switched': return player(event.slot, 'plant', 0.45);
       case 'baking': case 'bakeTaken': return player(event.slot, 'cheer', 0.9);
-      case 'found': return player(event.slot, event.first || event.golden ? 'cheer' : 'harvest', event.first || event.golden ? 1.4 : 0.7);
+      case 'netMissed': case 'knocked': return player(event.slot, 'swing', 0.5);
+      case 'found':
+        if (event.id in INSECTS && !event.first && !event.golden) return player(event.slot, 'swing', 0.5);
+        return player(event.slot, event.first || event.golden ? 'cheer' : 'harvest', event.first || event.golden ? 1.4 : 0.7);
       case 'donated': return player(event.slot, 'cheer', 0.9);
       case 'gift':
         player(0, 'cheer', 2);
@@ -136,6 +140,7 @@ export class People {
     const { root } = person.model;
     root.position.set(person.x, 0, person.z);
     root.rotation.y = person.facing;
+    person.model.showNet(player?.held === 'net' && !player.inBed && !seat);
     if (person.action && (person.action.age += seconds) >= person.action.length) person.action = null;
     if (seat) {
       const lift = seat.height - HIP + 0.12;

@@ -1,4 +1,4 @@
-import type { DecoKind, FindId, FishId, GiftHat, ShellId } from '../sim/types';
+import type { DecoKind, FindId, FishId, FlowerId, GiftHat, InsectId, ShellId } from '../sim/types';
 
 export interface FishInfo {
   sellPrice: number;
@@ -31,10 +31,32 @@ export const SHELLS: Record<ShellId, { sellPrice: number; color: string }> = {
   sandDollar: { sellPrice: 24, color: '#fff6e4' },
   conch: { sellPrice: 36, color: '#ffb3c6' },
 };
+export interface InsectInfo {
+  sellPrice: number;
+  home: 'forest' | 'village';
+  when?: 'day' | 'night';
+  /** Only comes to this flower. */
+  flower?: FlowerId;
+}
+export const INSECTS: Record<InsectId, InsectInfo> = {
+  caterpillar: { sellPrice: 8, home: 'forest' },
+  grasshopper: { sellPrice: 10, home: 'forest' },
+  bumblebee: { sellPrice: 14, home: 'forest', when: 'day' },
+  dragonfly: { sellPrice: 26, home: 'forest', when: 'day' },
+  moth: { sellPrice: 18, home: 'forest', when: 'night' },
+  firefly: { sellPrice: 28, home: 'forest', when: 'night' },
+  stagBeetle: { sellPrice: 36, home: 'forest', when: 'night' },
+  ladybird: { sellPrice: 8, home: 'village', when: 'day' },
+  monarch: { sellPrice: 20, home: 'village', flower: 'orangeFlower' },
+  peacock: { sellPrice: 24, home: 'village', flower: 'purpleFlower' },
+  mantis: { sellPrice: 30, home: 'village', flower: 'greenFlower' },
+  rainbowButterfly: { sellPrice: 60, home: 'village', flower: 'rainbowFlower' },
+};
 export const FISH_IDS = Object.keys(FISH) as FishId[];
 export const SHELL_IDS = Object.keys(SHELLS) as ShellId[];
+export const INSECT_IDS = Object.keys(INSECTS) as InsectId[];
 /** Everything the museum would like to have. */
-export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS];
+export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS, ...INSECT_IDS];
 
 /** Presents for giving this many different finds. */
 export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }[] = [
@@ -42,7 +64,8 @@ export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }
   { count: 8, piece: 'sandcastle' },
   { count: 12, hat: 'fishHat' },
   { count: 18, piece: 'goldenFish' },
+  { count: 24, hat: 'ladybirdHat' },
 ];
 
 /** Chances for a golden find. Only kinds that are already known can be golden: the first is for the museum. */
-export const GOLDEN_FIND = { shell: 0.1, hooked: 0.05, inTime: 0.15, curator: 0.15 };
+export const GOLDEN_FIND = { shell: 0.1, hooked: 0.05, inTime: 0.15, curator: 0.15, rushed: 0.05, quiet: 0.15 };

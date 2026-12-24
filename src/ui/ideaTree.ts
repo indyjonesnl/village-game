@@ -15,6 +15,7 @@ const PLACES: Record<IdeaId, { x: number; y: number }> = {
   tomato: { x: 1, y: 1 },
   pumpkin: { x: 2, y: 1 },
   hugeField: { x: 3, y: 1 },
+  forestPath: { x: 4, y: 1 },
   bakery: { x: 5, y: 1 },
   beachPath: { x: 0, y: 2 },
   strawberry: { x: 1, y: 2 },

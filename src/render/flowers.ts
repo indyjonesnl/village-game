@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FLOWERS, MAX_FLOWERS } from '../data/flowers';
+import { forestOpen } from '../sim/forest';
 import { findTarget } from '../sim/targeting';
 import { HOUR } from '../sim/time';
 import type { FlowerId, World } from '../sim/types';
@@ -103,7 +104,8 @@ export class FlowerView {
   }
 
   private flutter(world: World, time: number): void {
-    if (world.clock < 7 * HOUR || world.clock > 19 * HOUR) return;
+    // Once there are real insects to catch, these would only disappoint.
+    if (forestOpen(world) || world.clock < 7 * HOUR || world.clock > 19 * HOUR) return;
     const open = world.flowers.filter((flower) => flower.bloom);
     const count = Math.min(MAX_BUTTERFLIES, Math.ceil(open.length / FLOWERS_EACH));
     for (let i = 0; i < count; i++) {

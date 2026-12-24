@@ -3,6 +3,8 @@ import { CROP_IDS, GOLDEN_FACTOR } from '../data/crops';
 import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { FRIEND_IDS, HEART_POINTS, HELP_HEARTS, isFavourite, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
 import { addFind, randomShell } from './beach';
+import { FORAGE_IDS } from '../data/forest';
+import { forestOpen } from './forest';
 import { inBasket } from './bakery';
 import { flowerShopOpen } from './economy';
 import { craftDay } from './school';
@@ -85,6 +87,7 @@ function possible(world: World, id: FriendId): ProductId[] {
   const raw: ProductId[] = CROP_IDS.filter((crop) => crop === 'carrot' || seeds.includes(crop));
   if (world.animals.some((a) => a.kind === 'chicken')) raw.push('egg');
   if (world.animals.some((a) => a.kind === 'bunny')) raw.push('wool');
+  if (forestOpen(world)) raw.push(...FORAGE_IDS);
   if (flowerShopOpen(world) && id !== 'florist') raw.push('bouquet');
   if (!bakeryOpen(world) || id === 'baker') return raw;
   return [...raw, ...BAKE_IDS.filter((bake) => Object.keys(RECIPES[bake].needs).every((part) => raw.includes(part as ProductId)))];

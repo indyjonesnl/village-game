@@ -2,6 +2,7 @@ import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
+import { FOREST_GATE, LOG_TREES } from '../data/forest';
 import { BEACH_GATE } from '../data/beach';
 import { PLACES, tileCenter } from '../data/layout';
 import type { DeviceId } from '../input/device';
@@ -9,9 +10,10 @@ import type { SaveStatus } from '../save/session';
 import { inBasket } from '../sim/bakery';
 import { stockOf } from '../sim/economy';
 import { heldChoices, playerAt } from '../sim/players';
+import { isForest } from '../sim/regions';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
-import type { FindId, FlowerId, Player, Slot, World } from '../sim/types';
+import type { FlowerId, Player, Slot, World } from '../sim/types';
 import type { Hint } from '../sim/villagers';
 import { animate, el, picture, setText } from './dom';
 import { icon, type IconName } from './icons';
@@ -73,7 +75,14 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'doormat':
       return { icon: 'leave', ...DOORMAT, y: 0.7 };
     case 'gate':
-      return target.to === 'beach' ? { icon: 'beachPath', ...PLACES.beachGate, y: 1.9 } : { icon: 'home', ...BEACH_GATE, y: 1.9 };
+      if (target.to === 'village') return { icon: 'home', ...(isForest(playerAt(world, slot)!.x) ? FOREST_GATE : BEACH_GATE), y: 1.9 };
+      return target.to === 'beach' ? { icon: 'beachPath', ...PLACES.beachGate, y: 1.9 } : { icon: 'forestPath', ...PLACES.forestGate, y: 1.9 };
+    case 'tree':
+      return { icon: 'wood', ...LOG_TREES[target.index]!, y: 2.3 };
+    case 'insect': {
+      const { x, z } = world.insects.find((i) => i.id === target.id)!;
+      return { icon: 'net', x, y: 1.3, z };
+    }
     case 'water': case 'line':
       return { icon: target.kind === 'line' ? 'fishBite' : 'rod', x: target.x, y: 0.7, z: target.z };
     case 'catalog':
@@ -89,7 +98,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
 
 function countInHand(world: World, player: Player): string {
   if (player.held === 'carrot') return '∞';
-  if (player.held === 'rod' || player.held === 'trowel') return '';
+  if (player.held === 'rod' || player.held === 'net' || player.held === 'trowel') return '';
   const flower = FLOWER_IDS.find((id) => id === player.held);
   if (flower) return String(world.flowerSeeds[flower]);
   if (player.held !== 'decoBox') return String(stockOf(world, player.held as Parameters<typeof stockOf>[1]));
@@ -130,7 +139,7 @@ export class Hud {
   }
 
   /** Holds up what was just caught. */
-  showCatch(id: FindId, golden: boolean): void {
+  showCatch(id: IconName, golden = false): void {
     this.catchLeft = CATCH_SECONDS;
     this.catch.replaceChildren(picture(icon(id)));
     this.catch.classList.toggle('golden', golden);

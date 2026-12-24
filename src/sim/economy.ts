@@ -1,19 +1,26 @@
 import { FENCE_PRICE, GOOD_IDS, GOODS, MAX_FENCES } from '../data/animals';
 import { BAKE_IDS, RECIPES } from '../data/bakery';
 import { CROP_IDS, CROPS, GOLDEN_FACTOR } from '../data/crops';
-import { FIND_IDS, FISH, SHELLS } from '../data/finds';
+import { FIND_IDS, FISH, INSECTS, SHELLS } from '../data/finds';
 import { BOUQUET_IDS, BOUQUETS } from '../data/flowers';
+import { FORAGE, FORAGE_IDS, WOOD_PRICE } from '../data/forest';
 import { SPRINKLER_PRICE } from '../data/ideas';
-import type { BakeId, BouquetId, CropId, FishId, GoodId, IdeaId, PaidSeed, ProductId, ShellId, World } from './types';
+import type { BakeId, BouquetId, CropId, FishId, ForageId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, ShellId, World } from './types';
 
 /** Fences come from the animal store, the rest from the shop. */
 export type ShopItem = PaidSeed | 'sprinkler' | 'fence';
 
-export const PRODUCT_IDS: ProductId[] = [...CROP_IDS, ...GOOD_IDS, ...BAKE_IDS, ...BOUQUET_IDS, ...FIND_IDS];
+export const PRODUCT_IDS: ProductId[] = [...CROP_IDS, ...GOOD_IDS, ...BAKE_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, 'wood', ...FIND_IDS];
+/** What children save up to make things from: only sold when they choose it. */
+const SAVED: ProductId[] = ['wood'];
+const HARVEST = PRODUCT_IDS.filter((id) => !SAVED.includes(id));
 export function sellPrice(id: ProductId): number {
   if (id in RECIPES) return RECIPES[id as BakeId].sellPrice;
   if (id in BOUQUETS) return BOUQUETS[id as BouquetId].sellPrice;
   if (id in FISH) return FISH[id as FishId].sellPrice;
+  if (id in INSECTS) return INSECTS[id as InsectId].sellPrice;
+  if (id in FORAGE) return FORAGE[id as ForageId].sellPrice;
+  if (id === 'wood') return WOOD_PRICE;
   if (id in SHELLS) return SHELLS[id as ShellId].sellPrice;
   return (id in GOODS ? GOODS[id as GoodId] : CROPS[id as CropId]).sellPrice;
 }
@@ -67,12 +74,17 @@ export function sellBack(world: World, item: ShopItem): boolean {
   return true;
 }
 
-export const basketCount = (world: World): number =>
-  PRODUCT_IDS.reduce((sum, id) => sum + world.basket[id].normal + world.basket[id].golden, 0);
+const countOf = (world: World, ids: ProductId[]): number =>
+  ids.reduce((sum, id) => sum + world.basket[id].normal + world.basket[id].golden, 0);
+
+/** How much there is to sell in one go. */
+export const basketCount = (world: World): number => countOf(world, HARVEST);
+/** Whether the crate has any use, if only for wood. */
+export const anythingToSell = (world: World): boolean => countOf(world, PRODUCT_IDS) > 0;
 
 /** What the whole harvest would earn. */
 export const basketValue = (world: World): number =>
-  PRODUCT_IDS.reduce((sum, id) => sum + (world.basket[id].normal + world.basket[id].golden * GOLDEN_FACTOR) * sellPrice(id), 0);
+  HARVEST.reduce((sum, id) => sum + (world.basket[id].normal + world.basket[id].golden * GOLDEN_FACTOR) * sellPrice(id), 0);
 
 /** What the next one of this crop earns: ordinary ones go first, golden ones are kept longest. */
 export const nextValue = (world: World, id: ProductId): number => sellPrice(id) * (world.basket[id].normal === 0 && world.basket[id].golden > 0 ? GOLDEN_FACTOR : 1);
@@ -91,7 +103,7 @@ export function sellOne(world: World, id: ProductId): number {
 /** Sells the whole harvest and returns the coins earned. */
 export function sellBasket(world: World): number {
   const earned = basketValue(world);
-  for (const id of PRODUCT_IDS) world.basket[id] = { normal: 0, golden: 0 };
+  for (const id of HARVEST) world.basket[id] = { normal: 0, golden: 0 };
   world.coins += earned;
   return earned;
 }

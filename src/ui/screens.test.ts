@@ -256,7 +256,7 @@ test('friend card: a new wish in the morning never hides behind the old one', ()
 
 test('bakery: shows what each bake needs and what is in the oven', () => {
   const { world, screen } = oven();
-  expect(buttons(screen.el)).toHaveLength(7);
+  expect(buttons(screen.el)).toHaveLength(8);
   expect(screen.el.querySelectorAll('[data-id=carrotCake] .missing')).toHaveLength(2);
   expect(choose(screen, 'pizza')).toBe('stay');
   expect(world.oven).toHaveLength(0);
@@ -275,7 +275,7 @@ function museum() {
 
 test('museum: silhouettes for what is missing, and new finds can be given once', () => {
   const { world, screen } = museum();
-  expect(buttons(screen.el)).toHaveLength(FIND_IDS.length + 1);
+  expect(buttons(screen.el), 'fish and shells, two pages and back').toHaveLength(18 + 2 + 1);
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(15);
   expect(chosen(screen), 'starts at something to give').toBe('goldfish');
   expect(choose(screen, 'squid')).toBe('stay');
@@ -285,6 +285,32 @@ test('museum: silhouettes for what is missing, and new finds can be given once',
   expect(screen.el.querySelector('[data-id=goldfish]')!.classList.contains('on')).toBe(true);
   expect(screen.el.querySelector('.detail')!.textContent).toContain('2/4');
   expect(choose(screen, 'back')).toBe('close');
+});
+
+test('museum: insects have a page of their own, and the album opens where something can be given', () => {
+  const { world, screen } = museum();
+  expect(choose(screen, 'page1')).toBe('stay');
+  expect(buttons(screen.el)).toHaveLength(12 + 2 + 1);
+  expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(12);
+  expect(chosen(screen), 'the selection stays on the page button').toBe('page1');
+  expect(choose(screen, 'page0')).toBe('stay');
+  expect(screen.el.querySelector('[data-id=crab]')).not.toBeNull();
+  Object.assign(world, { found: ['crab', 'moth'], given: ['crab'] });
+  const again = new MuseumScreen(() => world, (c) => void step(world, [c]), 0);
+  expect(chosen(again)).toBe('moth');
+  expect(FIND_IDS).toHaveLength(30);
+});
+
+test('crate: opens for wood alone, and selling everything leaves the wood', () => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.basket.wood.normal = 2;
+  const screen = new SellScreen(() => world, (c) => void step(world, [c]), 0);
+  expect(screen.el.querySelector('[data-id=all]')!.classList.contains('off')).toBe(true);
+  expect(choose(screen, 'all')).toBe('stay');
+  expect(world.basket.wood.normal).toBe(2);
+  expect(choose(screen, 'wood')).toBe('stay');
+  expect([world.basket.wood.normal, world.coins]).toEqual([1, 12]);
 });
 
 function flowerShop() {

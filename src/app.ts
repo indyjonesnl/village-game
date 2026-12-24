@@ -433,6 +433,8 @@ export class App {
         if (event.first) hud?.showCard([event.id, 'museum'], 'newFind', TEXT[event.id]);
         else hud?.showCatch(event.id, event.golden);
       }
+      if (event.type === 'foraged') this.halves.get(event.slot)?.hud.showCatch(event.id);
+      if (event.type === 'knocked' && event.log) this.halves.get(event.slot)?.hud.showCatch('wood');
       if (event.type === 'bakeTaken') this.halves.get(event.slot)?.hud.showCard(event.items, 'warm');
       if (event.type === 'animalBought') {
         const name = this.world.animals.find((a) => a.id === event.animal)?.name;

@@ -1,11 +1,12 @@
 import { ANIMAL_COLORS, ANIMAL_NAMES, ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } from '../data/animals';
 import { BEACH_ENTRANCE } from '../data/beach';
+import { FOREST_ENTRANCE } from '../data/forest';
 import { type Point, TILE, tileCenter } from '../data/layout';
-import { isBeach } from './beach';
 import { storeOpen } from './economy';
 import { solidAt } from './ground';
-import { ENTRANCE, free, isIndoors, move } from './house';
+import { ENTRANCE, free, move } from './house';
 import { playerAt } from './players';
+import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import { HOUR, MORNING, STEPS_PER_SECOND } from './time';
 import type { Animal, AnimalKind, CropId, Good, Player, Slot, World } from './types';
@@ -39,7 +40,7 @@ function freeNear(world: World, x: number, z: number): Point {
       const at = { x: x + Math.sin((i * Math.PI) / 8) * r, z: z + Math.cos((i * Math.PI) / 8) * r };
       if (animalFree(world, at.x, at.z)) return at;
     }
-  return isIndoors(x) ? ENTRANCE : isBeach(x) ? BEACH_ENTRANCE : { x: 0, z: 20 };
+  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, village: { x: 0, z: 20 } }[regionOf(x)];
 }
 
 function settle(world: World, a: Animal, near: Point): void {

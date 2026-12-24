@@ -1,12 +1,14 @@
-import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, INDOOR_X, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
+import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
 import type { Point } from '../data/layout';
-import { BEACH, isBeach } from './beach';
+import { BEACH } from './beach';
+import { FOREST } from './forest';
 import { freeIn, isFree, moveCircle, moveIn } from './movement';
+import { isIndoors, regionOf } from './regions';
 import type { World } from './types';
 
 const TOUCH = 1e-6;
 
-export const isIndoors = (x: number): boolean => x > INDOOR_X;
+export { isIndoors } from './regions';
 export const roomOpen = (world: World, room: number): boolean => {
   const found = ROOMS[room];
   return !!found && (found.idea === null || world.ideas.includes(found.idea));
@@ -20,13 +22,19 @@ function houseFree(world: World, x: number, z: number, radius: number): boolean 
   return DOORWAYS.some((door) => Math.abs(door.x - x) <= radius + TOUCH && Math.abs(z - DOORWAY_Z) <= DOORWAY_HALF - r && roomOpen(world, door.room));
 }
 
-/** Whether a circle can be here, in the village, in the house or on the beach. */
-export const free = (world: World, x: number, z: number, radius: number): boolean =>
-  isIndoors(x) ? houseFree(world, x, z, radius) : isBeach(x) ? freeIn(BEACH, x, z, radius) : isFree(x, z, radius);
+/** The places outside the village and the house. */
+const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, village: null, house: null })[regionOf(x)];
+
+/** Whether a circle can be here, wherever that is. */
+export function free(world: World, x: number, z: number, radius: number): boolean {
+  const area = areaOf(x);
+  return area ? freeIn(area, x, z, radius) : isIndoors(x) ? houseFree(world, x, z, radius) : isFree(x, z, radius);
+}
 
 /** Moves a circle, sliding along whatever it touches. */
 export function move(world: World, x: number, z: number, dx: number, dz: number, radius: number): Point {
-  if (isBeach(x)) return moveIn(BEACH, x, z, dx, dz, radius);
+  const area = areaOf(x);
+  if (area) return moveIn(area, x, z, dx, dz, radius);
   if (!isIndoors(x)) return moveCircle(x, z, dx, dz, radius);
   for (const [mx, mz] of [[dx, dz], [dx / 2, dz / 2], [dx, 0], [0, dz]] as const) if (houseFree(world, x + mx, z + mz, radius)) return { x: x + mx, z: z + mz };
   return { x, z };

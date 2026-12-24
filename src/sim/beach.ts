@@ -1,13 +1,15 @@
-import { BEACH_GATE, BEACH_OBSTACLES, BEACH_X, JETTY, MAX_SHELLS, SAND, SHORE } from '../data/beach';
+import { BEACH_GATE, BEACH_OBSTACLES, JETTY, MAX_SHELLS, SAND, SHORE } from '../data/beach';
 import { FISH, FISH_IDS, GOLDEN_FIND, MUSEUM_PRESENTS, SHELL_IDS, SHELLS } from '../data/finds';
 import { type Point, POND } from '../data/layout';
+import { inBrook } from './forest';
 import { solidAt } from './ground';
 import { type Area, freeIn } from './movement';
+import { regionOf } from './regions';
 import { nextRandom } from './rng';
-import { HOUR, STEPS_PER_SECOND } from './time';
+import { dayOrNight, STEPS_PER_SECOND } from './time';
 import type { FindId, FishId, Line, Player, ShellId, Slot, World } from './types';
 
-export const isBeach = (x: number): boolean => x < BEACH_X;
+export { isBeach } from './regions';
 export const beachOpen = (world: World): boolean => world.ideas.includes('beachPath');
 
 /** The sand, and the jetty that reaches into the sea. */
@@ -45,13 +47,13 @@ export function addFind(world: World, id: FindId, golden: boolean): Found {
 }
 
 /** Rarer things have a higher price. New ones are a little more eager. */
-function pick<T extends FindId>(world: World, list: readonly T[], price: (id: T) => number): T {
+export function pickFind<T extends FindId>(world: World, list: readonly T[], price: (id: T) => number): T {
   const weights = list.map((id) => (world.found.includes(id) ? 1 : 2) / Math.sqrt(price(id)));
   let roll = nextRandom(world) * weights.reduce((sum, weight) => sum + weight, 0);
   return list.find((_, i) => (roll -= weights[i]!) <= 0) ?? list[0]!;
 }
 
-export const randomShell = (world: World): ShellId => pick(world, SHELL_IDS, (id) => SHELLS[id].sellPrice);
+export const randomShell = (world: World): ShellId => pickFind(world, SHELL_IDS, (id) => SHELLS[id].sellPrice);
 
 /** The sea leaves new shells until there are enough again. */
 export function washShells(world: World): void {
@@ -85,7 +87,10 @@ const BITE = Math.round(1.4 * STEPS_PER_SECOND);
 export const PATIENCE = 3;
 
 function waterAt(x: number, z: number): 'pond' | 'sea' | null {
-  if (isBeach(x)) return z < SHORE - 1 && !onJetty(x, z, 0.25) ? 'sea' : null;
+  const region = regionOf(x);
+  if (region === 'beach') return z < SHORE - 1 && !onJetty(x, z, 0.25) ? 'sea' : null;
+  // The brook has the same fish as the pond.
+  if (region === 'forest') return inBrook(x, z) ? 'pond' : null;
   return Math.hypot(x - POND.x, z - POND.z) < POND.r - 0.35 ? 'pond' : null;
 }
 
@@ -102,8 +107,8 @@ const nextWait = (world: World) => Math.round((3 + nextRandom(world) * 4) * STEP
 
 export function castLine(world: World, player: Player, at: Point): void {
   const water = waterAt(at.x, at.z);
-  const when = world.clock >= 6 * HOUR && world.clock < 19 * HOUR ? 'day' : 'night';
-  const fish: FishId = pick(world, FISH_IDS.filter((id) => FISH[id].water === water && (FISH[id].when ?? when) === when), (id) => FISH[id].sellPrice);
+  const when = dayOrNight(world);
+  const fish: FishId = pickFind(world, FISH_IDS.filter((id) => FISH[id].water === water && (FISH[id].when ?? when) === when), (id) => FISH[id].sellPrice);
   player.line = { x: at.x, z: at.z, fish, age: 0, wait: nextWait(world), bite: 0, misses: 0 };
 }
 

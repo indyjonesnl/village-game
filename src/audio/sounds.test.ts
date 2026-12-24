@@ -27,6 +27,7 @@ const EVENTS: GameEvent[] = [
   { type: 'found', slot: 0, id: 'crab', golden: false, first: true, x: 0, z: 0 }, { type: 'donated', slot: 0, id: 'crab', count: 1 },
   { type: 'flowerBought', slot: 0, kind: 'redFlower' }, { type: 'flowerReturned', slot: 0, kind: 'redFlower' }, { type: 'flowerPlanted', slot: 0, kind: 'redFlower', x: 0, z: 0 }, { type: 'flowerPicked', slot: 0, kind: 'redFlower', x: 0, z: 0 },
   { type: 'flowerTaken', slot: 0, kind: 'redFlower', x: 0, z: 0 }, { type: 'flowersWatered', slot: 0, at: [] }, { type: 'flowersMixed', flowers: [] }, { type: 'bouquetTied', slot: 0, id: 'bouquet' }, { type: 'lessonDone', slot: 0, game: 'tune', stars: 1 },
+  { type: 'netMissed', slot: 0, x: 0, z: 0 }, { type: 'knocked', slot: 0, tree: 0, x: 0, z: 0, log: false }, { type: 'knocked', slot: 0, tree: 0, x: 0, z: 0, log: true }, { type: 'foraged', slot: 0, id: 'berries', x: 0, z: 0 },
   { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
 ];
 

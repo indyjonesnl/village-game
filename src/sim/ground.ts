@@ -1,7 +1,9 @@
 import { DECORATIONS } from '../data/decorations';
 import { ANIMAL_STORE, BAKERY, BOUND, FLOWER_SHOP, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SCHOOL, SHOP, TILE, tileCenter } from '../data/layout';
-import { isBeach, isSand } from './beach';
+import { isSand } from './beach';
+import { isClearing } from './forest';
 import { isFree } from './movement';
+import { isBeach, isForest } from './regions';
 import type { Decoration, Flower, World } from './types';
 import { FIELD_IDEAS, fieldFor } from './world';
 
@@ -17,6 +19,7 @@ const grass = new Map<string, boolean>();
 /** Whether anything may ever be placed here. The village itself never changes, so answers are kept. */
 export function isGrass(gx: number, gz: number): boolean {
   if (isBeach(gx)) return isSand(gx, gz);
+  if (isForest(gx)) return isClearing(gx, gz);
   const key = `${gx},${gz}`;
   let answer = grass.get(key);
   if (answer === undefined) {

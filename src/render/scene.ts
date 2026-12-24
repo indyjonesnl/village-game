@@ -3,17 +3,19 @@ import { PLACES } from '../data/layout';
 import type { DrawTarget } from '../game';
 import type { GameEvent } from '../sim/step';
 import { ROOM_FRONT } from '../data/house';
-import { isIndoors } from '../sim/house';
+import { WOODS } from '../data/forest';
+import { regionOf, type Region } from '../sim/regions';
 import type { Slot, World } from '../sim/types';
 import { AnimalView } from './animals';
 import { FieldView } from './crops';
 import { DecorationView } from './decorations';
 import { daylight } from './daylight';
 import { SAND } from '../data/beach';
-import { isBeach } from '../sim/beach';
 import { BeachView } from './beach';
 import { Effects, NEW_HOMES } from './effects';
 import { FlowerView } from './flowers';
+import { ForestView } from './forest';
+import { InsectView } from './insects';
 import { FishingView } from './fishing';
 import { HouseView } from './house';
 import { People } from './people';
@@ -29,12 +31,9 @@ const FAR = 1000;
 const DUSK = new THREE.Color('#3d3350');
 /** How long everybody looks at the new neighbour. */
 const GLANCE_SECONDS = 5;
-/** Three places far apart; each half of the screen shows one of them. */
-type Region = 'village' | 'house' | 'beach';
-const regionOf = (x: number): Region => (isIndoors(x) ? 'house' : isBeach(x) ? 'beach' : 'village');
 const SUN = new THREE.Vector3(-14, 26, 16);
-const SUNNY = { village: new THREE.Vector3(), beach: new THREE.Vector3((SAND.x0 + SAND.x1) / 2, 0, 0) };
-const GROUND = { village: '#9ac47a', house: '#e8c9a8', beach: '#f1dfb4' };
+const SUNNY = { village: new THREE.Vector3(), beach: new THREE.Vector3((SAND.x0 + SAND.x1) / 2, 0, 0), forest: new THREE.Vector3((WOODS.x0 + WOODS.x1) / 2, 0, -1) };
+const GROUND = { village: '#9ac47a', house: '#e8c9a8', beach: '#f1dfb4', forest: '#7fb868' };
 const PICTURE = { width: 320, height: 180 };
 
 /** Draws the village, once for each player. Only reads the world. */
@@ -53,6 +52,8 @@ export class VillageScene implements DrawTarget {
   private readonly house = new HouseView();
   private light = { sky: new THREE.Color(), sun: 1, hemisphere: 1, color: new THREE.Color() };
   private readonly beach = new BeachView();
+  private readonly forest = new ForestView();
+  private readonly insects = new InsectView();
   private readonly fishing = new FishingView();
   private readonly flowers = new FlowerView();
   /** Whose shadows are drawn now; views of the same place share them. */
@@ -81,7 +82,7 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.forest.group, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -131,6 +132,8 @@ export class VillageScene implements DrawTarget {
     this.decorations.update(world, this.time, light.lamps);
     this.people.update(world, this.time, seconds);
     this.beach.update(world, this.time);
+    this.forest.update(world, this.time);
+    this.insects.update(world, this.time, seconds);
     this.flowers.update(world, this.time);
     this.fishing.update(world, (slot) => this.people.rodTip(slot), this.time);
     if (this.celebrating) {
@@ -197,6 +200,8 @@ export class VillageScene implements DrawTarget {
     const inside = region === 'house';
     this.house.group.visible = inside;
     this.beach.group.visible = region === 'beach';
+    this.forest.group.visible = region === 'forest';
+    this.insects.show(region);
     this.props.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
     const { sky, color, sun, hemisphere } = this.light;
     const { brightness } = this.house;
@@ -219,7 +224,7 @@ export class VillageScene implements DrawTarget {
 
   private render(camera: THREE.PerspectiveCamera, view: View, player: THREE.Vector3 | null): void {
     this.show(player ? regionOf(player.x) : 'village');
-    for (const occluder of [...this.props.occluders, ...this.beach.occluders]) {
+    for (const occluder of [...this.props.occluders, ...this.beach.occluders, ...this.forest.occluders]) {
       const hides =
         player !== null &&
         Math.abs(player.x - occluder.x) < occluder.halfWidth + 0.3 &&

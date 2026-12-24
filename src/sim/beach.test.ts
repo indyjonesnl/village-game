@@ -239,7 +239,7 @@ test('six finds and 400 coins: the curator moves in and the museum opens', () =>
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'museum' });
 });
 
-test('one of each kind goes to the museum, with presents on the way to all eighteen', () => {
+test('one of each kind goes to the museum, with presents on the way to all thirty', () => {
   const { w } = village();
   const give = (id: (typeof FIND_IDS)[number]) => step(w, [{ type: 'donate', slot: 0, id }]);
   w.found = [...FIND_IDS];
@@ -249,12 +249,12 @@ test('one of each kind goes to the museum, with presents on the way to all eight
   expect(give('conch'), 'not found yet').toEqual([]);
   w.found = [...FIND_IDS];
   const events = FIND_IDS.flatMap((id) => [...give(id), ...give(id)]);
-  expect(events.filter((e) => e.type === 'donated')).toHaveLength(18);
+  expect(events.filter((e) => e.type === 'donated')).toHaveLength(30);
   expect(events.filter((e) => e.type === 'gift' || e.type === 'giftPiece')).toEqual([
-    { type: 'gift', hat: 'sailorHat' }, { type: 'giftPiece', kind: 'sandcastle' }, { type: 'gift', hat: 'fishHat' }, { type: 'giftPiece', kind: 'goldenFish' },
+    { type: 'gift', hat: 'sailorHat' }, { type: 'giftPiece', kind: 'sandcastle' }, { type: 'gift', hat: 'fishHat' }, { type: 'giftPiece', kind: 'goldenFish' }, { type: 'gift', hat: 'ladybirdHat' },
   ]);
-  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18]);
-  expect([w.given.length, w.decoBox.sandcastle, w.decoBox.goldenFish]).toEqual([18, 1, 1]);
+  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24]);
+  expect([w.given.length, w.decoBox.sandcastle, w.decoBox.goldenFish]).toEqual([30, 1, 1]);
 });
 
 test('the curator brings a shell in the morning', () => {

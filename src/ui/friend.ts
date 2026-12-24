@@ -70,7 +70,7 @@ export class FriendCard implements Screen {
     this.shown = state;
     const hearts = heartsOf(world, this.id);
     this.hearts.replaceChildren(...Array.from({ length: MAX_HEARTS }, (_, i) => picture(icon('heart'), i < hearts ? 'icon' : 'icon dark')));
-    if (!friend.gifted) for (const item of PRODUCT_IDS) if (inBasket(world, item) > 0) this.offered.add(item);
+    if (!friend.gifted) for (const item of PRODUCT_IDS) if (item !== 'wood' && inBasket(world, item) > 0) this.offered.add(item);
     const items: MenuItem[] = PRODUCT_IDS.filter((item) => this.offered.has(item)).map((item) => ({
       id: item,
       icon: item,

@@ -1,5 +1,5 @@
 import { TEXT } from '../data/en';
-import { basketCount, basketValue, nextValue, PRODUCT_IDS } from '../sim/economy';
+import { anythingToSell, basketCount, basketValue, nextValue, PRODUCT_IDS } from '../sim/economy';
 import type { Command } from '../sim/step';
 import type { ProductId, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
@@ -59,7 +59,7 @@ export class SellScreen implements Screen {
   }
 
   handle(input: MenuInput): 'stay' | 'close' {
-    if (input.pressed.has('hop') || basketCount(this.world()) === 0) return 'close';
+    if (input.pressed.has('hop') || !anythingToSell(this.world())) return 'close';
     this.grid.move(input.dx, input.dz);
     const id = this.grid.current!.id;
     if (this.hold.fires(input, PRODUCT_IDS.some((product) => product === id && this.stock(product) > 0))) this.choose(id);

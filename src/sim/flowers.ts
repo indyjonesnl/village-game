@@ -1,8 +1,8 @@
 import { BASIC_FLOWERS, BOUQUET_SIZE, FLOWER_IDS, FLOWER_PRICE, FLOWERS, MAX_FLOWERS, MIXES, MIXING, RAINBOW_FROM } from '../data/flowers';
-import { isBeach } from './beach';
 import { flowerShopOpen } from './economy';
 import { fenceAt } from './fences';
 import { covers, flowerAt, isGrass } from './ground';
+import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import type { BouquetId, Flower, FlowerId, Player, World } from './types';
 
@@ -16,7 +16,7 @@ interface Cell {
 /** Whether a flower can stand here: free grass in the village. */
 export const canPlantFlower = (world: World, gx: number, gz: number): boolean =>
   world.flowers.length < MAX_FLOWERS &&
-  !isBeach(gx) &&
+  regionOf(gx) === 'village' &&
   isGrass(gx, gz) &&
   !flowerAt(world, gx, gz) &&
   !fenceAt(world, gx, gz) &&

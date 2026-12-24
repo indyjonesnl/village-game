@@ -3,6 +3,7 @@ import { BAKE_IDS, MAX_OVENS } from '../data/bakery';
 import { FRIEND_IDS, HEART_POINTS, MAX_HEARTS } from '../data/friends';
 import { CROP_IDS } from '../data/crops';
 import { IDEAS } from '../data/ideas';
+import { FORAGE_IDS, KNOCKS, LOG_TREES, MAX_FORAGE } from '../data/forest';
 import { FIND_IDS, SHELL_IDS } from '../data/finds';
 import { MAX_SHELLS } from '../data/beach';
 import { BOUQUET_IDS, FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
@@ -36,7 +37,7 @@ export class SaveError extends Error {
 }
 
 type Dict = Record<string, unknown>;
-const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat', 'sailorHat', 'fishHat', 'petalHat', 'gradCap'];
+const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat', 'sailorHat', 'fishHat', 'petalHat', 'gradCap', 'ladybirdHat'];
 const LOOKS = ['skin', 'face', 'hair', 'hairColor', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
 
 const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -98,8 +99,12 @@ function checkAvatars(world: Dict) {
 function addNewThings(world: Dict) {
   const [seeds, basket, deeds] = [dict(world.seeds), dict(world.basket), dict(world.deeds)];
   for (const id of ['tomato', 'watermelon', 'wheat']) seeds[id] ??= 0;
-  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', ...BAKE_IDS, ...FIND_IDS, ...BOUQUET_IDS]) basket[id] ??= { normal: 0, golden: 0 };
-  for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven', 'shells', 'found', 'given', 'flowers']) world[key] ??= [];
+  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', ...BAKE_IDS, ...FIND_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, 'wood']) basket[id] ??= { normal: 0, golden: 0 };
+  for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven', 'shells', 'found', 'given', 'flowers', 'forage', 'logs']) world[key] ??= [];
+  // They fly in again by themselves.
+  world.insects = [];
+  const logs = list(world.logs);
+  world.logs = LOG_TREES.map((_, i) => logs[i] ?? 0);
   const box = dict((world.decoBox ??= {}));
   for (const kind of DECO_KINDS) box[kind] ??= 0;
   world.fencePieces ??= 0;
@@ -144,6 +149,14 @@ function checkFinds(world: Dict) {
     flag(shell.golden);
     finite(shell.x);
     finite(shell.z);
+  }
+  for (const knocks of list(world.logs)) count(knocks, KNOCKS);
+  const forage = list(world.forage).map(dict);
+  check(forage.length <= MAX_FORAGE);
+  for (const item of forage) {
+    oneOf(item.id, FORAGE_IDS);
+    finite(item.x);
+    finite(item.z);
   }
 }
 

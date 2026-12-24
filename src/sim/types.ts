@@ -1,19 +1,21 @@
 export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath';
 export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
-export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId;
+export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId | ForageId | 'wood';
+export type ForageId = 'mushroom' | 'berries';
 /** They grow on the grass, and are used and sold in the flower shop. */
 export type FlowerId = 'redFlower' | 'yellowFlower' | 'blueFlower' | 'orangeFlower' | 'purpleFlower' | 'greenFlower' | 'rainbowFlower';
 export type BouquetId = 'bouquet' | 'fineBouquet';
 export type LessonId = 'counting' | 'pairs' | 'next' | 'tune';
 export type FishId = 'goldfish' | 'perch' | 'catfish' | 'mackerel' | 'clownfish' | 'crab' | 'pufferfish' | 'seahorse' | 'swordfish' | 'squid' | 'anglerfish' | 'moonfish';
 export type ShellId = 'cockle' | 'scallop' | 'spiralShell' | 'starfish' | 'sandDollar' | 'conch';
+export type InsectId = 'caterpillar' | 'grasshopper' | 'bumblebee' | 'dragonfly' | 'moth' | 'firefly' | 'stagBeetle' | 'ladybird' | 'monarch' | 'peacock' | 'mantis' | 'rainbowButterfly';
 /** What the museum collects. */
-export type FindId = FishId | ShellId;
-export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie';
+export type FindId = FishId | ShellId | InsectId;
+export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie' | 'forestPie';
 export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker' | 'curator' | 'florist' | 'teacher';
 export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
 export type DecoKind =
@@ -22,8 +24,8 @@ export type DecoKind =
   | 'chair' | 'sofa' | 'beanbag' | 'cosyBed' | 'table' | 'bookcase' | 'toyChest' | 'floorLamp' | 'fireplace' | 'piano' | 'musicPlayer' | 'fishTank' | 'teddy'
   | 'painting' | 'clock' | 'roundRug' | 'longRug' | 'moonLamp' | 'sandcastle' | 'goldenFish'
   | 'chalkboard' | 'globe' | 'schoolBell' | 'schoolBag';
-export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'fence' | 'rod' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap';
+export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'fence' | 'rod' | 'net' | 'decoBox';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat';
 
 export interface Crop {
   id: CropId;
@@ -50,7 +52,7 @@ export interface Deeds {
   hearts: number;
   /** Cosiness hearts. */
   cosy: number;
-  /** Different fish and shells found. */
+  /** Different fish, shells and insects found. */
   finds: number;
 }
 
@@ -113,6 +115,8 @@ export interface Player {
   tune: number;
   line: Line | null;
   moving: boolean;
+  /** Steps since the last one in which this player walked. */
+  still: number;
 }
 
 export interface Villager {
@@ -206,6 +210,27 @@ export interface Shell {
   z: number;
 }
 
+/** An insect that sits somewhere (when it is where it wants to be) or flies there. */
+export interface Insect {
+  id: number;
+  kind: InsectId;
+  x: number;
+  z: number;
+  toX: number;
+  toZ: number;
+  /** Steps until it moves on. */
+  rest: number;
+  /** How often it got away; after a few times it stays put. */
+  misses: number;
+}
+
+/** Something to eat on the forest floor. */
+export interface Forage {
+  id: ForageId;
+  x: number;
+  z: number;
+}
+
 /** A flower on the grass, in the square around whole coordinates. */
 export interface Flower {
   kind: FlowerId;
@@ -267,6 +292,11 @@ export interface World {
   oven: Bake[];
   home: Home;
   shells: Shell[];
+  /** They come and go, and are not saved. */
+  insects: Insect[];
+  forage: Forage[];
+  /** Knocks left before each tree in the forest drops a log; 0 when it has none today. */
+  logs: number[];
   /** Every kind ever found; the first of each is kept for the museum. */
   found: FindId[];
   given: FindId[];

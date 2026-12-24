@@ -1,11 +1,14 @@
 import { RAINBOW } from '../data/animals';
 import { BEACH_ENTRANCE } from '../data/beach';
+import { FOREST_ENTRANCE, LOG_TREES } from '../data/forest';
 import { FRIENDS, isFavourite, MAX_HEARTS, POINTS } from '../data/friends';
 import { DECO_COLORS, DECORATIONS } from '../data/decorations';
 import { CROP_IDS } from '../data/crops';
 import { PLACES } from '../data/layout';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
 import { castLine, collectShells, donate, fish, type Found, pull, washShells } from './beach';
+import { collectForage, fillInsects, forestMorning, knock, moveInsects, swing } from './forest';
+import { regionOf } from './regions';
 import { bake, bakeryOpen, runOven, somethingReady, takeBakes } from './bakery';
 import { buyFlower, flowersMorning, pickFlower, plantFlower, returnFlower, sellFlowers, takeFlower, tieBouquet, waterFlowers } from './flowers';
 import { addPoints, friendsMorning, giveGift, grantWish, type Help, helps } from './friends';
@@ -20,7 +23,7 @@ import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, wal
 import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { AnimalKind, Avatar, BakeId, BouquetId, CropId, Decoration, DecoKind, FindId, FlowerId, FriendId, GiftHat, GoodId, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
+import type { AnimalKind, Avatar, BakeId, BouquetId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, GiftHat, GoodId, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
 export type Command =
@@ -66,7 +69,10 @@ export type GameEvent =
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
   | { type: 'wentIn' | 'wentOut'; slot: Slot }
-  | { type: 'travelled'; slot: Slot; to: 'beach' | 'village' }
+  | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'village' }
+  | { type: 'netMissed'; slot: Slot; x: number; z: number }
+  | { type: 'knocked'; slot: Slot; tree: number; x: number; z: number; log: boolean }
+  | { type: 'foraged'; slot: Slot; id: ForageId; x: number; z: number }
   | { type: 'cast' | 'fishBites' | 'fishAway'; slot: Slot; x: number; z: number }
   | ({ type: 'found'; slot: Slot; x: number; z: number } & Found)
   | { type: 'donated'; slot: Slot; id: FindId; count: number }
@@ -283,9 +289,19 @@ function act(world: World, player: Player): GameEvent[] {
       return [{ type: 'wentOut', slot }];
     case 'gate': {
       const { to } = target;
-      const at = to === 'beach' ? BEACH_ENTRANCE : { x: PLACES.beachGate.x, z: PLACES.beachGate.z - 1.8 };
-      Object.assign(player, at, { facing: Math.PI, hopTicks: 0 });
+      // Everybody arrives with their back to the gate.
+      const west = -Math.PI / 2;
+      const { beachGate, forestGate } = PLACES;
+      const home = regionOf(player.x) === 'forest' ? { x: forestGate.x + 1.8, z: forestGate.z, facing: -west } : { x: beachGate.x, z: beachGate.z - 1.8, facing: Math.PI };
+      const at = { beach: { ...BEACH_ENTRANCE, facing: Math.PI }, forest: { ...FOREST_ENTRANCE, facing: west }, village: home }[to];
+      Object.assign(player, at, { hopTicks: 0 });
       return [{ type: 'travelled', slot, to }];
+    }
+    case 'insect':
+      return [swing(world, player, world.insects.find((i) => i.id === target.id)!, helps(world, 'curator', 1))];
+    case 'tree': {
+      const { x, z } = LOG_TREES[target.index]!;
+      return [{ type: 'knocked', slot, tree: target.index, x, z, log: knock(world, target.index) }];
     }
     case 'water': {
       const { x, z } = target;
@@ -366,6 +382,10 @@ function run(world: World, command: Command): GameEvent[] {
     case 'buyIdea':
       if (!buyIdea(world, command.id)) return [];
       if (command.id === 'beachPath') washShells(world);
+      if (command.id === 'forestPath') {
+        forestMorning(world);
+        fillInsects(world);
+      }
       return [{ type: 'ideaBought', slot, id: command.id }];
     case 'layFence': {
       const { gx, gz } = cellAhead(player);
@@ -443,10 +463,12 @@ function tick(world: World): GameEvent[] {
   growTiles(world);
   moveVillagers(world);
   moveAnimals(world);
+  moveInsects(world);
   const events: GameEvent[] = runOven(world).map((id) => ({ type: 'bakeReady', id }));
   if (!advanceClock(world).morning) return events;
   animalMorning(world);
   washShells(world);
+  forestMorning(world);
   events.push({ type: 'morning' });
   const mixed = flowersMorning(world);
   if (mixed.length > 0) events.push({ type: 'flowersMixed', flowers: mixed.map(({ kind, gx, gz }) => ({ kind, x: gx, z: gz })) });
@@ -474,6 +496,7 @@ export function step(world: World, commands: Command[]): GameEvent[] {
     dropMissingItems(world);
   }
   for (const player of world.players) {
+    player.still = player.moving ? 0 : player.still + 1;
     if (player.hopTicks > 0) player.hopTicks--;
     if (player.seat && !seatPlace(world, player.seat)) player.seat = null;
     events.push(...fish(world, player));
@@ -485,6 +508,7 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   for (let i = 0; i < steps; i++) events.push(...tick(world));
   for (const { id: good, ...found } of collectGoods(world)) events.push({ type: 'collected', good, ...found });
   for (const found of collectShells(world)) events.push({ type: 'found', ...found });
+  for (const forage of collectForage(world)) events.push({ type: 'foraged', ...forage });
   if (asleep) for (const player of world.players) player.inBed = false;
   return events;
 }

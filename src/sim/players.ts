@@ -4,6 +4,7 @@ import { PLACES, type Point } from '../data/layout';
 import { beachOpen } from './beach';
 import { SHOP_ORDER, stockOf } from './economy';
 import { fenceAt } from './fences';
+import { forestOpen } from './forest';
 import { covers } from './ground';
 import { free, move } from './house';
 import { PLAYER_RADIUS } from './movement';
@@ -28,7 +29,7 @@ export function saveAvatar(world: World, avatar: Avatar): boolean {
 export function join(world: World, slot: Slot, avatar: Avatar): void {
   if (playerAt(world, slot) || world.players.some((p) => p.avatarId === avatar.id) || !saveAvatar(world, avatar)) return;
   const spawn = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
-  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, line: null, moving: false });
+  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, line: null, moving: false, still: 0 });
 }
 
 const PUSH_TICKS = 8;
@@ -73,7 +74,7 @@ export function heldChoices(world: World): Held[] {
   const stocked: Held[] = SHOP_ORDER.filter((item) => stockOf(world, item) > 0);
   // Without this, the last piece in the grass could never be picked up again.
   const flowers: Held[] = FLOWER_IDS.filter((id) => world.flowerSeeds[id] > 0);
-  return ['carrot', ...stocked, ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) ? (['rod'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
+  return ['carrot', ...stocked, ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) ? (['rod'] as const) : []), ...(forestOpen(world) ? (['net'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
 }
 
 export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, SHOES, SKINS, TOPS } from '../data/avatars';
 import type { Avatar } from '../sim/types';
-import { ball, block, cone, dome, pill, ring, Shaper, star, type Triple, tube } from './shaper';
+import { ball, block, cone, dome, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
-export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit', 'fish'] as const;
+export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit', 'fish', 'swing'] as const;
 export type Pose = (typeof POSES)[number];
 export const JOINTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR'] as const;
 type Joint = (typeof JOINTS)[number] | 'can' | 'rod';
@@ -11,6 +11,8 @@ type Joint = (typeof JOINTS)[number] | 'can' | 'rod';
 export interface AvatarModel {
   root: THREE.Group;
   setPose(pose: Pose, seconds: number): void;
+  /** Puts the insect net in the right hand, or away. */
+  showNet(shown: boolean): void;
   dispose(): void;
 }
 
@@ -195,6 +197,15 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
       put(pill(0.022, 0.12), '#5aa845', [0, y + 0.31, 0]);
       put(ball(0.07, 8), '#5aa845', [0.07, y + 0.37, 0], [0, 0, 0.5], [1.2, 0.4, 0.8]);
       break;
+    case 'ladybirdHat':
+      put(dome(HEAD_R + 0.05), '#e4572e', [0, y - 0.03, -0.01], [0, 0, 0], [1, 1.05, 1]);
+      put(dome(0.2), DARK, [0, y + 0.02, 0.19], [0.5, 0, 0], [1, 0.8, 0.9]);
+      for (const side of [-1, 1]) {
+        for (const [sx, sy, sz] of [[0.17, 0.25, 0.02], [0.27, 0.08, 0.02], [0.17, 0.17, -0.22]] as const) put(ball(0.055, 8), DARK, [side * sx, y + sy, sz]);
+        put(pill(0.014, 0.16), DARK, [side * 0.09, y + 0.36, 0.14], [0.3, 0, -side * 0.5]);
+        put(ball(0.045, 8), DARK, [side * 0.14, y + 0.46, 0.17]);
+      }
+      break;
     case 'gradCap':
       put(dome(HEAD_R + 0.03), '#3a4a7a', [0, y - 0.02, -0.01], [0, 0, 0], [1, 0.75, 1]);
       put(block(0.72, 0.045, 0.72), '#3a4a7a', [0, y + 0.27, 0], [0.08, 0.5, 0]);
@@ -285,6 +296,16 @@ function addExtra(s: Shaper<Joint>, extra: number, color: string) {
   }
 }
 
+/** A hoop with a bag on a stick. The same for everybody, and only made when somebody holds it. */
+let net: THREE.BufferGeometry | null = null;
+function netShape(): THREE.BufferGeometry {
+  if (net) return net;
+  const s = new Shaper<'n'>().add('n', tube(0.02, 0.028, 0.95, 7), '#a86f3f', { at: [0, 0.35, 0] });
+  s.add('n', ring(0.2, 0.022), '#e4572e', { at: [0, 1.02, 0] });
+  s.add('n', new THREE.ConeGeometry(0.19, 0.4, 12, 1, true), '#dff3ff', { at: [0, 1.02, -0.2], turn: [-Math.PI / 2, 0, 0] });
+  return (net = s.geometry('n'));
+}
+
 export function buildAvatar(look: Avatar): AvatarModel {
   const s = new Shaper<Joint>();
   const skin = SKINS[look.skin % SKINS.length]!;
@@ -330,8 +351,18 @@ export function buildAvatar(look: Avatar): AvatarModel {
   tip.position.y = 1.57;
   rod.add(tip);
 
+  let held: THREE.Mesh | null = null;
   return {
     root,
+    showNet(shown) {
+      if (shown && !held) {
+        held = new THREE.Mesh(netShape(), paint);
+        held.position.set(0, -0.34, 0.04);
+        held.rotation.x = 0.7;
+        armR.add(held);
+      }
+      if (held) held.visible = shown;
+    },
     setPose(pose, t) {
       for (const part of [torso, head, armL, armR, legL, legR, body]) part.rotation.set(0, 0, 0);
       body.position.set(0, 0, 0);
@@ -401,6 +432,15 @@ export function buildAvatar(look: Avatar): AvatarModel {
           rod.rotation.x = 0.4 + swing * 1.1;
           torso.rotation.x = (1 - swing) * -0.15 + 0.05;
           head.rotation.x = Math.sin(t * 1.4) * 0.04;
+          break;
+        }
+        case 'swing': {
+          const sweep = Math.min(1, t / 0.25);
+          const back = Math.max(0, t - 0.3) * 4;
+          armR.rotation.x = -2.4 + sweep * 1.5 + back * 0.6;
+          armR.rotation.z = -0.5 + sweep * 0.7;
+          torso.rotation.y = 0.45 - sweep * 0.8 + back * 0.3;
+          torso.rotation.x = sweep * 0.15;
           break;
         }
         case 'cheer':

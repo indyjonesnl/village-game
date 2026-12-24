@@ -16,6 +16,9 @@ export function advanceClock(world: World): { morning: boolean } {
   return { morning: world.clock === MORNING };
 }
 
+/** Fish and insects keep to these hours. */
+export const dayOrNight = (world: World): 'day' | 'night' => (world.clock >= 6 * HOUR && world.clock < 19 * HOUR ? 'day' : 'night');
+
 /** Steps until the next 06:00; always at least one. */
 export function stepsUntilMorning(world: World): number {
   return world.clock < MORNING ? MORNING - world.clock : DAY - world.clock + MORNING;

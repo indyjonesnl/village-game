@@ -2,10 +2,11 @@ import { DECO_KINDS } from '../data/decorations';
 import { FIND_IDS } from '../data/finds';
 import { FLOWER_IDS } from '../data/flowers';
 import { FRIEND_IDS } from '../data/friends';
+import { FORAGE_IDS, LOG_TREES } from '../data/forest';
 import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { HOUR } from './time';
-import type { FindId, FlowerId, Friend, Home, School, Tile, World } from './types';
+import type { FindId, FlowerId, ForageId, Friend, Home, School, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -36,6 +37,7 @@ export const newHome = (): Home => ({ walls: [0], floors: [0], rooms: ROOMS.map(
 export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false, wish: null });
 
 export const noFlowers = () => Object.fromEntries(FLOWER_IDS.map((id) => [id, 0])) as Record<FlowerId, number>;
+export const noLogs = (): number[] => LOG_TREES.map(() => 0);
 export const newSchool = (): School => ({ stars: 0, mornings: 0, pupils: {} });
 
 export function createWorld(seed: number): World {
@@ -61,6 +63,9 @@ export function createWorld(seed: number): World {
       strawberryTart: { normal: 0, golden: 0 },
       pizza: { normal: 0, golden: 0 },
       pumpkinPie: { normal: 0, golden: 0 },
+      forestPie: { normal: 0, golden: 0 },
+      wood: { normal: 0, golden: 0 },
+      ...(Object.fromEntries(FORAGE_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<ForageId, { normal: number; golden: number }>),
       egg: { normal: 0, golden: 0 },
       wool: { normal: 0, golden: 0 },
       bouquet: { normal: 0, golden: 0 },
@@ -97,6 +102,9 @@ export function createWorld(seed: number): World {
     oven: [],
     home: newHome(),
     shells: [],
+    insects: [],
+    forage: [],
+    logs: noLogs(),
     found: [],
     given: [],
     flowers: [],

@@ -15,6 +15,7 @@ export const RECIPES: Record<BakeId, Recipe> = {
   strawberryTart: { needs: { wheat: 2, strawberry: 3, egg: 1 }, hours: 6, sellPrice: 210 },
   pizza: { needs: { wheat: 2, tomato: 3 }, hours: 6, sellPrice: 230 },
   pumpkinPie: { needs: { wheat: 2, pumpkin: 1, egg: 1 }, hours: 8, sellPrice: 200 },
+  forestPie: { needs: { wheat: 2, mushroom: 2, berries: 2 }, hours: 6, sellPrice: 160 },
 };
 export const BAKE_IDS = Object.keys(RECIPES) as BakeId[];
 export const MAX_OVENS = 3;

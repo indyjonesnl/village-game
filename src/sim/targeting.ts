@@ -1,14 +1,16 @@
 import { DECORATIONS } from '../data/decorations';
 import { BEACH_GATE } from '../data/beach';
+import { FOREST_GATE, LOG_TREES } from '../data/forest';
 import { CROP_IDS } from '../data/crops';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
 import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, MUSEUM, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
 import { beachOpen, museumOpen, waterAhead } from './beach';
-import { bakeryOpen, basketCount, storeOpen } from './economy';
+import { anythingToSell, bakeryOpen, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
 import { canDecorate, decoAhead, decoSpot, freeSeat, layerOf } from './decorations';
 import { canFence, cellAhead, fenceAt } from './fences';
+import { forestOpen } from './forest';
 import { canPlantFlower, flowerShopOpen } from './flowers';
 import { flowerAt } from './ground';
 import { roomOpen, wallBetween } from './house';
@@ -21,7 +23,10 @@ export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
   | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
   | { kind: 'catalog'; room: number }
-  | { kind: 'gate'; to: 'beach' | 'village' }
+  | { kind: 'gate'; to: 'beach' | 'forest' | 'village' }
+  /** A tree with a log in it, and an insect for whoever holds the net. */
+  | { kind: 'tree'; index: number }
+  | { kind: 'insect'; id: number }
   /** Water ahead of someone with a rod, and a line that is already in it. */
   | { kind: 'water'; x: number; z: number }
   | { kind: 'line'; x: number; z: number; bites: boolean }
@@ -77,7 +82,7 @@ export function findTarget(world: World, slot: Slot): Target {
     best = target;
     bestScore = value + penalty;
   };
-  if (basketCount(world) > 0) consider({ kind: 'crate' }, PLACES.crate);
+  if (anythingToSell(world)) consider({ kind: 'crate' }, PLACES.crate);
   consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
   if (bakeryOpen(world)) consider({ kind: 'bakery' }, { x: Math.max(BAKERY.x - 2, Math.min(player.x, BAKERY.x + 2)), z: PLACES.bakery.z });
@@ -88,11 +93,21 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'gate', to: 'beach' }, PLACES.beachGate);
     consider({ kind: 'gate', to: 'village' }, BEACH_GATE);
   }
+  if (forestOpen(world)) {
+    consider({ kind: 'gate', to: 'forest' }, PLACES.forestGate);
+    consider({ kind: 'gate', to: 'village' }, FOREST_GATE);
+  }
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
   for (const kind of ['decoCart', 'bed', 'wardrobe', 'homeDoor'] as const) consider({ kind }, PLACES[kind]);
   consider({ kind: 'doormat' }, DOORMAT);
   ROOMS.forEach((room, i) => roomOpen(world, i) && consider({ kind: 'catalog', room: i }, room.catalog));
+  // The net is for insects first; whatever else is near can wait.
+  if (player.held === 'net') {
+    for (const insect of world.insects) consider({ kind: 'insect', id: insect.id }, insect, -1);
+    if ((best as Target)?.kind === 'insect') return best;
+  }
+  world.logs.forEach((knocks, index) => knocks > 0 && consider({ kind: 'tree', index }, LOG_TREES[index]!, 0, 0.5));
   const follower = world.animals.find((a) => a.follow === slot && Math.hypot(a.x - player.x, a.z - player.z) < FOLLOWER_REACH);
   if (player.held === 'rod' && !best) {
     const water = waterAhead(player);

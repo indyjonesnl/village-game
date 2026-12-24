@@ -154,6 +154,15 @@ export class Effects {
       case 'found':
         above(event.slot, { count: event.golden || event.first ? 36 : 12, colors: event.golden ? ['#ffc93c', '#fff3b0'] : ['#ffffff', '#9fe0ff', '#fff3b0'], speed: 1.6, up: 3, size: 0.07, life: 1, gravity: 5 });
         break;
+      case 'netMissed':
+        this.burst(event.x, 0.7, event.z, { count: 5, colors: ['#ffffff', '#dff3ff'], speed: 0.8, up: 0.9, size: 0.05, life: 0.5, gravity: 1 });
+        break;
+      case 'knocked':
+        this.burst(event.x, 2.2, event.z + 0.6, { count: event.log ? 26 : 9, colors: ['#5fae4b', '#8ad678', '#c98a4b'], speed: 0.9, up: 0.8, size: 0.08, life: 1.4, gravity: 3, spread: 0.9 });
+        break;
+      case 'foraged':
+        this.burst(event.x, 0.2, event.z, { count: 10, colors: ['#7bc950', '#ffffff', event.id === 'berries' ? '#5b6fd0' : '#e4572e'], speed: 1.1, up: 2.4, size: 0.06, life: 0.6 });
+        break;
       case 'donated':
         above(event.slot, { count: 24, colors: PARTY, speed: 1.6, up: 2.5, size: 0.07, life: 1.1, gravity: 4 });
         break;
