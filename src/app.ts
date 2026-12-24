@@ -1,5 +1,6 @@
 import { TRUST, WILD } from './data/wild';
 import { randomAvatar } from './data/avatars';
+import { ALL_EGGS_COINS, EGGS } from './data/festivals';
 import { HELP_HEARTS } from './data/friends';
 import { TEXT } from './data/en';
 import { SEASONS } from './data/seasons';
@@ -29,7 +30,8 @@ import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './ui/dec
 import { CharacterScreen } from './ui/characters';
 import { ControlsScreen } from './ui/controls';
 import { el, picture } from './ui/dom';
-import { Hud } from './ui/hud';
+import { Hud, PARTY_ICONS } from './ui/hud';
+import { PartyScreen } from './ui/party';
 import { icon } from './ui/icons';
 import { IdeaTreeScreen } from './ui/ideaTree';
 import { type Screen, StickSteps } from './ui/menu';
@@ -60,7 +62,7 @@ const HELP_ICONS: Record<FriendId, IconName[]> = {
   shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'], curator: ['scallop', 'rod'], florist: ['redFlower'], teacher: ['present'], smith: ['wood', 'stone'],
 };
 const HOME_ICONS = { newcomer: 'home', baker: 'bakery', curator: 'museum', florist: 'flowerShop', teacher: 'school', smith: 'workshop' } as const;
-const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated', 'flowerBought', 'bouquetTied', 'lessonDone', 'crafted', 'wildFed', 'animalJoined', 'snowmanMade']);
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated', 'flowerBought', 'bouquetTied', 'lessonDone', 'crafted', 'wildFed', 'animalJoined', 'snowmanMade', 'parcelOpened', 'allEggs']);
 
 /** One player's part of the screen: what they see, and the menu they have open. */
 class Half {
@@ -424,6 +426,15 @@ export class App {
       if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled' || event.type === 'rode' || event.type === 'sledging' || event.type === 'slid') this.halves.get(event.slot)?.hud.fade();
       if (event.type === 'harvested' && event.extra) this.halves.get(event.slot)?.hud.showCatch(event.crop, event.golden, '2');
       if (event.type === 'newSeason') this.halves.forEach((half) => half.hud.showCard([event.season, ...SEASONS[event.season].crops], 'growsWell', TEXT[event.season]));
+      if (event.type === 'partyTomorrow') this.halves.forEach((half) => half.hud.showCard(['flag', PARTY_ICONS[event.season]], 'partyTomorrow'));
+      if (event.type === 'party') this.halves.forEach((half) => half.hud.showCard(['flag', PARTY_ICONS[event.season]], `${event.season}Party`));
+      if (event.type === 'eggFound') this.halves.get(event.slot)?.hud.showCatch('paintedEgg', false, `${event.found}/${EGGS}`);
+      if (event.type === 'allEggs') this.halves.forEach((half) => half.hud.showCard(['paintedEgg', 'coin'], 'allEggs', `+${ALL_EGGS_COINS}`));
+      if (event.type === 'eggsLeft') this.halves.get(event.slot)?.hud.showCardOnce(['paintedEgg'], 'eggsLeft', `${this.world.party.found}/${EGGS}`);
+      if (event.type === 'rocketsWait') this.halves.get(event.slot)?.hud.showCardOnce(['moon', 'partyRocket'], 'rocketsWait');
+      if (event.type === 'soupAdded') this.halves.get(event.slot)?.hud.showCatch(event.crop);
+      if (event.type === 'soupEaten') this.halves.get(event.slot)?.hud.showCatch('soupBowl');
+      if (event.type === 'parcelOpened') this.halves.get(event.slot)?.hud.showCard(['present', event.present], 'forYou');
       if (event.type === 'giftPiece') this.halves.forEach((half) => half.hud.showCard(['present', event.kind], 'newPiece'));
       if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard([HOME_ICONS[event.id], 'heart'], 'newFriend'));
       if (event.type === 'friendsHelped') this.halves.forEach((half) => half.hud.showCard(['heart', ...event.helps], 'friendsHelped'));
@@ -469,6 +480,7 @@ export class App {
       if (event.menu === 'flowerShop') half?.open(new FlowerShopScreen(world, send, event.slot, back));
       if (event.menu === 'school') half?.open(new SchoolScreen(world, send, event.slot, back, (name) => this.onSound(name)));
       if (event.menu === 'workshop') half?.open(new WorkshopScreen(world, send, event.slot, back));
+      if (event.menu === 'party') half?.open(new PartyScreen(world, send, event.slot, back));
       if (event.menu === 'catalog') half?.open(new CatalogScreen(world, send, event.slot, event.room, back));
       if (event.menu === 'friend') half?.open(new FriendCard(world, send, event.slot, event.villager, this.options.portraits, back));
       if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot, back));

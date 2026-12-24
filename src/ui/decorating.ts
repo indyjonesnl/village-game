@@ -13,7 +13,7 @@ import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from '
 type Send = (command: Command) => void;
 
 /** What the three decorating menus share: a grid, a way out, and only drawing again when something changed. */
-abstract class DecoScreen implements Screen {
+export abstract class DecoScreen implements Screen {
   readonly el: HTMLElement;
   protected readonly grid: MenuGrid;
   protected leaving = false;
@@ -261,8 +261,8 @@ export class DecoBoxScreen extends DecoScreen {
   }
 }
 
-const COLOR_NAMES = ['red', 'yellow', 'green', 'blue', 'purple', 'pink'] as const;
-const paintPot = (color: string) => picture(`<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fff"/><circle cx="24" cy="24" r="19" fill="${color}"/></svg>`);
+export const COLOR_NAMES = ['red', 'yellow', 'green', 'blue', 'purple', 'pink'] as const;
+export const paintPot = (color: string) => picture(`<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fff"/><circle cx="24" cy="24" r="19" fill="${color}"/></svg>`);
 
 /** One piece that stands in the village. Sits low on the screen, so its colours can be seen while choosing. */
 export class DecoCard extends DecoScreen {

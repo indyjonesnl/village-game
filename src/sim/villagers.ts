@@ -1,5 +1,6 @@
 import { BAKERY_SPOT, CART_SPOT, CLASS_SPOT, FLOWER_SPOT, MUSEUM_SPOT, PLACES, SCHOOL_SPOT, SPOTS, STORE_SPOT, TILE, tileCenter, WORKSHOP_SPOT } from '../data/layout';
 import { DECORATIONS } from '../data/decorations';
+import { GATHERING, STAGE } from '../data/festivals';
 import { freeSeat, seatPlace } from './decorations';
 import { basketCount } from './economy';
 import { canWater, isRipe } from './farming';
@@ -13,6 +14,7 @@ import { IDEAS } from '../data/ideas';
 import { nextRandom } from './rng';
 import { SCHOOL_HOURS } from '../data/school';
 import { schoolOpen } from './school';
+import { festivalOf } from './seasons';
 import { HOUR, STEPS_PER_SECOND } from './time';
 import type { FriendId, Villager, World } from './types';
 
@@ -193,9 +195,37 @@ function visit(world: World, v: Villager): void {
   v.z += ((next.z - v.z) / distance) * STROLL;
 }
 
+const CROSSING = 1;
+
+/** On the day of a festival everybody goes to the crossing and stays there. */
+function attend(world: World, v: Villager, index: number): void {
+  v.seat = null;
+  if (v.waitTicks > 0) return void v.waitTicks--;
+  const place = GATHERING[index % GATHERING.length]!;
+  if (v.x === place.x && v.z === place.z) {
+    const child = world.players.find((p) => Math.hypot(p.x - v.x, p.z - v.z) < LOOK_DISTANCE);
+    const { x, z } = child ?? STAGE;
+    v.facing = Math.atan2(x - v.x, z - v.z);
+    // From here everybody strolls off in their own direction tomorrow.
+    v.spot = SPOTS[CROSSING]!.next[index % SPOTS[CROSSING]!.next.length]!;
+    return;
+  }
+  const goal = v.spot === CROSSING ? place : SPOTS[v.spot]!;
+  const distance = Math.hypot(goal.x - v.x, goal.z - v.z);
+  if (distance <= STROLL) {
+    Object.assign(v, { x: goal.x, z: goal.z });
+    if (goal !== place) v.spot = nextTowards(v.spot, CROSSING);
+    return;
+  }
+  v.facing = Math.atan2(goal.x - v.x, goal.z - v.z);
+  v.x += ((goal.x - v.x) / distance) * STROLL;
+  v.z += ((goal.z - v.z) / distance) * STROLL;
+}
+
 export function moveVillagers(world: World): void {
-  invite(world);
-  for (const villager of world.villagers) (villager.guest > 0 ? visit : moveVillager)(world, villager);
+  const party = festivalOf(world) !== null;
+  if (!party) invite(world);
+  world.villagers.forEach((villager, i) => (villager.guest > 0 ? visit(world, villager) : party ? attend(world, villager, i) : moveVillager(world, villager)));
 }
 
 const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PLACES.bakery, spot: BAKERY_SPOT }, curator: { at: PLACES.museum, spot: MUSEUM_SPOT }, florist: { at: PLACES.flowerShop, spot: FLOWER_SPOT }, teacher: { at: PLACES.school, spot: SCHOOL_SPOT }, smith: { at: PLACES.workshop, spot: WORKSHOP_SPOT } };

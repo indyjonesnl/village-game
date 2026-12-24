@@ -1,6 +1,7 @@
 import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
 import { FLOWER_IDS } from '../data/flowers';
+import { PARCELS, STAGE } from '../data/festivals';
 import { DOORMAT, ROOMS } from '../data/house';
 import { BEACH_BOAT, CHESTS, ISLAND_GATE, ISLAND_PALMS, LIGHT } from '../data/island';
 import { SLEDGE_STAND, SNOW_GATE } from '../data/snow';
@@ -18,7 +19,7 @@ import { regionOf } from '../sim/regions';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
 import { SEASON_DAYS } from '../data/seasons';
-import { seasonDay, seasonOf } from '../sim/seasons';
+import { festivalOf, seasonDay, seasonOf } from '../sim/seasons';
 import type { FlowerId, Player, Slot, World } from '../sim/types';
 import type { Hint } from '../sim/villagers';
 import { animate, el, picture, setText } from './dom';
@@ -35,6 +36,8 @@ export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   plant: { icon: 'sprout', text: 'hintPlant' },
   enjoy: { icon: 'heart', text: 'hintEnjoy' },
 };
+/** What the festival of each season is about. */
+export const PARTY_ICONS = { spring: 'paintedEgg', summer: 'partyRocket', autumn: 'soupPot', winter: 'lightTree' } as const;
 const HINT_SECONDS = 5;
 const CARD_SECONDS = 5;
 const CATCH_SECONDS = 2;
@@ -94,6 +97,10 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       } as const;
       return { ...gates[target.to], y: 1.9 };
     }
+    case 'stage':
+      return { icon: PARTY_ICONS[festivalOf(world)!], x: STAGE.x, y: 2, z: STAGE.z };
+    case 'parcel':
+      return { icon: 'present', ...PARCELS[slot], y: 1.2 };
     case 'sledge':
       return { icon: 'sledge', ...SLEDGE_STAND, y: 1.9 };
     case 'wild': {
@@ -193,8 +200,8 @@ export class Hud {
   }
 
   /** The same news twice in a row is shown once. */
-  showCardOnce(icons: IconName[], text: TextKey): void {
-    if (this.cards.at(-1)?.querySelector('.label')?.textContent !== TEXT[text]) this.showCard(icons, text);
+  showCardOnce(icons: IconName[], text: TextKey, number = ''): void {
+    if (this.cards.at(-1)?.querySelector('.label')?.textContent !== TEXT[text]) this.showCard(icons, text, number);
   }
 
   private runCards(seconds: number): void {
@@ -253,7 +260,7 @@ export class Hud {
     if (world.calendar !== this.shown.calendar) {
       this.shown.calendar = world.calendar;
       const [season, today] = [seasonOf(world), seasonDay(world)];
-      const dots = Array.from({ length: SEASON_DAYS }, (_, i) => el('span', i < today ? 'dot past' : i === today ? 'dot now' : 'dot'));
+      const dots = Array.from({ length: SEASON_DAYS }, (_, i) => el('span', `dot${i < today ? ' past' : i === today ? ' now' : ''}${i === SEASON_DAYS - 1 ? ' party' : ''}`));
       this.season.replaceChildren(picture(icon(season)), el('span', 'dots', ...dots));
       this.season.setAttribute('aria-label', TEXT[season]);
     }

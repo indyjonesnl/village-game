@@ -1,4 +1,5 @@
 import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
+import { STAGE } from '../data/festivals';
 import type { Point } from '../data/layout';
 import { BEACH } from './beach';
 import { FOREST } from './forest';
@@ -6,6 +7,7 @@ import { ISLAND, REEF } from './island';
 import { CAVE, MOUNTAINS } from './mountains';
 import { freeIn, isFree, moveCircle, moveIn } from './movement';
 import { isIndoors, regionOf } from './regions';
+import { festivalOf } from './seasons';
 import { HILL, SNOW } from './snow';
 import type { World } from './types';
 
@@ -38,7 +40,7 @@ export function free(world: World, x: number, z: number, radius: number): boolea
 export function move(world: World, x: number, z: number, dx: number, dz: number, radius: number): Point {
   const area = areaOf(x);
   if (area) return moveIn(area, x, z, dx, dz, radius);
-  if (!isIndoors(x)) return moveCircle(x, z, dx, dz, radius);
+  if (!isIndoors(x)) return moveCircle(x, z, dx, dz, radius, festivalOf(world) ? { kind: 'circle', ...STAGE } : undefined);
   for (const [mx, mz] of [[dx, dz], [dx / 2, dz / 2], [dx, 0], [0, dz]] as const) if (houseFree(world, x + mx, z + mz, radius)) return { x: x + mx, z: z + mz };
   return { x, z };
 }

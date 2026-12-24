@@ -6,6 +6,7 @@ import { BEACH_BOAT, CHESTS, ISLAND_GATE, ISLAND_PALMS, LIGHT } from '../data/is
 import { SLEDGE_STAND, SNOW_GATE } from '../data/snow';
 import type { WildKind } from '../data/wild';
 import { CROP_IDS } from '../data/crops';
+import { PARCELS, STAGE } from '../data/festivals';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
 import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, MUSEUM, PLACES, type Point, SHOP, tileCenter, WORKSHOP } from '../data/layout';
@@ -14,6 +15,7 @@ import { anythingToSell, bakeryOpen, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
 import { canDecorate, decoAhead, decoSpot, freeSeat, layerOf } from './decorations';
 import { canFence, cellAhead, fenceAt } from './fences';
+import { hasParcel } from './festivals';
 import { forestOpen } from './forest';
 import { canPlantFlower, flowerShopOpen } from './flowers';
 import { flowerAt } from './ground';
@@ -21,6 +23,7 @@ import { roomOpen, wallBetween } from './house';
 import { islandOpen } from './island';
 import { cartRuns, hallOpen, mountainOpen } from './mountains';
 import { playerAt } from './players';
+import { festivalOf } from './seasons';
 import { schoolOpen } from './school';
 import { snowOpen } from './snow';
 import { workshopOpen } from './workshop';
@@ -33,6 +36,8 @@ export type Target =
   | { kind: 'catalog'; room: number }
   | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'village' }
   | { kind: 'sledge' }
+  /** What stands on the crossing during a festival, and this child's own parcel. */
+  | { kind: 'stage' | 'parcel' }
   | { kind: 'wild'; id: WildKind }
   /** A rock that still glitters, and the mine cart in a hall. */
   | { kind: 'rock'; index: number }
@@ -97,6 +102,8 @@ export function findTarget(world: World, slot: Slot): Target {
     best = target;
     bestScore = value + penalty;
   };
+  if (festivalOf(world)) consider({ kind: 'stage' }, STAGE, 0, STAGE.r);
+  if (hasParcel(world, player)) consider({ kind: 'parcel' }, PARCELS[slot], -0.3);
   if (anythingToSell(world)) consider({ kind: 'crate' }, PLACES.crate);
   consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });

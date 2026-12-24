@@ -3,6 +3,8 @@ import { BAKE_IDS, MAX_OVENS } from '../data/bakery';
 import { FRIEND_IDS, HEART_POINTS, MAX_HEARTS } from '../data/friends';
 import { CROP_IDS } from '../data/crops';
 import { IDEAS } from '../data/ideas';
+import { EGGS, ORNAMENT_PLACES, ORNAMENTS } from '../data/festivals';
+import { SEASON_IDS } from '../data/seasons';
 import { FORAGE_IDS, KNOCKS, LOG_TREES, MAX_FORAGE } from '../data/forest';
 import { ORES, TAPS } from '../data/mountains';
 import { CRYSTAL_IDS, FIND_IDS, INSECTS, SEA_IDS, SHELL_IDS } from '../data/finds';
@@ -24,7 +26,7 @@ import { isIndoors } from '../sim/house';
 import { MAX_AVATARS } from '../sim/players';
 import { DAY } from '../sim/time';
 import type { World } from '../sim/types';
-import { fieldFor, newBalls, newFriend, newHome, newSchool, newSnowmen, noChests, noFlowers, noPalms } from '../sim/world';
+import { fieldFor, newBalls, newFriend, newHome, newParty, newSchool, newSnowmen, noChests, noFestivals, noFlowers, noPalms } from '../sim/world';
 
 export interface SaveFile {
   format: 'village-game';
@@ -42,7 +44,7 @@ export class SaveError extends Error {
 }
 
 type Dict = Record<string, unknown>;
-const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat', 'sailorHat', 'fishHat', 'petalHat', 'gradCap', 'ladybirdHat', 'minerHat', 'gemCrown', 'penguinHat', 'parrotHat'];
+const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat', 'sailorHat', 'fishHat', 'petalHat', 'gradCap', 'ladybirdHat', 'minerHat', 'gemCrown', 'penguinHat', 'parrotHat', 'chickHat', 'rocketHat', 'pumpkinHat', 'treeHat'];
 const LOOKS = ['skin', 'face', 'hair', 'hairColor', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
 
 const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -235,6 +237,32 @@ function checkSnow(world: Dict) {
   count(world.snowmanDay);
 }
 
+/** A festival that cannot be read simply starts again. */
+function checkParty(world: Dict) {
+  try {
+    const party = dict(world.party);
+    for (const key of ['started', 'thanked', 'lit']) flag(party[key]);
+    count(party.found, EGGS);
+    count(party.hangs);
+    const eggs = list(party.eggs).map(dict);
+    check(eggs.length <= EGGS);
+    for (const egg of eggs) {
+      finite(egg.x);
+      finite(egg.z);
+      count(egg.color, DECO_COLORS.length - 1);
+    }
+    uniqueFrom(party.soup, CROP_IDS);
+    check(list(party.hung).length <= ORNAMENT_PLACES);
+    for (const kind of list(party.hung)) count(kind, ORNAMENTS.length - 1);
+    check(list(party.opened).every((id) => typeof id === 'string'));
+  } catch {
+    world.party = newParty();
+  }
+  const partied = isDict(world.partied) ? world.partied : {};
+  world.partied = noFestivals();
+  for (const id of SEASON_IDS) if (Number.isSafeInteger(partied[id]) && (partied[id] as number) > 0) (world.partied as Dict)[id] = partied[id];
+}
+
 function checkIsland(world: Dict) {
   mend(world, 'corals', () => [], lying(SEA_IDS, MAX_CORALS));
   mend(world, 'chests', noChests, (chests) => {
@@ -375,6 +403,7 @@ function checkWorld(world: Dict) {
   checkFlowers(world);
   checkSnow(world);
   checkIsland(world);
+  checkParty(world);
   checkSchool(world);
   const villagers = list(world.villagers).map(dict);
   uniqueFrom(villagers.map((v) => v.id), FRIEND_IDS);

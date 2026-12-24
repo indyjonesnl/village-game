@@ -455,6 +455,36 @@ const MODELS: Record<DecoKind, (add: Add) => void> = {
     add(tube(0.02, 0.02, 0.5, 6), DARK_WOOD, [0, 2.1, -0.1]);
     add(block(0.32, 0.2, 0.02), OWN_DARK, [0.17, 2.24, -0.1]);
   },
+  bigEgg(add) {
+    add(tube(0.36, 0.42, 0.14, 18), LEAF, [0, 0.07, 0]);
+    add(ball(0.4, 18), OWN, [0, 0.62, 0], [0, 0, 0], [1, 1.32, 1]);
+    for (const [y, r] of [[0.46, 0.38], [0.8, 0.37]] as const) add(ring(r, 0.035), '#ffffff', [0, y, 0], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 9; i++) add(ball(0.055, 8), '#ffc93c', [Math.sin(i * 0.698) * 0.4, 0.63, Math.cos(i * 0.698) * 0.4]);
+  },
+  partyRocket(add) {
+    add(tube(0.3, 0.34, 0.12, 16), STONE, [0, 0.06, 0]);
+    add(tube(0.2, 0.2, 0.85, 16), OWN, [0, 0.72, 0]);
+    for (const y of [0.42, 1.02]) add(tube(0.205, 0.205, 0.08, 16), '#ffffff', [0, y, 0]);
+    add(cone(0.26, 0.42, 16), OWN_DARK, [0, 1.35, 0]);
+    add(ball(0.05, 8), '#ffc93c', [0, 1.58, 0]);
+    for (let i = 0; i < 3; i++) add(block(0.03, 0.34, 0.2), OWN_DARK, [Math.sin(i * 2.094) * 0.26, 0.32, Math.cos(i * 2.094) * 0.26], [0, i * 2.094, 0]);
+    add(star(0.13), '#ffc93c', [0, 0.72, 0.2]);
+  },
+  soupPot(add) {
+    for (let i = 0; i < 3; i++) add(pill(0.06, 0.7), DARK_WOOD, [0, 0.08, 0], [Math.PI / 2, 0, i * 1.05]);
+    add(dome(0.46), '#5c6b7a', [0, 0.62, 0], [Math.PI, 0, 0]);
+    add(new THREE.CylinderGeometry(0.46, 0.46, 0.16, 18, 1, true), '#5c6b7a', [0, 0.7, 0]);
+    add(ring(0.46, 0.045), OWN, [0, 0.78, 0], [Math.PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.43, 0.43, 0.02, 18), '#f0913a', [0, 0.75, 0]);
+    for (const [x, z, color] of [[0.15, 0.1, '#e4402e'], [-0.17, 0.05, '#7bc950'], [0.02, -0.2, '#ffd02e']] as const) add(ball(0.07, 8), color, [x, 0.77, z]);
+    add(tube(0.022, 0.022, 0.6, 7), WOOD, [0.24, 0.98, -0.12], [0.3, 0, -0.45]);
+  },
+  lightTree(add) {
+    add(tube(0.26, 0.2, 0.22, 14), OWN, [0, 0.11, 0]);
+    for (const [r, height, y] of [[0.56, 0.75, 0.62], [0.44, 0.65, 1.04], [0.3, 0.55, 1.42]] as const) add(cone(r, height, 16), '#2f8f57', [0, y, 0]);
+    add(star(0.15), '#ffc93c', [0, 1.78, 0]);
+    for (let i = 0; i < 7; i++) add(ball(0.055, 8), OWN, [Math.sin(i * 2.4) * (0.47 - i * 0.045), 0.42 + i * 0.16, Math.cos(i * 2.4) * (0.47 - i * 0.045)]);
+  },
   goldenFish(add) {
     const [gold, deep] = ['#f3b21a', '#d9920f'];
     add(tube(0.36, 0.42, 0.24, 20), STONE, [0, 0.12, 0]);
@@ -493,6 +523,7 @@ const LIGHTS: Partial<Record<DecoKind, { points: Triple[]; reach: number; size?:
   stringLights: { points: [-1, -0.67, -0.33, 0, 0.33, 0.67, 1].map((x): Triple => [x, 1.38 + (x / 1.33) ** 2 * 0.42, 0]), reach: 2.8 },
   campfire: { points: [], reach: 3 },
   gemLamp: { points: [], reach: 3 },
+  lightTree: { points: [0, 1, 2, 3, 4].map((i): Triple => [Math.sin(i * 1.9 - 1) * (0.44 - i * 0.05), 0.5 + i * 0.22, Math.cos(i * 1.9 - 1) * (0.44 - i * 0.05)]), reach: 3, size: 0.8 },
 };
 /** Whether a piece gives light: switches decide for some, and dusk for the rest. Indoors they are always welcome. */
 export const shines = (deco: Decoration, lamps: boolean): boolean => !!LIGHTS[deco.kind] && !deco.off && (DECORATIONS[deco.kind].use === 'switch' || lamps || isIndoors(deco.gx));

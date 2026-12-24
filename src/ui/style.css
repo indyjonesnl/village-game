@@ -37,6 +37,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .dots { display: flex; gap: 4px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--edge); }
 .dot.past { background: #b99a6b; }
+/* The festival: a little flag. */
+.dot.party { width: 12px; height: 12px; margin-top: -2px; border-radius: 0; clip-path: polygon(0 0, 100% 35%, 28% 62%, 28% 100%, 0 100%); background: #e4572e; }
 .dot.now { background: var(--gold); box-shadow: 0 0 0 2px var(--ink); }
 .hand { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .holding { display: flex; align-items: center; gap: 8px; padding: 8px 18px 8px 12px; background: var(--cream); border: 4px solid var(--edge); border-radius: 26px; }
@@ -151,6 +153,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .deco-card .item { min-width: 0; width: 46px; padding: 6px 4px; border-radius: 18px; }
 .deco-card .item > .icon { width: 36px; height: 36px; }
 .deco-card .item .label { display: none; }
+.dot.party.now { background: #e4572e; }
+.party .item .gives { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; }
 .deco-card .item .cap { font-size: 11px; padding: 0 3px; line-height: 16px; min-width: 0; white-space: normal; }
 .purse .cosiness { display: none; align-items: center; gap: 6px; }
 .purse .cosiness.shown { display: inline-flex; }

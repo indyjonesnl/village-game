@@ -64,6 +64,9 @@ export const SOUNDS = {
   bell1: tune('sine', [659, 1319], 0, 0.55, 0.3),
   bell2: tune('sine', [784, 1568], 0, 0.55, 0.3),
   bell3: tune('sine', [1047, 2093], 0, 0.55, 0.3),
+  party: tune('triangle', [523, 659, 784, 659, 784, 1047, 784, 1047], 0.14, 0.4, 0.4),
+  // A soft whistle going up and a twinkle, never a bang.
+  rocket: [{ wave: 'sine', from: 420, to: 1250, at: 0, length: 0.8, gain: 0.16 }, ...tune('sine', [1568, 2093, 1760, 2349, 1976], 0.09, 0.4, 0.13).map((note) => ({ ...note, at: note.at + 0.95 }))],
   gift: tune('triangle', [523, 523, 784, 1047], 0.13, 0.35, 0.4),
   arrival: tune('triangle', [392, 523, 659, 784, 659, 784, 1047, 1319], 0.15, 0.5, 0.4),
 } satisfies Record<string, Note[]>;
@@ -144,6 +147,16 @@ export function soundFor(event: GameEvent): SoundName {
     case 'morning': return 'morning';
     case 'rain': return 'rain';
     case 'newSeason': return 'season';
+    case 'partyTomorrow': return 'season';
+    case 'party': return 'party';
+    case 'eggFound': return 'harvest';
+    case 'allEggs': return 'golden';
+    case 'eggsLeft': case 'rocketsWait': return 'hello';
+    case 'rocket': return 'rocket';
+    case 'soupAdded': return 'plop';
+    case 'soupEaten': return 'hum';
+    case 'hung': return 'ding';
+    case 'parcelOpened': return 'gift';
     case 'gift': return 'gift';
     case 'villagerArrived': return 'arrival';
   }

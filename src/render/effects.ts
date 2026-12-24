@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DECO_COLORS } from '../data/decorations';
+import { STAGE } from '../data/festivals';
 import { FLOWERS } from '../data/flowers';
 import { PLACES, type Point, tileCenter } from '../data/layout';
 import type { GameEvent } from '../sim/step';
@@ -7,8 +8,13 @@ import type { Slot, World } from '../sim/types';
 
 /** Where everybody looks when somebody new moves in. */
 export const NEW_HOMES = { newcomer: PLACES.emptyHouse, baker: PLACES.bakery, curator: PLACES.museum, florist: PLACES.flowerShop, teacher: PLACES.school, smith: PLACES.workshop };
-const LIMIT = 400;
+const LIMIT = 600;
+/** A rocket climbs this long, to a point that both halves of the screen can see. */
+const CLIMB = 0.95;
+const MAX_ROCKETS = 6;
+const PETALS = 64;
 const MAX_COINS = 40;
+const GLITTER = '#ffc93c';
 const PARTY = ['#ff6b8b', '#ffc93c', '#4cc9f0', '#7bc950', '#b79cff'];
 
 interface Bit {
@@ -40,6 +46,7 @@ interface Burst {
 export class Effects {
   readonly mesh: THREE.InstancedMesh;
   private bits: Bit[] = [];
+  private rockets: { x: number; y: number; z: number; age: number; color: string }[] = [];
   private partyLeft = 0;
   private readonly at = new THREE.Object3D();
 
@@ -74,6 +81,26 @@ export class Effects {
     }
   }
 
+  /** A slow round flower of light. It drifts apart and shrinks. */
+  private bloom(x: number, y: number, z: number, color: string): void {
+    for (let i = 0; i < PETALS && this.bits.length < LIMIT; i++) {
+      const up = 1 - (2 * (i + 0.5)) / PETALS;
+      const [a, flat, speed] = [i * 2.4, Math.sqrt(1 - up * up), i % 4 ? 2.1 : 1.2];
+      this.bits.push({ x, y, z, vx: Math.sin(a) * flat * speed, vy: up * speed + 0.35, vz: Math.cos(a) * flat * speed * 0.6, size: 0.1, age: 0, life: 1.9 + (i % 5) * 0.12, gravity: 0.7, color: new THREE.Color(i % 4 ? color : '#fff3d6') });
+    }
+  }
+
+  private climb(seconds: number): void {
+    this.rockets = this.rockets.filter((rocket) => {
+      rocket.age += seconds;
+      const share = Math.min(1, rocket.age / CLIMB);
+      const [x, y, z] = [STAGE.x + (rocket.x - STAGE.x) * share, 1 + (rocket.y - 1) * (1 - (1 - share) ** 2), STAGE.z + (rocket.z - STAGE.z) * share];
+      if (share === 1) this.bloom(x, y, z, rocket.color);
+      else this.burst(x, y, z, { count: 1, colors: ['#fff3b0'], speed: 0.1, up: -0.2, size: 0.09, life: 0.5, gravity: 0.5, spread: 0.02 });
+      return share < 1;
+    });
+  }
+
   private partyAt: Point = PLACES.emptyHouse;
 
   onEvent(event: GameEvent, world: World): void {
@@ -106,7 +133,25 @@ export class Effects {
         this.burst(x, 0.5, z, { count: 20, colors: ['#bdeafc', '#4cc9f0'], speed: 1.8, up: 2.6, size: 0.06, life: 0.8 });
         break;
       }
-      case 'gift': case 'giftPiece':
+      case 'rocket':
+        if (this.rockets.length < MAX_ROCKETS) this.rockets.push({ x: STAGE.x + (Math.random() - 0.5) * 6, y: 2.7 + Math.random() * 0.8, z: STAGE.z - 1 - Math.random() * 1.5, age: 0, color: DECO_COLORS[event.color]! });
+        break;
+      case 'eggFound':
+        this.burst(event.x, 0.4, event.z, { count: 18, colors: ['#ff8fd0', '#ffc93c', '#5db7f0', '#ffffff'], speed: 1.4, up: 3, size: 0.07, life: 0.9, gravity: 5 });
+        break;
+      case 'soupAdded':
+        this.burst(STAGE.x, 1.2, STAGE.z, { count: 14, colors: ['#f0913a', '#ffd9a0'], speed: 0.8, up: 2.4, size: 0.07, life: 0.7, spread: 0.3 });
+        break;
+      case 'soupEaten':
+        above(event.slot, { count: 12, colors: ['#ff6b8b', '#ffb3c6'], speed: 0.6, up: 1.6, size: 0.08, life: 1.2, gravity: 0, spread: 0.3 });
+        break;
+      case 'hung':
+        this.burst(STAGE.x, 1.8, STAGE.z + 0.9, { count: 14, colors: ['#fff3b0', '#ffffff', GLITTER], speed: 0.9, up: 1.2, size: 0.06, life: 1.1, gravity: 1.2, spread: 0.7 });
+        break;
+      case 'parcelOpened':
+        this.burst(event.x, 0.4, event.z, { count: 34, colors: PARTY, speed: 1.8, up: 4, size: 0.07, life: 1.4, gravity: 4 });
+        break;
+      case 'gift': case 'giftPiece': case 'allEggs':
         for (const slot of [0, 1] as Slot[]) above(slot, { count: 35, colors: PARTY, speed: 2, up: 4, size: 0.07, life: 1.6, gravity: 4 });
         break;
       case 'petted': case 'fed': case 'animalComes': case 'bathed': {
@@ -233,6 +278,7 @@ export class Effects {
   }
 
   update(seconds: number): void {
+    this.climb(seconds);
     if (this.partyLeft > 0) {
       const before = Math.floor(this.partyLeft / 0.5);
       this.partyLeft -= seconds;

@@ -25,6 +25,7 @@ test('a full field in split screen stays within the drawing budget', async ({ pa
     );
     w.insects = (['monarch', 'peacock', 'mantis'] as const).map((kind, i) => ({ id: i + 1, kind, x: i, z: 1, toX: i, toZ: 1, rest: 9999, misses: 3 }));
     w.clock = 22 * 500;
+    w.calendar = 19;
     w.players.forEach((p, i) => Object.assign(p, { x: i * 1.5 - 2, z: 2, held: 'net' }));
     w.villagers.push({ ...w.villagers[0]!, id: 'newcomer' }, { ...w.villagers[0]!, id: 'baker' }, { ...w.villagers[0]!, id: 'curator' }, { ...w.villagers[0]!, id: 'florist' }, { ...w.villagers[0]!, id: 'teacher' }, { ...w.villagers[0]!, id: 'smith' });
     const kinds = Object.keys(w.picked) as (keyof typeof w.picked)[];

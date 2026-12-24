@@ -69,4 +69,6 @@ export function moveIn(area: Area, x: number, z: number, dx: number, dz: number,
   return freeIn(area, next.x, next.z, radius) ? next : { x, z };
 }
 
-export const moveCircle = (x: number, z: number, dx: number, dz: number, radius: number): Point => moveIn(VILLAGE, x, z, dx, dz, radius);
+/** Through the village, also around something that only stands there today. */
+export const moveCircle = (x: number, z: number, dx: number, dz: number, radius: number, today?: Obstacle): Point =>
+  moveIn(today ? { ...VILLAGE, obstacles: [...OBSTACLES, today] } : VILLAGE, x, z, dx, dz, radius);

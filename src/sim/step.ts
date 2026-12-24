@@ -1,9 +1,11 @@
 import { RAINBOW } from '../data/animals';
 import { BEACH_ENTRANCE } from '../data/beach';
 import { FOREST_ENTRANCE, LOG_TREES } from '../data/forest';
+import { SEASON_DAYS } from '../data/seasons';
 import { FRIENDS, isFavourite, MAX_HEARTS, POINTS } from '../data/friends';
 import { DECO_COLORS, DECORATIONS } from '../data/decorations';
 import { CROP_IDS } from '../data/crops';
+import { EGGS, PARCELS } from '../data/festivals';
 import { PLACES } from '../data/layout';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
 import { CABLE_BASE, CAVE_ENTRANCE, CAVE_MOUTH, MOUNTAIN_ENTRANCE, ORES } from '../data/mountains';
@@ -18,6 +20,7 @@ import { bake, bakeryOpen, runOven, somethingReady, takeBakes } from './bakery';
 import { buyFlower, flowersMorning, pickFlower, plantFlower, returnFlower, sellFlowers, takeFlower, tieBouquet, waterFlowers } from './flowers';
 import { addPoints, friendsMorning, giveGift, grantWish, type Help, helps } from './friends';
 import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
+import { addToSoup, collectEggs, eatSoup, gather, hang, launch, lightUp, openParcel, runFestival } from './festivals';
 import { growTiles, harvest, plant, water } from './farming';
 import { buyDeco, decoById, growCosy, placeDeco, returnDeco, seatPlace, sitDown, takeDeco } from './decorations';
 import { cellAhead, pickFence, placeFence } from './fences';
@@ -30,7 +33,7 @@ import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, wal
 import { bathe, collectCrystals, glide, pushSnowballs, ride, snowMorning, startRide } from './snow';
 import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
-import { seasonDay, seasonOf } from './seasons';
+import { festivalOf, seasonDay, seasonOf } from './seasons';
 import { weather } from './weather';
 import { advanceClock, stepsUntilMorning, STEPS_PER_SECOND } from './time';
 import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, FruitId, GiftHat, Good, IdeaId, LessonId, PaidSeed, Player, ProductId, SeasonId, Slot, World } from './types';
@@ -63,6 +66,11 @@ export type Command =
   | { type: 'tieBouquet'; slot: Slot; id: BouquetId }
   /** A finished game at school. */
   | { type: 'lesson'; slot: Slot; game: LessonId; mistakes: number }
+  /** At a festival. */
+  | { type: 'rocket'; slot: Slot; color: number }
+  | { type: 'soup'; slot: Slot; crop: CropId }
+  | { type: 'eatSoup'; slot: Slot }
+  | { type: 'hang'; slot: Slot; kind: number }
   | { type: 'restyle'; slot: Slot; room: number; part: 'wall' | 'floor'; style: number }
   | { type: 'rename'; slot: Slot; animal: number; name: string }
   | { type: 'buyIdea'; slot: Slot; id: IdeaId }
@@ -75,7 +83,7 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' | 'party' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
@@ -130,6 +138,14 @@ export type GameEvent =
   | { type: 'waved' | 'hopped' | 'wentToBed'; slot: Slot }
   | { type: 'morning' | 'rain' }
   | { type: 'newSeason'; season: SeasonId }
+  | { type: 'partyTomorrow' | 'party'; season: SeasonId }
+  | { type: 'eggFound'; slot: Slot; x: number; z: number; found: number }
+  | { type: 'allEggs' }
+  | { type: 'eggsLeft' | 'rocketsWait' | 'soupEaten'; slot: Slot }
+  | { type: 'rocket'; slot: Slot; color: number }
+  | { type: 'soupAdded'; slot: Slot; crop: CropId; kinds: number; fresh: boolean }
+  | { type: 'hung'; slot: Slot; kind: number }
+  | { type: 'parcelOpened'; slot: Slot; present: DecoKind; x: number; z: number }
   | { type: 'gift'; hat: GiftHat }
   | { type: 'villagerArrived'; id: 'newcomer' | (typeof ARRIVALS)[number]['friend'] };
 
@@ -346,6 +362,16 @@ function act(world: World, player: Player): GameEvent[] {
       Object.assign(player, at, { hopTicks: 0 });
       return [{ type: 'travelled', slot, to }];
     }
+    case 'stage': {
+      const season = festivalOf(world);
+      if (season === 'spring') return [{ type: 'eggsLeft', slot }];
+      if (season === 'summer' && !lightUp(world)) return [{ type: 'rocketsWait', slot }];
+      return [{ type: 'openMenu', slot, menu: 'party' }];
+    }
+    case 'parcel': {
+      const opened = openParcel(world, player);
+      return opened ? [{ type: 'parcelOpened', slot, present: opened.present, ...PARCELS[slot] }, ...unwrap(world, opened.thanks)] : [];
+    }
     case 'sledge':
       startRide(world, player);
       return [{ type: 'sledging', slot }];
@@ -519,6 +545,25 @@ function run(world: World, command: Command): GameEvent[] {
       const { stars, present } = finishLesson(world, player.avatarId, command.game, command.mistakes);
       return [{ type: 'lessonDone', slot, game: command.game, stars }, ...unwrap(world, present)];
     }
+    case 'rocket': {
+      const { color } = command;
+      const done = launch(world, color);
+      return done ? [{ type: 'rocket', slot, color }, ...unwrap(world, done.thanks)] : [];
+    }
+    case 'soup': {
+      const { crop } = command;
+      const done = addToSoup(world, crop);
+      return done ? [{ type: 'soupAdded', slot, crop, kinds: done.kinds, fresh: done.fresh }, ...unwrap(world, done.thanks)] : [];
+    }
+    case 'eatSoup': {
+      const done = eatSoup(world);
+      return done ? [{ type: 'soupEaten', slot }, ...unwrap(world, done.thanks)] : [];
+    }
+    case 'hang': {
+      const { kind } = command;
+      const done = hang(world, kind);
+      return done ? [{ type: 'hung', slot, kind }, ...unwrap(world, done.thanks)] : [];
+    }
     case 'restyle': {
       const { room, part } = command;
       const done = restyle(world, room, part, command.style);
@@ -553,6 +598,7 @@ function tick(world: World): GameEvent[] {
   wildMorning(world);
   events.push({ type: 'morning' });
   if (seasonDay(world) === 0) events.push({ type: 'newSeason', season: seasonOf(world) });
+  if (seasonDay(world) === SEASON_DAYS - 2) events.push({ type: 'partyTomorrow', season: seasonOf(world) });
   const mixed = flowersMorning(world);
   if (mixed.length > 0) events.push({ type: 'flowersMixed', flowers: mixed.map(({ kind, gx, gz }) => ({ kind, x: gx, z: gz })) });
   const helped = friendsMorning(world);
@@ -595,7 +641,15 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   }
   const asleep = world.players.length > 0 && world.players.every((p) => p.inBed);
   const steps = asleep ? stepsUntilMorning(world) : 1;
-  for (let i = 0; i < steps; i++) events.push(...tick(world));
+  for (let i = 0; i < steps; i++) {
+    const news = tick(world);
+    events.push(...news);
+    if (!runFestival(world)) continue;
+    events.push({ type: 'party', season: festivalOf(world)! });
+    // Unless they are welcoming somebody new.
+    if (asleep && !news.some((e) => e.type === 'villagerArrived')) gather(world);
+  }
+  for (const { thanks, ...egg } of collectEggs(world)) events.push({ type: 'eggFound', ...egg }, ...(egg.found === EGGS ? [{ type: 'allEggs' as const }] : []), ...unwrap(world, thanks));
   for (const { id: good, ...found } of collectGoods(world)) events.push({ type: 'collected', good, ...found });
   for (const found of collectShells(world)) events.push({ type: 'found', ...found });
   for (const found of collectCrystals(world)) events.push({ type: 'found', ...found });

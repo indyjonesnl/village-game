@@ -27,6 +27,7 @@ import { PairsGame, TuneGame } from './lessons';
 import { MuseumScreen } from './museum';
 import { WorkshopScreen } from './workshop';
 import { SchoolScreen } from './school';
+import { PartyScreen } from './party';
 import { SellScreen } from './sell';
 import { ShopScreen } from './shop';
 import { TitleScreen } from './title';
@@ -101,6 +102,65 @@ test('the season and its days are shown below the clock', () => {
   expect(seen()).toEqual([TEXT.spring, 5, 0, 1]);
   world.calendar = 13;
   expect(seen()).toEqual([TEXT.autumn, 5, 3, 1]);
+});
+
+test('the last dot of a season is a little flag', () => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  const hud = new Hud(0, () => null, () => 'E');
+  hud.update(world, 0.016, null, false);
+  expect([...hud.el.querySelectorAll('.season .dot')].map((dot) => dot.classList.contains('party'))).toEqual([false, false, false, false, true]);
+});
+
+function partyMenu(calendar: number, change: (world: ReturnType<typeof createWorld>) => void = () => {}) {
+  const world = createWorld(1);
+  world.calendar = calendar;
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  change(world);
+  const sent: Command[] = [];
+  const screen = new PartyScreen(() => world, (c) => sent.push(c), 0);
+  const ids = () => buttons(screen.el).map((b) => b.dataset.id);
+  return { world, sent, screen, ids };
+}
+
+test('fireworks: a colour sends up a rocket, and the menu stays for the next one', () => {
+  const { sent, screen, ids } = partyMenu(9);
+  expect(ids()).toHaveLength(7);
+  expect(screen.handle(input({ press: 'do' }))).toBe('stay');
+  screen.handle(input({ dx: 1 }));
+  screen.handle(input({ press: 'do' }));
+  expect(sent).toEqual([{ type: 'rocket', slot: 0, color: 0 }, { type: 'rocket', slot: 0, color: 1 }]);
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+});
+
+test('soup: a kind goes in once, so pressing on never empties the basket', () => {
+  const { world, sent, screen, ids } = partyMenu(14, (w) => { w.basket.carrot.normal = 3; w.basket.wheat.golden = 1; });
+  expect(ids()).toEqual(['carrot', 'wheat', 'eat', 'back']);
+  screen.handle(input({ press: 'do' }));
+  step(world, sent.splice(0));
+  screen.refresh();
+  expect(screen.el.querySelector('[data-id=carrot]')!.classList.contains('on')).toBe(true);
+  screen.handle(input({ press: 'do' }));
+  expect(sent).toEqual([]);
+  expect(world.basket.carrot.normal).toBe(2);
+  world.basket.wheat.golden = 0;
+  screen.refresh();
+  expect(ids()).toEqual(['carrot', 'wheat', 'eat', 'back']);
+  screen.handle(input({ dx: 1 }));
+  screen.handle(input({ press: 'do' }));
+  screen.handle(input({ dx: 1 }));
+  screen.handle(input({ press: 'do' }));
+  expect(sent).toEqual([{ type: 'eatSoup', slot: 0 }]);
+});
+
+test('light tree: six ornaments, and the menu closes when the festival is over', () => {
+  const { world, sent, screen, ids } = partyMenu(19);
+  expect(ids()).toHaveLength(7);
+  screen.handle(input({ press: 'do' }));
+  expect(sent).toEqual([{ type: 'hang', slot: 0, kind: 0 }]);
+  world.calendar++;
+  screen.refresh();
+  expect(screen.handle(input())).toBe('close');
 });
 
 test('shop: buying, giving back and wobbling when too dear', () => {

@@ -5,6 +5,7 @@ import { PLACES } from '../data/layout';
 import { HOP_TICKS } from '../sim/players';
 import type { GameEvent } from '../sim/step';
 import { regionOf } from '../sim/regions';
+import { festivalOf } from '../sim/seasons';
 import { inSpring } from '../sim/snow';
 import { STEPS_PER_SECOND } from '../sim/time';
 import { decoById, seatPlace } from '../sim/decorations';
@@ -64,7 +65,11 @@ export class People {
       case 'snowmanMade': case 'animalJoined': case 'slid': return player(event.slot, 'cheer', 1.4);
       case 'wildWish': return player(event.slot, 'wave', 0.9);
       case 'donated': return player(event.slot, 'cheer', 0.9);
-      case 'gift':
+      case 'soupAdded': case 'hung': return player(event.slot, 'plant', 0.45);
+      case 'rocket': case 'soupEaten': return player(event.slot, 'cheer', 1);
+      case 'eggFound': return player(event.slot, 'harvest', 0.7);
+      case 'parcelOpened': return player(event.slot, 'cheer', 1.4);
+      case 'gift': case 'allEggs':
         player(0, 'cheer', 2);
         return player(1, 'cheer', 2);
     }
@@ -95,10 +100,12 @@ export class People {
       seen.add(key);
       this.place(this.person(key, look, player), player, seconds, player.moving, player, this.seat(world, player));
     }
+    const party = festivalOf(world) !== null;
     for (const villager of world.villagers) {
       const key = `villager-${villager.id}`;
       seen.add(key);
-      const person = this.person(key, VILLAGER_LOOKS[villager.id]!, villager);
+      const usual = VILLAGER_LOOKS[villager.id]!;
+      const person = this.person(key, party ? { ...usual, hat: 'partyHat' } : usual, villager);
       const moving = Math.hypot(villager.x - person.x, villager.z - person.z) > 0.02;
       this.place(person, villager, seconds, moving, null, this.seat(world, villager));
       if (villager.id === 'child') person.model.root.scale.setScalar(0.82);

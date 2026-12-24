@@ -32,13 +32,25 @@ test('gold bursts more than an ordinary harvest', () => {
   expect(count(true)).toBeGreaterThan(count(false) * 1.5);
 });
 
+test('a rocket rises first and then opens into a flower of its colour', () => {
+  const { effects, fire } = setup();
+  fire({ type: 'rocket', slot: 0, color: 0 });
+  for (let t = 0; t < 0.5; t += 0.05) effects.update(0.05);
+  const rising = effects.count;
+  for (let t = 0; t < 0.7; t += 0.05) effects.update(0.05);
+  expect(effects.count).toBeGreaterThan(rising + 40);
+  for (let t = 0; t < 6; t += 0.05) effects.update(0.05);
+  expect(effects.count).toBe(0);
+});
+
 test('everything fades away, and a storm of events stays within its limit', () => {
   const { effects, fire } = setup();
   for (let i = 0; i < 100; i++) {
     fire({ type: 'villagerArrived', id: 'newcomer' });
     fire({ type: 'sold', slot: 0, coins: 500 });
+    fire({ type: 'rocket', slot: 0, color: 1 });
   }
-  expect(effects.count).toBeLessThanOrEqual(400);
+  expect(effects.count).toBeLessThanOrEqual(600);
   for (let t = 0; t < 12; t += 0.05) effects.update(0.05);
   expect(effects.count).toBe(0);
 });

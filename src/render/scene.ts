@@ -17,6 +17,7 @@ import { VALLEY } from '../data/snow';
 import { LAND } from '../data/island';
 import { BeachView } from './beach';
 import { Effects, NEW_HOMES } from './effects';
+import { FestivalView } from './festivals';
 import { FlowerView } from './flowers';
 import { ForestView } from './forest';
 import { MountainView } from './mountains';
@@ -67,6 +68,9 @@ export class VillageScene implements DrawTarget {
   private readonly decorations = new DecorationView();
   private readonly props = new Props();
   private readonly weather = new WeatherView();
+  private readonly festivals = new FestivalView();
+  /** Holds the festival things, so they show in the village only. */
+  private readonly partyGround = new THREE.Group().add(this.festivals.group);
   private readonly house = new HouseView();
   private light = { sky: new THREE.Color(), sun: 1, hemisphere: 1, color: new THREE.Color() };
   private readonly beach = new BeachView();
@@ -103,7 +107,7 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', ...HAZE.air);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.weather.group, this.house.group, this.beach.group, this.forest.group, this.mountains.slope, this.mountains.cave, this.snow.valley, this.snow.hill, this.island.island, this.island.reef, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.weather.group, this.partyGround, this.house.group, this.beach.group, this.forest.group, this.mountains.slope, this.mountains.cave, this.snow.valley, this.snow.hill, this.island.island, this.island.reef, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -113,6 +117,7 @@ export class VillageScene implements DrawTarget {
     this.animals.onEvent(event);
     this.island.onEvent(event);
     if (this.world) this.effects.onEvent(event, this.world);
+    if (event.type === 'rocket' || event.type === 'allEggs' || event.type === 'soupEaten') this.people.everyVillager('cheer', 1.6);
     if (event.type === 'villagerArrived') {
       this.celebrating = true;
       const { x, z } = NEW_HOMES[event.id];
@@ -150,6 +155,7 @@ export class VillageScene implements DrawTarget {
     this.house.update(world, light.sky, light.lamps);
     this.props.update(world, this.time, light.lamps);
     this.weather.update(world, this.time);
+    this.festivals.update(world, this.time, light.lamps);
     this.field.update(world, this.time);
     this.animals.update(world, this.time, seconds);
     this.decorations.update(world, this.time, light.lamps);
@@ -243,7 +249,7 @@ export class VillageScene implements DrawTarget {
     this.island.island.visible = region === 'island';
     this.island.reef.visible = under;
     this.insects.show(region);
-    this.props.group.visible = this.weather.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
+    this.props.group.visible = this.partyGround.visible = this.weather.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
     const { sky, color, sun, hemisphere } = this.light;
     const { brightness } = this.house;
     if (inside) this.decorations.keepLightWithin(this.house.span.x0, this.house.span.x1, ROOM_FRONT);
@@ -270,7 +276,7 @@ export class VillageScene implements DrawTarget {
 
   private render(camera: THREE.PerspectiveCamera, view: View, player: THREE.Vector3 | null): void {
     this.show(player ? regionOf(player.x) : 'village', player?.x ?? 0);
-    for (const occluder of [...this.props.occluders, ...this.beach.occluders, ...this.forest.occluders, ...this.mountains.occluders, ...this.snow.occluders, ...this.island.occluders]) {
+    for (const occluder of [...this.props.occluders, ...this.festivals.occluders, ...this.beach.occluders, ...this.forest.occluders, ...this.mountains.occluders, ...this.snow.occluders, ...this.island.occluders]) {
       const hides =
         player !== null &&
         Math.abs(player.x - occluder.x) < occluder.halfWidth + 0.3 &&

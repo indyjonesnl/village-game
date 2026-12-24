@@ -8,6 +8,9 @@ export const seasonOf = ({ calendar }: Dated): SeasonId => SEASON_IDS[Math.floor
 /** 0 on the first day of a season. */
 export const seasonDay = ({ calendar }: Dated): number => calendar % SEASON_DAYS;
 
+/** Each season ends with a festival, from morning to morning. */
+export const festivalOf = (world: Dated): SeasonId | null => (seasonDay(world) === SEASON_DAYS - 1 ? seasonOf(world) : null);
+
 export const inSeason = (world: Dated, crop: CropId): boolean => SEASONS[seasonOf(world)].crops.includes(crop);
 
 /** Whether this village has ever seen a season. */

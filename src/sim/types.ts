@@ -32,9 +32,10 @@ export type DecoKind =
   | 'chair' | 'sofa' | 'beanbag' | 'cosyBed' | 'table' | 'bookcase' | 'toyChest' | 'floorLamp' | 'fireplace' | 'piano' | 'musicPlayer' | 'fishTank' | 'teddy'
   | 'painting' | 'clock' | 'roundRug' | 'longRug' | 'moonLamp' | 'sandcastle' | 'goldenFish'
   | 'chalkboard' | 'globe' | 'schoolBell' | 'schoolBag' | 'dinoStatue'
+  | 'bigEgg' | 'partyRocket' | 'soupPot' | 'lightTree'
   | Exclude<CraftId, 'bigSprinkler'>;
 export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'bigSprinkler' | 'fence' | 'rod' | 'net' | 'pickaxe' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown' | 'penguinHat' | 'parrotHat';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown' | 'penguinHat' | 'parrotHat' | 'chickHat' | 'rocketHat' | 'pumpkinHat' | 'treeHat';
 
 export interface Crop {
   id: CropId;
@@ -338,6 +339,25 @@ export interface School {
   pupils: Record<string, Partial<Record<LessonId, Progress>>>;
 }
 
+/** The festival of today. */
+export interface Party {
+  started: boolean;
+  /** Whether the village has had its present. */
+  thanked: boolean;
+  /** Eggs still hidden, and how many were found. */
+  eggs: { x: number; z: number; color: number }[];
+  found: number;
+  /** Whether rockets may go up. */
+  lit: boolean;
+  /** Every kind in the soup. */
+  soup: CropId[];
+  /** What hangs in the tree, by place, and how many were hung in all. */
+  hung: number[];
+  hangs: number;
+  /** The characters who opened their parcel. */
+  opened: string[];
+}
+
 /** The whole village. Plain data, so it can be saved as JSON. */
 export interface World {
   rng: number;
@@ -349,6 +369,9 @@ export interface World {
   calendar: number;
   /** Steps of rain left. */
   rain: number;
+  party: Party;
+  /** In how many years the children joined in each festival. */
+  partied: Record<SeasonId, number>;
   coins: number;
   seeds: Record<PaidSeed, number>;
   sprinklers: number;

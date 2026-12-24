@@ -145,6 +145,13 @@ const ICONS = {
   bell3: bell('#3f8efc'),
   card: `<rect x="7" y="2" width="34" height="44" rx="6" fill="#4cc9f0"/><rect x="11" y="6" width="26" height="36" rx="4" fill="#8fdcf5"/>` + `<g transform="translate(12 12) scale(.5)">${path(STAR, '#fff')}</g>`,
   star: path(STAR, GOLD),
+  paintedEgg: path('M24 4c9 0 15 14 15 24a15 15 0 0 1-30 0C9 18 15 4 24 4z', '#ff8fd0') + line('M12 20l6 4 6-4 6 4 6-4', '#fff', 3) + line('M10 32l7-3 7 3 7-3 7 3', GOLD, 3),
+  bigEgg: path('M10 40h28v6H10z', LEAF) + path('M24 2c9 0 14 13 14 22a14 14 0 0 1-28 0C10 15 15 2 24 2z', '#5db7f0') + line('M12 18l6 4 6-4 6 4 6-4', '#fff', 3) + line('M11 29l7-3 6 3 6-3 7 3', GOLD, 3),
+  partyRocket: line('M24 30v16', '#a86f3f', 3) + path('M24 1l9 12H15z', RED) + path('M16 13h16v20H16z', '#5db7f0') + path('M16 25l-6 9h6zM32 25l6 9h-6z', RED) + path('M24 15l2 4 4 .6-3 3 .8 4.400-3.800-2-3.800 2 .8-4.400-3-3 4-.6z', GOLD),
+  soupPot: line('M12 45l5-7M36 45l-5-7', '#8a5a35', 4) + path('M5 19h38c0 14-6 22-19 22S5 33 5 19z', '#5c6b7a') + `<ellipse cx="24" cy="19" rx="19" ry="6" fill="#f0913a"/>` + circle(17, 18, 2.500, LEAF) + circle(27, 20, 2.500, RED) + line('M16 9c-3-3 3-4 0-7M28 9c-3-3 3-4 0-7', '#c9d3dd', 2.500),
+  lightTree: path('M20 38h8v8h-8z', '#8a5a35') + path('M24 5l10 13h-5l8 11h-5l7 11H9l7-11h-5l8-11h-5z', '#2f8f57') + circle(20, 18, 2.300, RED) + circle(29, 25, 2.300, GOLD) + circle(18, 30, 2.300, '#5db7f0') + circle(31, 35, 2.300, '#ff8fd0') + path('M24 0l2 4 4 .6-3 3 .8 4.400-3.800-2-3.800 2 .8-4.400-3-3 4-.6z', GOLD),
+  soupBowl: path('M4 24h40c0 12-8 19-20 19S4 36 4 24z', '#4fa8dc') + `<ellipse cx="24" cy="24" rx="20" ry="6" fill="#f0913a"/>` + circle(17, 23, 2.500, LEAF) + circle(28, 25, 2.500, RED) + line('M17 13c-3-3 3-5 0-8M29 13c-3-3 3-5 0-8', '#c9d3dd', 3),
+  flag: line('M10 4v41', '#8a5a35', 4) + path('M12 5l30 11-30 12z', RED),
   goldfish: fishy('#f58220', '#ffb347', line('M20 19a5 5 0 0 1 0 10M27 20a4 4 0 0 1 0 8', '#ffb347', 2.500)),
   perch: fishy('#7fa650', '#e4572e', line('M18 16v14M24 15v16M30 17v12', '#4f7035', 3)),
   catfish: fishy('#7d8794', '#5c6673', line('M5 27l-3 8M9 30l-1 9', '#5c6673', 2.500), 11),
@@ -298,6 +305,9 @@ const ICONS = {
   bin: path('M10 14h28l-3 30H13z', RED) + path('M7 8h34v5H7zM19 4h10v5H19z', '#b3423a') + line('M19 21v15M29 21v15', '#fff', 3),
   present: path('M7 20h34v23H7z', '#ff8fab') + path('M4 12h40v9H4z', '#ff6b8b') + path('M21 12h6v31h-6z', GOLD) + line('M24 12c-10-12-15 0 0 0 15 0 10-12 0 0', GOLD, 4),
 } as const;
+
+/** Something to hang in the tree. */
+export const bauble = (color: string): string => `<svg viewBox="0 0 48 48" aria-hidden="true">${path('M20 3h8v8h-8z', GOLD) + circle(24, 27, 17, '#e7d3ad') + circle(24, 27, 15, color) + circle(18, 21, 4, '#ffffffb0')}</svg>`;
 
 /** A young flower in a pot, as the shop sells it. */
 export const potted = (kind: keyof typeof FLOWER_COLORS): string =>

@@ -6,10 +6,11 @@ import { FORAGE_IDS, LOG_TREES } from '../data/forest';
 import { CHESTS, FRUIT_IDS, ISLAND_PALMS } from '../data/island';
 import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
+import { SEASON_IDS } from '../data/seasons';
 import { BALL, BALL_STARTS, SNOWMAN_SPOTS } from '../data/snow';
 import { ORES } from '../data/mountains';
 import { HOUR } from './time';
-import type { FindId, FlowerId, ForageId, Friend, FruitId, Home, School, Snowball, Snowman, Tile, World } from './types';
+import type { FindId, FlowerId, ForageId, Friend, FruitId, Home, Party, School, SeasonId, Snowball, Snowman, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -47,6 +48,9 @@ export const newBalls = (): Snowball[] => BALL_STARTS.map((at) => ({ ...at, r: B
 export const newSnowmen = (): Snowman[] => SNOWMAN_SPOTS.map(() => ({ balls: [], hat: null }));
 export const newSchool = (): School => ({ stars: 0, mornings: 0, pupils: {} });
 
+export const newParty = (): Party => ({ started: false, thanked: false, eggs: [], found: 0, lit: false, soup: [], hung: [], hangs: 0, opened: [] });
+export const noFestivals = () => Object.fromEntries(SEASON_IDS.map((id) => [id, 0])) as Record<SeasonId, number>;
+
 export function createWorld(seed: number): World {
   return {
     rng: seed >>> 0,
@@ -55,6 +59,8 @@ export function createWorld(seed: number): World {
     day: 1,
     calendar: 0,
     rain: 0,
+    party: newParty(),
+    partied: noFestivals(),
     coins: 0,
     seeds: { sunflower: 0, wheat: 0, strawberry: 0, tomato: 0, cabbage: 0, pumpkin: 0, watermelon: 0, pineapple: 0 },
     sprinklers: 0,
