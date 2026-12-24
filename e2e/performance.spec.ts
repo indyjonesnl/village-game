@@ -12,7 +12,7 @@ test('a full field in split screen stays within the drawing budget', async ({ pa
       gx: (i % 6) - 2, gz: Math.floor(i / 6), wetTicks: 0, sprinkler: i === 5,
       crop: i === 5 ? null : { id: ids[i % 6]!, growth: [100, 4500, 8000, 24000][Math.floor(i / 4) % 4]!, wetGrowth: 0 },
     }));
-    w.ideas.push('sunflower', 'bigField', 'wideField', 'hugeField');
+    w.ideas.push('sunflower', 'bigField', 'wideField', 'hugeField', 'strawberry', 'beachPath', 'museum');
     w.arrival = 'done';
     w.animals = Array.from({ length: 12 }, (_, i) => ({
       id: i + 1, kind: (['chicken', 'bunny', 'capybara'] as const)[i % 3]!, name: 'Pip', color: i % 3, x: i % 6, z: 5 + Math.floor(i / 6), facing: 0,
@@ -25,7 +25,7 @@ test('a full field in split screen stays within the drawing budget', async ({ pa
     );
     w.clock = 22 * 500;
     w.players.forEach((p, i) => Object.assign(p, { x: i * 1.5 - 2, z: 2 }));
-    w.villagers.push({ ...w.villagers[0]!, id: 'newcomer' }, { ...w.villagers[0]!, id: 'baker' });
+    w.villagers.push({ ...w.villagers[0]!, id: 'newcomer' }, { ...w.villagers[0]!, id: 'baker' }, { ...w.villagers[0]!, id: 'curator' });
     w.oven = [{ id: 'bread', golden: false, ticks: 0 }];
     Object.values(w.friends).forEach((f) => (f.wish = { item: 'carrot', count: 4 }));
     w.villagers.forEach((v, i) => Object.assign(v, { x: i - 2, z: 4, waitTicks: 9999 }));

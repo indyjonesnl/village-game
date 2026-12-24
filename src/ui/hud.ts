@@ -1,6 +1,7 @@
 import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
 import { DOORMAT, ROOMS } from '../data/house';
+import { BEACH_GATE } from '../data/beach';
 import { PLACES, tileCenter } from '../data/layout';
 import type { DeviceId } from '../input/device';
 import type { SaveStatus } from '../save/session';
@@ -9,14 +10,14 @@ import { stockOf } from '../sim/economy';
 import { heldChoices, playerAt } from '../sim/players';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
-import type { Player, Slot, World } from '../sim/types';
+import type { FindId, Player, Slot, World } from '../sim/types';
 import type { Hint } from '../sim/villagers';
 import { animate, el, picture, setText } from './dom';
 import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, museum: 2.5, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
 export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -27,6 +28,7 @@ export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
 };
 const HINT_SECONDS = 5;
 const CARD_SECONDS = 5;
+const CATCH_SECONDS = 2;
 const WISH_DISTANCE = 7;
 
 function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): { icon: IconName; x: number; y: number; z: number } {
@@ -63,12 +65,16 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
     case 'doormat':
       return { icon: 'leave', ...DOORMAT, y: 0.7 };
+    case 'gate':
+      return target.to === 'beach' ? { icon: 'beachPath', ...PLACES.beachGate, y: 1.9 } : { icon: 'home', ...BEACH_GATE, y: 1.9 };
+    case 'water': case 'line':
+      return { icon: target.kind === 'line' ? 'fishBite' : 'rod', x: target.x, y: 0.7, z: target.z };
     case 'catalog':
       return { icon: 'catalog', ...ROOMS[target.room]!.catalog, y: 1.8 };
     case 'bakery':
       return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...PLACES.bakery, y: PLACE_HEIGHT.bakery };
     default: {
-      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
+      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', museum: 'museum', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }
@@ -76,6 +82,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
 
 function countInHand(world: World, player: Player): string {
   if (player.held === 'carrot') return '∞';
+  if (player.held === 'rod') return '';
   if (player.held !== 'decoBox') return String(stockOf(world, player.held));
   return String(player.deco ? world.decoBox[player.deco] : Object.values(world.decoBox).reduce((sum, n) => sum + n, 0));
 }
@@ -91,6 +98,8 @@ export class Hud {
   private readonly curtain = el('div', 'fade');
   private readonly action = el('div', 'action');
   private readonly bubble = el('div', 'bubble');
+  private readonly catch = el('div', 'catch');
+  private catchLeft = 0;
   private readonly notSaving = el('div', 'not-saving', picture(icon('notSaving')), el('span', 'label', TEXT.notSaving));
   private readonly wishes = new Map<string, HTMLElement>();
   private readonly hearts = el('span', 'number');
@@ -103,12 +112,19 @@ export class Hud {
   private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0 };
 
   constructor(private readonly slot: Slot, private readonly locate: Locate, private readonly doButton: (device: DeviceId | null) => string) {
-    this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.action, this.bubble, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
+    this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.action, this.bubble, this.catch, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
   }
 
   /** Going in or out of the house. */
   fade(): void {
     animate(this.curtain, 'now');
+  }
+
+  /** Holds up what was just caught. */
+  showCatch(id: FindId, golden: boolean): void {
+    this.catchLeft = CATCH_SECONDS;
+    this.catch.replaceChildren(picture(icon(id)));
+    this.catch.classList.toggle('golden', golden);
   }
 
   greet(villager: string, hint: Hint): void {
@@ -178,6 +194,8 @@ export class Hud {
     const speaker = this.hint && world.villagers.find((v) => v.id === this.hint!.villager);
     this.moveTo(this.bubble, speaker ? this.locate(this.slot, speaker.x, 2.1, speaker.z) : null);
     this.showWishes(world, player, busy ? 'all' : target?.kind === 'villager' ? target.id : (speaker?.id ?? ''));
+    this.catchLeft -= seconds;
+    this.moveTo(this.catch, this.catchLeft > 0 ? this.locate(this.slot, player.x, 1.9, player.z) : null);
     this.runCards(seconds);
   }
 
@@ -210,7 +228,8 @@ export class Hud {
 
   private showAction(world: World, target: Target, device: DeviceId | null): void {
     const speaking = target?.kind === 'villager' && this.hint?.villager === target.id;
-    if (!target || speaking) {
+    // Between bites there is nothing to press.
+    if (!target || speaking || this.catchLeft > 0 || (target.kind === 'line' && !target.bites)) {
       this.moveTo(this.action, null);
       return;
     }

@@ -53,4 +53,5 @@ export const VILLAGER_LOOKS: Record<string, Avatar> = {
   child: look('child', { skin: 0, face: 4, hair: 3, hairColor: 0, top: 3, topColor: 2, bottom: 1, bottomColor: 6, shoesColor: 0 }),
   newcomer: look('newcomer', { skin: 6, face: 3, hair: 4, hairColor: 10, top: 4, topColor: 7, bottom: 0, bottomColor: 10, shoes: 1, shoesColor: 9, extra: 3 }),
   baker: look('baker', { skin: 3, face: 2, hair: 0, hairColor: 9, top: 5, topColor: 11, bottom: 0, bottomColor: 0, shoesColor: 9, hat: 'chefHat' }),
+  curator: look('curator', { skin: 5, face: 1, hair: 5, hairColor: 11, top: 5, topColor: 6, bottom: 2, bottomColor: 4, shoesColor: 9, extra: 0 }),
 };

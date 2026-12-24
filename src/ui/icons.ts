@@ -18,7 +18,34 @@ const can = (x = 0) =>
 const shirt = (fill: string) => path('M16 8l-12 8 5 9 5-3v18h20V22l5 3 5-9-12-8a8 6 0 0 1-16 0z', fill);
 const pad = path('M14 15h20c7 0 10 8 11 15 1 6-5 8-9 3l-3-4H15l-3 4c-4 5-10 3-9-3 1-7 4-15 11-15z', '#6b7a8f') + line('M15 19v7M11.500 22.500h7', '#fff', 3) + circle(33, 20, 2.500, GOLD) + circle(37, 25, 2.500, RED);
 
+const fishy = (body: string, fin: string, extra = '', ry = 10) =>
+  path('M33 24l12-10v20z', fin) + path(`M14 ${25 - ry}l8-7 9 8z`, fin) + `<ellipse cx="21" cy="24" rx="18" ry="${ry}" fill="${body}"/>` + extra + circle(11, 21, 3, '#fff') + circle(10.5, 21, 1.8, INK);
+
 const ICONS = {
+  goldfish: fishy('#f58220', '#ffb347', line('M20 19a5 5 0 0 1 0 10M27 20a4 4 0 0 1 0 8', '#ffb347', 2.500)),
+  perch: fishy('#7fa650', '#e4572e', line('M18 16v14M24 15v16M30 17v12', '#4f7035', 3)),
+  catfish: fishy('#7d8794', '#5c6673', line('M5 27l-3 8M9 30l-1 9', '#5c6673', 2.500), 11),
+  mackerel: fishy('#6cb6dc', '#3a7ca5', path('M4 25c8 9 26 9 34 0z', '#e8f4fa') + line('M17 16l3 5M23 15l3 6M29 17l2 4', '#2c5f80', 2.500), 9),
+  clownfish: fishy('#ff7a2f', '#ff7a2f', line('M17 15v18M29 17v14', '#fff', 5)),
+  crab: line('M12 32l-7 5M14 35l-5 7M36 32l7 5M34 35l5 7M13 24L7 17M35 24l6-7', '#c23b22', 3.500) + circle(7, 13, 5.500, RED) + circle(41, 13, 5.500, RED) + path('M7 5l1 8 5-5zM41 5l-1 8-5-5z', '#fffaf0') + `<ellipse cx="24" cy="29" rx="14" ry="10" fill="${RED}"/>` + line('M20 21v-6M28 21v-6', RED, 2.500) + circle(20, 14, 2.500, INK) + circle(28, 14, 2.500, INK) + line('M20 32a5 4 0 0 0 8 0', '#8a2a18', 2),
+  pufferfish: petals(23, 25, 17, 12, 3, '#d9a441') + path('M38 25l8-7v14z', '#d9a441') + circle(23, 25, 16, '#ffd45e') + path('M8 29a16 16 0 0 0 30 0z', '#fff8e0') + circle(16, 21, 4, '#fff') + circle(15.500, 21, 2, INK) + circle(29, 21, 4, '#fff') + circle(28.500, 21, 2, INK) + circle(22, 29, 2.500, '#c97b4a'),
+  seahorse: line('M27 14c8 5 8 13 2 19-5 5-10 3-9-1 1-3 5-2 4 1', '#f3a712', 8) + path('M30 15l9 5-6 6z', '#ffd45e') + circle(24, 11, 7, '#f3a712') + line('M19 13l-8 4', '#f3a712', 5) + line('M24 4v-1M29 5l1-1', '#ffd45e', 4) + circle(23, 10, 2, INK),
+  swordfish: line('M12 25H1', '#6b7a8f', 3) + path('M8 25c6-10 24-11 30-1 -6 9-24 9-30 1z', '#4a7fb5') + path('M10 27c7 6 20 6 27-1z', '#e8f4fa') + path('M18 17l7-12 4 12zM36 24l10-11-3 11 3 11z', '#35608c') + circle(14, 22, 1.800, INK),
+  squid: path('M24 2l11 15H13z', '#c96fae') + path('M15 12h18v17H15z', '#e08cc6') + line('M16 29c0 7-5 7-5 14M21 30v14M27 30v14M32 29c0 7 5 7 5 14', '#e08cc6', 4) + circle(19, 24, 3, '#fff') + circle(29, 24, 3, '#fff') + circle(19, 24, 1.600, INK) + circle(29, 24, 1.600, INK),
+  anglerfish: line('M22 14C20 4 10 3 7 9', '#5b4a7a', 2.500) + circle(7, 11, 4.500, '#ffe45e') + path('M36 25l10-8v17z', '#5b4a7a') + `<ellipse cx="23" cy="27" rx="17" ry="14" fill="#7560a0"/>` + path('M6 30l16 1-3 7C12 39 7 35 6 30z', '#3a2d55') + path('M8 30l2 5 2-4.500 2 5 2-5 2 4.500 2-4z', '#fff') + circle(17, 22, 3.500, '#fff') + circle(16.500, 22, 1.800, INK),
+  moonfish: path('M22 12l6-10 5 12zM22 38l6 8 5-11zM37 25l9-9v18z', '#e4572e') + circle(22, 25, 17, '#b9c8e8') + path('M7 32a17 17 0 0 0 30 0z', '#f2b8c6') + [[22, 18], [30, 23], [22, 28], [14, 30]].map(([x, y]) => circle(x!, y!, 2, '#fff')).join('') + circle(12, 21, 3, GOLD) + circle(12, 21, 1.600, INK),
+  cockle: path('M24 42C10 38 3 28 6 18 14 6 34 6 42 18c3 10-4 20-18 24z', '#e9d3b4') + line('M24 40V12M24 40L14 15M24 40l10-25M24 40L8 22M24 40l16-18', '#c4a27a', 2.500),
+  scallop: path('M18 38h12l4 6H14z', '#e0745f') + path('M24 40L4 22c0-5 3-7 5-6 0-5 5-8 8-5 2-4 12-4 14 0 3-3 8 0 8 5 2-1 5 1 5 6z', '#ff9f8a') + line('M24 38L10 20M24 38l-6-23M24 38l6-23M24 38l14-18', '#fff0ea', 2.500),
+  spiralShell: path('M24 2l5 8 4 9 5 10c3 9-5 16-14 16S7 38 10 29l5-10 4-9z', '#c9a2e0') + line('M17 14l13-3M13 22l20-4M11 31l26-5M14 40l20-5', '#8f6fc4', 3),
+  starfish: path('M24 3l6 14 15 2-11 10 3 15-13-8-13 8 3-15L3 19l15-2z', '#ff7f50') + [[24, 12], [24, 24], [35, 22], [13, 22], [31, 36], [17, 36]].map(([x, y]) => circle(x!, y!, 2, '#ffd1b8')).join(''),
+  sandDollar: circle(24, 24, 20, '#e3d2b3') + circle(24, 24, 18, '#fff6e4') + petals(24, 24, 8, 5, 4.500, '#e3d2b3') + circle(24, 24, 2, '#c4a27a'),
+  conch: path('M5 24L24 6l14 4 7 12-6 14-15 7-10-6z', '#ffd9b8') + path('M24 18c8-5 18 0 17 8-1 9-11 14-17 12 7-5 7-14 0-20z', '#ff8fab') + line('M12 21l7 5M18 13l5 6M10 28l7 2', '#d99a6c', 3),
+  rod: line('M6 43L38 6', '#a86f3f', 4) + line('M38 6c5 8 4 14 3 22', INK, 1.500) + circle(41, 32, 5, RED) + path('M36 32a5 5 0 0 0 10 0z', '#fff') + circle(15, 33, 4, '#8d99ae'),
+  fishBite: path('M24 3l5 11 11-5-5 11 11 4-11 4 5 11-11-5-5 11-5-11-11 5 5-11-11-4 11-4-5-11 11 5z', '#4cc9f0') + line('M24 14v12', '#fff', 6) + circle(24, 34, 3.200, '#fff'),
+  beachPath: circle(36, 11, 8, GOLD) + path('M0 24c8-5 16 5 24 0s16 5 24 0v12H0z', BLUE) + path('M0 34c16-6 32-6 48 0v12H0z', '#f1dfb4') + line('M12 36c0-10 1-16 4-21', '#a86f3f', 4) + path('M16 15C10 8 4 9 1 14c5-2 10-2 15 1 0-8 7-11 13-8-6 1-10 4-13 8 6-2 10 1 11 6-4-3-7-5-11-6z', LEAF),
+  museum: path('M3 17L24 4l21 13z', '#3a6ea5') + path('M5 18h38v5H5zM4 40h40v5H4z', '#e8dcc4') + [8, 18, 28, 37].map((x) => path(`M${x - 1.5} 23h6v17h-6z`, '#fff6e4')).join('') + circle(24, 12.500, 3.500, GOLD),
+  sandcastle: path('M4 44V26h8v5h7V20h10v11h7v-5h8v18z', '#f0cf8a') + path('M20 44v-8a4 4 0 0 1 8 0v8z', '#c99a52') + line('M24 20V7', '#7d4f2b', 2.500) + path('M24 6l11 4-11 5z', RED),
+  goldenFish: path('M12 38h24v8H12z', '#8d99ae') + path('M32 21l12-9v18z', '#d9920f') + `<ellipse cx="21" cy="21" rx="17" ry="11" fill="#f3b21a"/>` + line('M20 16a6 6 0 0 1 0 10', '#ffe58a', 2.500) + circle(11, 19, 2, INK) + path('M22 32h4v6h-4z', '#8d99ae'),
   carrot: path('M24 6c-3 3-3 8 0 12 3-4 3-9 0-12zM15 9c0 5 3 9 8 10-1-6-4-9-8-10zM33 9c-4 1-7 4-8 10 5-1 8-5 8-10z', LEAF) + path('M14 20c4-4 16-4 20 0 0 9-6 19-10 24-4-5-10-15-10-24z', '#f58220') + line('M19 26h6M24 33h4', '#d96a10', 2),
   sunflower: petals(24, 24, 13, 10, 6.500, '#ffd02e') + circle(24, 24, 10, '#6b4226'),
   strawberry: path('M24 44C14 38 8 28 10 19c4-6 24-6 28 0 2 9-4 19-14 25z', '#e63946') + path('M24 18l-10-4 7-2 3-7 3 7 7 2z', LEAF) + [[18, 24], [30, 24], [24, 30], [20, 34], [29, 34]].map(([x, y]) => circle(x!, y!, 1.500, '#ffe08a')).join(''),

@@ -1,5 +1,6 @@
 import { DECORATIONS } from '../data/decorations';
-import { ANIMAL_STORE, BAKERY, BOUND, HOUSES, LAMPS, PATH_WIDTH, pathDistance, PLACES, type Point, SHOP, TILE, tileCenter } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, BOUND, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SHOP, TILE, tileCenter } from '../data/layout';
+import { isBeach, isSand } from './beach';
 import { isFree } from './movement';
 import type { Decoration, World } from './types';
 import { FIELD_IDEAS, fieldFor } from './world';
@@ -9,12 +10,13 @@ const LARGEST_FIELD = fieldFor(FIELD_IDEAS).map(tileCenter);
 const KEEP_CLEAR: Point[] = [
   ...Object.values(PLACES),
   ...HOUSES.map(({ x, z, d }) => ({ x, z: z + d / 2 + 0.8 })),
-  ...[SHOP, ANIMAL_STORE, BAKERY].flatMap(({ x, z, w, d }) => [-w / 3, w / 3].map((side) => ({ x: x + side, z: z + d / 2 + 0.8 }))),
+  ...[SHOP, ANIMAL_STORE, BAKERY, MUSEUM].flatMap(({ x, z, w, d }) => [-w / 3, w / 3].map((side) => ({ x: x + side, z: z + d / 2 + 0.8 }))),
 ];
 
 const grass = new Map<string, boolean>();
 /** Whether anything may ever be placed here. The village itself never changes, so answers are kept. */
 export function isGrass(gx: number, gz: number): boolean {
+  if (isBeach(gx)) return isSand(gx, gz);
   const key = `${gx},${gz}`;
   let answer = grass.get(key);
   if (answer === undefined) {

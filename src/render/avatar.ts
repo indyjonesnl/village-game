@@ -3,10 +3,10 @@ import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, SHOES, SKINS, TOPS } from 
 import type { Avatar } from '../sim/types';
 import { ball, block, cone, dome, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
-export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit'] as const;
+export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit', 'fish'] as const;
 export type Pose = (typeof POSES)[number];
 export const JOINTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR'] as const;
-type Joint = (typeof JOINTS)[number] | 'can';
+type Joint = (typeof JOINTS)[number] | 'can' | 'rod';
 
 export interface AvatarModel {
   root: THREE.Group;
@@ -145,6 +145,23 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
       }
       put(pill(0.025, 0.16), '#2f2f3a', [0, y + 0.23, 0.08], [0.3, 0, 0]);
       break;
+    case 'sailorHat':
+      put(new THREE.CylinderGeometry(0.36, 0.31, 0.12, 20), WHITE, [0, y + 0.06, 0]);
+      put(dome(0.29), WHITE, [0, y + 0.1, 0], [0, 0, 0], [1, 0.7, 1]);
+      put(ring(0.315, 0.022), '#3a6ea5', [0, y + 0.01, 0], [Math.PI / 2, 0, 0]);
+      put(ring(0.05, 0.014), '#3a6ea5', [0, y + 0.1, 0.36]);
+      for (const side of [-1, 1]) put(pill(0.022, 0.2), '#3a6ea5', [side * 0.05, y - 0.08, -0.33], [0.2, 0, side * 0.3]);
+      break;
+    case 'fishHat':
+      put(dome(HEAD_R + 0.06), '#f58220', [0, y - 0.03, 0], [0, 0, 0], [1, 1.05, 1.15]);
+      put(cone(0.2, 0.3, 10), '#ffb347', [0, y + 0.18, -0.45], [Math.PI / 2 - 0.4, 0, 0], [0.35, 1, 1.2]);
+      put(cone(0.13, 0.26, 8), '#ffb347', [0, y + 0.38, -0.05], [-0.4, 0, 0], [0.3, 1, 1]);
+      for (const side of [-1, 1]) {
+        put(ball(0.075, 10), WHITE, [side * 0.21, y + 0.14, 0.24]);
+        put(ball(0.04, 8), DARK, [side * 0.235, y + 0.15, 0.295]);
+        put(ball(0.13, 8), '#ffb347', [side * 0.38, y - 0.02, -0.06], [0, 0, side * 0.5], [0.3, 0.6, 1]);
+      }
+      break;
     case 'starHat':
       cap('#7b5ea7');
       put(star(0.2), GOLD, [0, y + 0.42, 0.02]);
@@ -269,6 +286,10 @@ export function buildAvatar(look: Avatar): AvatarModel {
   s.add('can', tube(0.02, 0.03, 0.2, 8), '#4cc9f0', { at: [0, 0.03, 0.17], turn: [1, 0, 0] });
   s.add('can', ring(0.07, 0.014, Math.PI), '#2b86a8', { at: [0, 0.08, 0], turn: [0, Math.PI / 2, 0] });
 
+  s.add('rod', tube(0.012, 0.03, 1.7, 7), '#a86f3f', { at: [0, 0.72, 0] });
+  s.add('rod', tube(0.035, 0.035, 0.26, 8), '#5b3a22', { at: [0, -0.05, 0] });
+  s.add('rod', ball(0.055, 8), '#8d99ae', { at: [0, 0.14, 0.05] });
+
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -287,6 +308,11 @@ export function buildAvatar(look: Avatar): AvatarModel {
   const legL = joint('legL', body, [0.1, HIP, 0]);
   const legR = joint('legR', body, [-0.1, HIP, 0]);
   const can = joint('can', armR, [0, -0.36, 0.08]);
+  const rod = joint('rod', armR, [0, -0.34, 0.04]);
+  const tip = new THREE.Object3D();
+  tip.name = 'rodTip';
+  tip.position.y = 1.57;
+  rod.add(tip);
 
   return {
     root,
@@ -297,6 +323,7 @@ export function buildAvatar(look: Avatar): AvatarModel {
       armL.rotation.z = 0.18;
       armR.rotation.z = -0.18;
       can.visible = pose === 'water';
+      rod.visible = pose === 'fish';
       const beat = Math.sin(t * 10);
       switch (pose) {
         case 'idle':
@@ -349,6 +376,17 @@ export function buildAvatar(look: Avatar): AvatarModel {
           armL.rotation.x = armR.rotation.x = -0.5;
           head.rotation.z = Math.sin(t * 0.8) * 0.06;
           break;
+        case 'fish': {
+          // Swings the rod from over the shoulder to the water.
+          const swing = Math.min(1, t / 0.4);
+          armR.rotation.x = armL.rotation.x = -2.2 + swing * 1.2;
+          armR.rotation.z = 0.1;
+          armL.rotation.z = -0.25;
+          rod.rotation.x = 0.4 + swing * 1.1;
+          torso.rotation.x = (1 - swing) * -0.15 + 0.05;
+          head.rotation.x = Math.sin(t * 1.4) * 0.04;
+          break;
+        }
         case 'cheer':
           body.position.y = Math.abs(Math.sin(t * 7)) * 0.22;
           armL.rotation.z = 2.7 + Math.sin(t * 14) * 0.25;

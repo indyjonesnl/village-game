@@ -234,7 +234,7 @@ export class DecoBoxScreen extends DecoScreen {
     const paged = all.length > ONE_PAGE;
     const owned = paged ? all.filter((kind) => !!DECORATIONS[kind].home === this.home) : all;
     this.el.classList.toggle('compact', paged);
-    this.grid.columns = paged ? 5 : 4;
+    this.grid.columns = paged ? 6 : 4;
     this.grid.setItems([
       ...owned.map((kind): MenuItem => ({ id: kind, icon: kind, label: TEXT[kind], enabled: true, extra: el('div', 'facts', stock(decoBox[kind])) })),
       ...(paged ? [{ id: 'page', icon: this.home ? ('smallTree' as const) : ('home' as const), label: this.home ? TEXT.forGarden : TEXT.forHome, enabled: true }] : []),

@@ -3,6 +3,8 @@ import { BAKE_IDS, MAX_OVENS } from '../data/bakery';
 import { FRIEND_IDS, HEART_POINTS, MAX_HEARTS } from '../data/friends';
 import { CROP_IDS } from '../data/crops';
 import { IDEAS } from '../data/ideas';
+import { FIND_IDS, SHELL_IDS } from '../data/finds';
+import { MAX_SHELLS } from '../data/beach';
 import { DECO_COLORS, DECO_KINDS, MAX_DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { FLOORS, ROOMS, WALLPAPERS } from '../data/house';
 import { SPOTS } from '../data/layout';
@@ -32,7 +34,7 @@ export class SaveError extends Error {
 }
 
 type Dict = Record<string, unknown>;
-const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat'];
+const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat', 'sailorHat', 'fishHat'];
 const LOOKS = ['skin', 'face', 'hair', 'hairColor', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
 
 const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -94,14 +96,15 @@ function checkAvatars(world: Dict) {
 function addNewThings(world: Dict) {
   const [seeds, basket, deeds] = [dict(world.seeds), dict(world.basket), dict(world.deeds)];
   for (const id of ['tomato', 'watermelon', 'wheat']) seeds[id] ??= 0;
-  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', ...BAKE_IDS]) basket[id] ??= { normal: 0, golden: 0 };
-  for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven']) world[key] ??= [];
+  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', ...BAKE_IDS, ...FIND_IDS]) basket[id] ??= { normal: 0, golden: 0 };
+  for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven', 'shells', 'found', 'given']) world[key] ??= [];
   const box = dict((world.decoBox ??= {}));
   for (const kind of DECO_KINDS) box[kind] ??= 0;
   world.fencePieces ??= 0;
   deeds.harvestPumpkin ??= 0;
   deeds.hearts ??= 0;
   deeds.cosy = list(world.cosy).length;
+  deeds.finds = list(world.found).length;
   world.home ??= newHome();
   const friends = dict((world.friends ??= {}));
   for (const id of FRIEND_IDS) friends[id] ??= newFriend();
@@ -124,6 +127,19 @@ function checkFriends(world: Dict) {
     oneOf(item.id, BAKE_IDS);
     flag(item.golden);
     count(item.ticks);
+  }
+}
+
+function checkFinds(world: Dict) {
+  uniqueFrom(world.found, FIND_IDS);
+  uniqueFrom(world.given, list(world.found));
+  const shells = list(world.shells).map(dict);
+  check(shells.length <= MAX_SHELLS);
+  for (const shell of shells) {
+    oneOf(shell.id, SHELL_IDS);
+    flag(shell.golden);
+    finite(shell.x);
+    finite(shell.z);
   }
 }
 
@@ -215,6 +231,7 @@ function checkWorld(world: Dict) {
   checkAnimals(world);
   checkDecorations(world);
   checkFriends(world);
+  checkFinds(world);
   const villagers = list(world.villagers).map(dict);
   uniqueFrom(villagers.map((v) => v.id), FRIEND_IDS);
   for (const villager of villagers) {

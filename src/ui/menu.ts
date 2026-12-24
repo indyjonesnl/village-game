@@ -45,6 +45,14 @@ export const backItem = (button: string, at?: MenuItem['at']): MenuItem => ({
   extra: el('span', 'cap', button),
 });
 
+/** Many things need smaller pictures and more columns. */
+export function makeRoom(panel: HTMLElement, grid: MenuGrid, count: number, compactFrom: number): void {
+  const crowded = count > 24;
+  panel.classList.toggle('compact', count >= compactFrom);
+  panel.classList.toggle('crowded', crowded);
+  grid.columns = crowded ? 7 : count >= compactFrom ? 5 : 4;
+}
+
 const FIRST_REPEAT = 0.4;
 const NEXT_REPEAT = 0.2;
 

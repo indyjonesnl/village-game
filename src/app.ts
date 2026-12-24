@@ -17,6 +17,7 @@ import { AnimalCard } from './ui/animalCard';
 import { AnimalStoreScreen } from './ui/animalStore';
 import type { IconName } from './ui/icons';
 import { BakeryScreen } from './ui/bakery';
+import { MuseumScreen } from './ui/museum';
 import { FriendCard } from './ui/friend';
 import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './ui/decorating';
 import { CharacterScreen } from './ui/characters';
@@ -50,9 +51,10 @@ const SLOTS: Slot[] = [0, 1];
 /** Worth saving at once. */
 /** What a good and a best friend do. A best friend's hat is announced as a gift. */
 const HELP_ICONS: Record<FriendId, IconName[]> = {
-  shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'],
+  shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'], curator: ['scallop', 'rod'],
 };
-const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled']);
+const HOME_ICONS = { newcomer: 'home', baker: 'bakery', curator: 'museum' } as const;
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated']);
 
 /** One player's part of the screen: what they see, and the menu they have open. */
 class Half {
@@ -411,15 +413,20 @@ export class App {
     for (const event of events) {
       if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
       if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
-      if (event.type === 'wentIn' || event.type === 'wentOut') this.halves.get(event.slot)?.hud.fade();
+      if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled') this.halves.get(event.slot)?.hud.fade();
       if (event.type === 'giftPiece') this.halves.forEach((half) => half.hud.showCard(['present', event.kind], 'newPiece'));
-      if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard([event.id === 'baker' ? 'bakery' : 'home', 'heart'], 'newFriend'));
+      if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard([HOME_ICONS[event.id], 'heart'], 'newFriend'));
       if (event.type === 'friendsHelped') this.halves.forEach((half) => half.hud.showCard(['heart', ...event.helps], 'friendsHelped'));
       if (event.type === 'heart') {
         const help = HELP_ICONS[event.villager][HELP_HEARTS.findIndex((hearts) => hearts === event.hearts)];
         if (help) this.halves.forEach((half) => half.hud.showCard(['heart', help], 'helpsNow'));
       }
       if (event.type === 'wishGranted') this.halves.get(event.slot)?.hud.showCard([event.present, 'coin'], 'thanks', String(event.coins));
+      if (event.type === 'found') {
+        const hud = this.halves.get(event.slot)?.hud;
+        if (event.first) hud?.showCard([event.id, 'museum'], 'newFind', TEXT[event.id]);
+        else hud?.showCatch(event.id, event.golden);
+      }
       if (event.type === 'bakeTaken') this.halves.get(event.slot)?.hud.showCard(event.items, 'warm');
       if (event.type === 'animalBought') {
         const name = this.world.animals.find((a) => a.id === event.animal)?.name;
@@ -438,12 +445,13 @@ export class App {
       if (event.menu === 'deco') half?.open(new DecoCard(world, send, event.slot, event.deco, back));
       if (event.menu === 'animal') half?.open(new AnimalCard(world, send, event.slot, event.animal, back));
       if (event.menu === 'bakery') half?.open(new BakeryScreen(world, send, event.slot, back));
+      if (event.menu === 'museum') half?.open(new MuseumScreen(world, send, event.slot, back));
       if (event.menu === 'catalog') half?.open(new CatalogScreen(world, send, event.slot, event.room, back));
       if (event.menu === 'friend') half?.open(new FriendCard(world, send, event.slot, event.villager, this.options.portraits, back));
       if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot, back));
       if (event.menu === 'wardrobe') this.openWardrobe(event.slot);
     }
     this.onEvents(events);
-    if (events.some((event) => PRECIOUS.has(event.type))) void this.save();
+    if (events.some((event) => PRECIOUS.has(event.type) || (event.type === 'found' && event.first))) void this.save();
   }
 }

@@ -33,20 +33,40 @@ export function isFree(x: number, z: number, radius: number): boolean {
   return Math.abs(x) <= limit && Math.abs(z) <= limit && OBSTACLES.every((o) => !pushOut(o, x, z, radius));
 }
 
+/** Somewhere to walk: its edges, and what stands in it. */
+export interface Area {
+  obstacles: Obstacle[];
+  /** The nearest point within the edges. */
+  keepIn(x: number, z: number, radius: number): Point;
+}
+const VILLAGE: Area = {
+  obstacles: OBSTACLES,
+  keepIn(x, z, radius) {
+    const limit = BOUND - radius;
+    const clamp = (value: number) => Math.max(-limit, Math.min(limit, value));
+    return { x: clamp(x), z: clamp(z) };
+  },
+};
+
+export const freeIn = ({ obstacles, keepIn }: Area, x: number, z: number, radius: number): boolean => {
+  const inside = keepIn(x, z, radius);
+  return Math.hypot(inside.x - x, inside.z - z) <= TOUCH * 2 && obstacles.every((o) => !pushOut(o, x, z, radius));
+};
+
 /** Moves a circle, sliding along whatever it touches. Never ends inside an obstacle. */
-export function moveCircle(x: number, z: number, dx: number, dz: number, radius: number): Point {
-  const limit = BOUND - radius;
-  const clamp = (value: number) => Math.max(-limit, Math.min(limit, value));
-  let next = { x: clamp(x + dx), z: clamp(z + dz) };
+export function moveIn(area: Area, x: number, z: number, dx: number, dz: number, radius: number): Point {
+  let next = area.keepIn(x + dx, z + dz, radius);
   for (let pass = 0; pass < 4; pass++) {
     let touched = false;
-    for (const obstacle of OBSTACLES) {
+    for (const obstacle of area.obstacles) {
       const push = pushOut(obstacle, next.x, next.z, radius);
       if (!push) continue;
       touched = true;
-      next = { x: clamp(next.x + push.x), z: clamp(next.z + push.z) };
+      next = area.keepIn(next.x + push.x, next.z + push.z, radius);
     }
     if (!touched) return next;
   }
-  return isFree(next.x, next.z, radius) ? next : { x, z };
+  return freeIn(area, next.x, next.z, radius) ? next : { x, z };
 }
+
+export const moveCircle = (x: number, z: number, dx: number, dz: number, radius: number): Point => moveIn(VILLAGE, x, z, dx, dz, radius);

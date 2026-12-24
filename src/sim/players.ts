@@ -1,5 +1,6 @@
 import { DECORATIONS } from '../data/decorations';
 import { PLACES, type Point } from '../data/layout';
+import { beachOpen } from './beach';
 import { SHOP_ORDER, stockOf } from './economy';
 import { fenceAt } from './fences';
 import { covers } from './ground';
@@ -26,7 +27,7 @@ export function saveAvatar(world: World, avatar: Avatar): boolean {
 export function join(world: World, slot: Slot, avatar: Avatar): void {
   if (playerAt(world, slot) || world.players.some((p) => p.avatarId === avatar.id) || !saveAvatar(world, avatar)) return;
   const spawn = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
-  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, moving: false });
+  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, line: null, moving: false });
 }
 
 const PUSH_TICKS = 8;
@@ -55,6 +56,7 @@ export function walk(world: World, player: Player, x: number, z: number): void {
   const speed = WALK_SPEED / STEPS_PER_SECOND / Math.max(1, length);
   const to = move(world, player.x, player.z, x * speed, z * speed, PLAYER_RADIUS);
   player.seat = null;
+  player.line = null;
   Object.assign(player, player.hopTicks > 0 ? to : besideDecorations(world, player, to));
   player.facing = Math.atan2(x, z);
   player.moving = true;
@@ -69,7 +71,7 @@ const hasDecorations = (world: World): boolean => world.decorations.length > 0 |
 export function heldChoices(world: World): Held[] {
   const stocked: Held[] = SHOP_ORDER.filter((item) => stockOf(world, item) > 0);
   // Without this, the last piece in the grass could never be picked up again.
-  return ['carrot', ...stocked, ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
+  return ['carrot', ...stocked, ...(beachOpen(world) ? (['rod'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
 }
 
 export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {
@@ -77,6 +79,7 @@ export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {
   const next = (choices.indexOf(player.held) + dir + choices.length) % choices.length;
   player.held = choices[next]!;
   player.deco = null;
+  player.line = null;
 }
 
 /** Hands never hold something that ran out. */
@@ -84,6 +87,7 @@ export function dropMissingItems(world: World): void {
   const choices = heldChoices(world);
   for (const player of world.players) {
     if (!choices.includes(player.held)) player.held = 'carrot';
+    if (player.held !== 'rod') player.line = null;
     if (player.deco && world.decoBox[player.deco] < 1) player.deco = null;
   }
 }

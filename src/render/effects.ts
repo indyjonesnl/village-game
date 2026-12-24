@@ -4,6 +4,8 @@ import { PLACES, type Point, tileCenter } from '../data/layout';
 import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 
+/** Where everybody looks when somebody new moves in. */
+export const NEW_HOMES = { newcomer: PLACES.emptyHouse, baker: PLACES.bakery, curator: PLACES.museum };
 const LIMIT = 400;
 const MAX_COINS = 40;
 const PARTY = ['#ff6b8b', '#ffc93c', '#4cc9f0', '#7bc950', '#b79cff'];
@@ -139,6 +141,21 @@ export class Effects {
       case 'collected':
         this.burst(event.x, 0.4, event.z, { count: event.golden ? 40 : 12, colors: event.golden ? ['#ffc93c', '#fff3b0'] : ['#ffffff', '#fff3b0'], speed: 1.5, up: 3, size: 0.07, life: 0.9, gravity: 5 });
         break;
+      case 'cast':
+        this.burst(event.x, 0.05, event.z, { count: 6, colors: ['#ffffff', '#9fe0ff'], speed: 0.5, up: 1, size: 0.05, life: 0.5 });
+        break;
+      case 'fishBites':
+        this.burst(event.x, 0.05, event.z, { count: 26, colors: ['#ffffff', '#9fe0ff', '#4cc9f0'], speed: 1.3, up: 3.4, size: 0.07, life: 0.8, spread: 0.25 });
+        break;
+      case 'fishAway':
+        this.burst(event.x, 0.05, event.z, { count: 7, colors: ['#ffffff', '#bdeafc'], speed: 0.4, up: 0.8, size: 0.06, life: 0.9, gravity: 0.6, spread: 0.3 });
+        break;
+      case 'found':
+        above(event.slot, { count: event.golden || event.first ? 36 : 12, colors: event.golden ? ['#ffc93c', '#fff3b0'] : ['#ffffff', '#9fe0ff', '#fff3b0'], speed: 1.6, up: 3, size: 0.07, life: 1, gravity: 5 });
+        break;
+      case 'donated':
+        above(event.slot, { count: 24, colors: PARTY, speed: 1.6, up: 2.5, size: 0.07, life: 1.1, gravity: 4 });
+        break;
       case 'gifted': case 'wishGranted': case 'heart': {
         const villager = world.villagers.find((v) => v.id === event.villager);
         const count = event.type === 'gifted' && !event.favourite ? 8 : 24;
@@ -158,7 +175,7 @@ export class Effects {
         break;
       case 'villagerArrived':
         this.partyLeft = 9;
-        this.partyAt = event.id === 'baker' ? PLACES.bakery : PLACES.emptyHouse;
+        this.partyAt = NEW_HOMES[event.id];
         break;
     }
   }

@@ -11,7 +11,7 @@ import { hintFor } from '../sim/villagers';
 import { animate, el, picture } from './dom';
 import { HINTS } from './hud';
 import { icon } from './icons';
-import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+import { backItem, makeRoom, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
 /** One villager: how good a friend, what they wish for, and what they might like as a gift. */
 export class FriendCard implements Screen {
@@ -86,9 +86,7 @@ export class FriendCard implements Screen {
       items.unshift({ id: 'wish', icon: item, label: TEXT.wish, enabled: this.canGrant(), extra: el('div', 'facts', facts, picture(icon('present'), 'icon gives')) });
     }
     items.push(backItem(this.backButton()));
-    const many = items.length > 11;
-    this.el.classList.toggle('compact', many);
-    this.grid.columns = many ? 5 : 4;
+    makeRoom(this.el, this.grid, items.length, 12);
     this.grid.setItems(items);
     this.grid.button('wish')?.classList.add('wish');
   }

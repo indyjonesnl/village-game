@@ -9,7 +9,11 @@ import { AnimalView } from './animals';
 import { FieldView } from './crops';
 import { DecorationView } from './decorations';
 import { daylight } from './daylight';
-import { Effects } from './effects';
+import { SAND } from '../data/beach';
+import { isBeach } from '../sim/beach';
+import { BeachView } from './beach';
+import { Effects, NEW_HOMES } from './effects';
+import { FishingView } from './fishing';
 import { HouseView } from './house';
 import { People } from './people';
 import { graphicsCard, QUALITY, type Quality } from './quality';
@@ -24,7 +28,12 @@ const FAR = 1000;
 const DUSK = new THREE.Color('#3d3350');
 /** How long everybody looks at the new neighbour. */
 const GLANCE_SECONDS = 5;
-const NEW_HOME = { newcomer: new THREE.Vector3(PLACES.emptyHouse.x, 0, PLACES.emptyHouse.z), baker: new THREE.Vector3(PLACES.bakery.x, 0, PLACES.bakery.z) };
+/** Three places far apart; each half of the screen shows one of them. */
+type Region = 'village' | 'house' | 'beach';
+const regionOf = (x: number): Region => (isIndoors(x) ? 'house' : isBeach(x) ? 'beach' : 'village');
+const SUN = new THREE.Vector3(-14, 26, 16);
+const SUNNY = { village: new THREE.Vector3(), beach: new THREE.Vector3((SAND.x0 + SAND.x1) / 2, 0, 0) };
+const GROUND = { village: '#9ac47a', house: '#e8c9a8', beach: '#f1dfb4' };
 const PICTURE = { width: 320, height: 180 };
 
 /** Draws the village, once for each player. Only reads the world. */
@@ -42,7 +51,10 @@ export class VillageScene implements DrawTarget {
   private readonly props = new Props();
   private readonly house = new HouseView();
   private light = { sky: new THREE.Color(), sun: 1, hemisphere: 1, color: new THREE.Color() };
-  private shadowsDrawn = false;
+  private readonly beach = new BeachView();
+  private readonly fishing = new FishingView();
+  /** Whose shadows are drawn now; views of the same place share them. */
+  private shadowsOf: Region | null = null;
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.4);
   private readonly sky = new THREE.HemisphereLight('#ffffff', '#9ac47a', 1.6);
   private readonly cameras = [0, 1].map(() => new THREE.PerspectiveCamera(45, 1, 0.5, 90));
@@ -60,14 +72,14 @@ export class VillageScene implements DrawTarget {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
-    this.sun.position.set(-14, 26, 16);
+    this.sun.position.copy(SUN);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.fishing.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -78,7 +90,8 @@ export class VillageScene implements DrawTarget {
     if (this.world) this.effects.onEvent(event, this.world);
     if (event.type === 'villagerArrived') {
       this.celebrating = true;
-      this.newHome = NEW_HOME[event.id];
+      const { x, z } = NEW_HOMES[event.id];
+      this.newHome = new THREE.Vector3(x, 0, z);
     }
   }
 
@@ -115,6 +128,8 @@ export class VillageScene implements DrawTarget {
     this.animals.update(world, this.time, seconds);
     this.decorations.update(world, this.time, light.lamps);
     this.people.update(world, this.time, seconds);
+    this.beach.update(world, this.time);
+    this.fishing.update(world, (slot) => this.people.rodTip(slot), this.time);
     if (this.celebrating) {
       // The newcomer exists only now, after the characters were updated.
       this.celebrating = false;
@@ -127,19 +142,20 @@ export class VillageScene implements DrawTarget {
   }
 
   private celebrating = false;
-  private newHome = NEW_HOME.newcomer;
+  private newHome = new THREE.Vector3();
 
   private follow(slot: Slot, seconds: number): void {
     const player = this.people.position(`player${slot}`);
-    const inside = player !== null && isIndoors(player.x);
-    const target = player && this.glanceLeft > 0 && !inside ? this.newHome : player;
+    const region = player ? regionOf(player.x) : 'village';
+    const inside = region === 'house';
+    const target = player && this.glanceLeft > 0 && region === 'village' ? this.newHome : player;
     const focus = this.focus[slot]!;
     if (!target) {
       // Still choosing a character: look at the place where players appear.
       const { x, z } = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
       focus.set(x, 0, z);
       this.started[slot] = false;
-    } else if (this.started[slot] && isIndoors(focus.x) === inside) focus.lerp(target, 1 - Math.exp(-7 * seconds));
+    } else if (this.started[slot] && regionOf(focus.x) === region) focus.lerp(target, 1 - Math.exp(-7 * seconds));
     else focus.copy(target);
     this.started[slot] = target !== null;
     const camera = this.cameras[slot]!;
@@ -152,7 +168,7 @@ export class VillageScene implements DrawTarget {
   draw(slots: Slot[]): void {
     this.fitCanvas();
     this.renderer.info.reset();
-    this.shadowsDrawn = false;
+    this.shadowsOf = null;
     this.views.clear();
     if (slots.length === 0) {
       this.pictureCamera.aspect = this.width / this.height;
@@ -173,29 +189,34 @@ export class VillageScene implements DrawTarget {
     });
   }
 
-  /** The village and the house are far apart, so each view draws only one of them, in its own light. */
-  private show(inside: boolean): void {
+  /** The places are far apart, so each view draws only one of them, in its own light. */
+  private show(region: Region): void {
+    const inside = region === 'house';
     this.house.group.visible = inside;
-    this.props.group.visible = this.field.group.visible = !inside;
+    this.beach.group.visible = region === 'beach';
+    this.props.group.visible = this.field.group.visible = region === 'village';
     const { sky, color, sun, hemisphere } = this.light;
     const { brightness } = this.house;
     if (inside) this.decorations.keepLightWithin(this.house.span.x0, this.house.span.x1, ROOM_FRONT);
     else this.decorations.keepLightWithin(-FAR, FAR, FAR);
-    this.sky.groundColor.set(inside ? '#e8c9a8' : '#9ac47a');
+    this.sky.groundColor.set(GROUND[region]);
     this.scene.background = inside ? DUSK : sky;
     (this.scene.fog as THREE.Fog).color.copy(inside ? DUSK : sky);
     if (inside) this.sun.color.set('#fff1d6');
     else this.sun.color.copy(color);
     this.sun.intensity = inside ? 1.6 * brightness : sun;
     this.sky.intensity = inside ? 2.3 * brightness : hemisphere;
-    // Shadows only fall outside, and both views can share them.
-    this.renderer.shadowMap.needsUpdate = !inside && !this.shadowsDrawn;
-    if (!inside) this.shadowsDrawn = true;
+    // Shadows only fall outside.
+    this.renderer.shadowMap.needsUpdate = region !== 'house' && this.shadowsOf !== region;
+    if (region === 'house') return;
+    this.shadowsOf = region;
+    this.sun.target.position.copy(SUNNY[region]);
+    this.sun.position.copy(SUNNY[region]).add(SUN);
   }
 
   private render(camera: THREE.PerspectiveCamera, view: View, player: THREE.Vector3 | null): void {
-    this.show(player !== null && isIndoors(player.x));
-    for (const occluder of this.props.occluders) {
+    this.show(player ? regionOf(player.x) : 'village');
+    for (const occluder of [...this.props.occluders, ...this.beach.occluders]) {
       const hides =
         player !== null &&
         Math.abs(player.x - occluder.x) < occluder.halfWidth + 0.3 &&
@@ -234,7 +255,7 @@ export class VillageScene implements DrawTarget {
     this.fitCanvas();
     this.pictureCamera.aspect = PICTURE.width / PICTURE.height;
     this.pictureCamera.updateProjectionMatrix();
-    this.shadowsDrawn = false;
+    this.shadowsOf = null;
     const view = { x: 0, y: 0, width: PICTURE.width, height: PICTURE.height };
     this.render(this.pictureCamera, view, null);
     const ratio = this.renderer.getPixelRatio();

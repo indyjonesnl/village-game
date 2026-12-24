@@ -19,6 +19,9 @@ import { FriendCard } from './friend';
 import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './decorating';
 import { AnimalCard } from './animalCard';
 import { AnimalStoreScreen } from './animalStore';
+import { FIND_IDS } from '../data/finds';
+import { PRODUCT_IDS } from '../sim/economy';
+import { MuseumScreen } from './museum';
 import { SellScreen } from './sell';
 import { ShopScreen } from './shop';
 import { TitleScreen } from './title';
@@ -259,6 +262,36 @@ test('bakery: shows what each bake needs and what is in the oven', () => {
   expect(screen.el.querySelectorAll('.oven .bar')).toHaveLength(1);
 });
 
+function museum() {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.villagers.push({ ...world.villagers[0]!, id: 'curator' });
+  Object.assign(world, { found: ['goldfish', 'crab', 'conch'], given: ['crab'] });
+  return { world, screen: new MuseumScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space') };
+}
+
+test('museum: silhouettes for what is missing, and new finds can be given once', () => {
+  const { world, screen } = museum();
+  expect(buttons(screen.el)).toHaveLength(FIND_IDS.length + 1);
+  expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(15);
+  expect(chosen(screen), 'starts at something to give').toBe('goldfish');
+  expect(choose(screen, 'squid')).toBe('stay');
+  expect(world.given).toEqual(['crab']);
+  expect(choose(screen, 'goldfish')).toBe('stay');
+  expect(world.given).toEqual(['crab', 'goldfish']);
+  expect(screen.el.querySelector('[data-id=goldfish]')!.classList.contains('on')).toBe(true);
+  expect(screen.el.querySelector('.detail')!.textContent).toContain('2/4');
+  expect(choose(screen, 'back')).toBe('close');
+});
+
+test('a very full basket still fits: more columns for selling and giving', () => {
+  const { world, screen } = friend();
+  for (const id of PRODUCT_IDS) world.basket[id].normal = 1;
+  screen.refresh();
+  const sell = new SellScreen(() => world, () => {}, 0);
+  for (const { el } of [screen, sell]) expect(el.classList.contains('crowded')).toBe(true);
+});
+
 function catalog(room = 0) {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
@@ -304,7 +337,7 @@ test('decoration box: a very full box gets a page for the house and one for the 
   const box = new DecoBoxScreen(() => world, () => {}, 0, () => 'Space');
   const ids = () => buttons(box.el).map((b) => b.dataset.id);
   expect([ids().includes('bench'), ids().includes('sofa')]).toEqual([true, false]);
-  expect(ids().length).toBeLessThan(21);
+  expect(ids().length, 'four rows of six').toBeLessThanOrEqual(24);
   choose(box, 'page');
   expect([ids().includes('bench'), ids().includes('sofa')]).toEqual([false, true]);
   world.players[0]!.x = 100;

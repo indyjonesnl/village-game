@@ -91,6 +91,7 @@ test('patient play reaches every idea and the newcomer', () => {
       w.decorations = [];
       p.held = 'carrot';
     }
+    for (const { x, z } of [...w.shells]) doAt(x, z);
     for (const v of [...w.villagers]) doAt(v.x, v.z + 1, Math.PI);
     doAt(PLACES.crate.x, PLACES.crate.z + 1.2, Math.PI);
     step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);

@@ -4,7 +4,7 @@ import type { Command } from '../sim/step';
 import type { ProductId, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
-import { backItem, HoldRepeat, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+import { backItem, HoldRepeat, makeRoom, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
 /** The crate: sell everything, or choose what to sell and keep the rest. */
 export class SellScreen implements Screen {
@@ -48,9 +48,7 @@ export class SellScreen implements Screen {
       return { id, icon: id, label: TEXT[id], enabled: this.stock(id) > 0, extra: facts };
     });
     const all: MenuItem = { id: 'all', icon: 'basket', label: TEXT.sellAll, enabled: basketCount(world) > 0, extra: el('div', 'facts', price(basketValue(world))) };
-    const many = crops.length > 9;
-    this.el.classList.toggle('compact', many);
-    this.grid.columns = many ? 5 : 4;
+    makeRoom(this.el, this.grid, crops.length + 2, 12);
     this.grid.setItems([all, ...crops, backItem(this.backButton())]);
   }
 

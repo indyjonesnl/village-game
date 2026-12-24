@@ -24,6 +24,8 @@ export const IDEAS: Idea[] = [
   { id: 'bakery', needs: 'sprinkler', deed: 'hearts', count: 6, coins: 300 },
   { id: 'leftRoom', needs: 'bigField', deed: 'cosy', count: 8, coins: 250 },
   { id: 'rightRoom', needs: 'leftRoom', deed: 'cosy', count: 16, coins: 500 },
+  { id: 'beachPath', needs: 'strawberry', deed: 'harvest', count: 20, coins: 150 },
+  { id: 'museum', needs: 'beachPath', deed: 'finds', count: 6, coins: 400 },
 ];
 
 export const SPRINKLER_PRICE = 40;

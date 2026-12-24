@@ -1,6 +1,8 @@
 import { DECORATIONS } from '../data/decorations';
+import { BEACH_GATE } from '../data/beach';
 import { DOORMAT, ROOMS } from '../data/house';
-import { ANIMAL_STORE, BAKERY, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, MUSEUM, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
+import { beachOpen, museumOpen, waterAhead } from './beach';
 import { bakeryOpen, basketCount, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
 import { canDecorate, decoAhead, decoSpot, freeSeat, layerOf } from './decorations';
@@ -12,8 +14,12 @@ import type { DecoKind, FriendId, Player, Slot, World } from './types';
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
   | { kind: 'catalog'; room: number }
+  | { kind: 'gate'; to: 'beach' | 'village' }
+  /** Water ahead of someone with a rod, and a line that is already in it. */
+  | { kind: 'water'; x: number; z: number }
+  | { kind: 'line'; x: number; z: number; bites: boolean }
   | { kind: 'deco'; id: number; action: 'card' | 'sit' | 'use' | 'sleep' }
   | { kind: 'placeDeco'; deco: DecoKind; gx: number; gz: number; turn: number }
   | { kind: 'decoBox' }
@@ -35,7 +41,7 @@ const FOLLOWER_REACH = 3.2;
 function tileAction(world: World, player: Player, index: number): TileAction | null {
   const tile = world.tiles[index]!;
   if (tile.sprinkler) return 'pickSprinkler';
-  if (!tile.crop) return player.held === 'fence' || player.held === 'decoBox' ? null : player.held === 'sprinkler' ? 'placeSprinkler' : 'plant';
+  if (!tile.crop) return player.held === 'fence' || player.held === 'rod' || player.held === 'decoBox' ? null : player.held === 'sprinkler' ? 'placeSprinkler' : 'plant';
   if (isRipe(tile.crop)) return 'harvest';
   return canWater(world, index) ? 'water' : null;
 }
@@ -56,6 +62,7 @@ function score(player: Player, point: Point, size: number): number | null {
 export function findTarget(world: World, slot: Slot): Target {
   const player = playerAt(world, slot);
   if (!player || player.seat) return null;
+  if (player.line) return { kind: 'line', x: player.line.x, z: player.line.z, bites: player.line.bite > 0 };
   let best: Target = null;
   let bestScore = Infinity;
   const consider = (target: Target, point: Point, penalty = 0, size = 0) => {
@@ -68,12 +75,21 @@ export function findTarget(world: World, slot: Slot): Target {
   consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
   if (bakeryOpen(world)) consider({ kind: 'bakery' }, { x: Math.max(BAKERY.x - 2, Math.min(player.x, BAKERY.x + 2)), z: PLACES.bakery.z });
+  if (museumOpen(world)) consider({ kind: 'museum' }, { x: Math.max(MUSEUM.x - 2, Math.min(player.x, MUSEUM.x + 2)), z: PLACES.museum.z });
+  if (beachOpen(world)) {
+    consider({ kind: 'gate', to: 'beach' }, PLACES.beachGate);
+    consider({ kind: 'gate', to: 'village' }, BEACH_GATE);
+  }
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
   for (const kind of ['decoCart', 'bed', 'wardrobe', 'homeDoor'] as const) consider({ kind }, PLACES[kind]);
   consider({ kind: 'doormat' }, DOORMAT);
   ROOMS.forEach((room, i) => roomOpen(world, i) && consider({ kind: 'catalog', room: i }, room.catalog));
   const follower = world.animals.find((a) => a.follow === slot && Math.hypot(a.x - player.x, a.z - player.z) < FOLLOWER_REACH);
+  if (player.held === 'rod' && !best) {
+    const water = waterAhead(player);
+    if (water) return { kind: 'water', ...water };
+  }
   if (player.held === 'fence' && !best) {
     // Building comes before gardening and petting, but a friend can always be told to stay.
     if (follower) return { kind: 'animal', id: follower.id, action: 'stay' };

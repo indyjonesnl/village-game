@@ -1,6 +1,7 @@
 import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, INDOOR_X, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
 import type { Point } from '../data/layout';
-import { isFree, moveCircle } from './movement';
+import { BEACH, isBeach } from './beach';
+import { freeIn, isFree, moveCircle, moveIn } from './movement';
 import type { World } from './types';
 
 const TOUCH = 1e-6;
@@ -19,11 +20,13 @@ function houseFree(world: World, x: number, z: number, radius: number): boolean 
   return DOORWAYS.some((door) => Math.abs(door.x - x) <= radius + TOUCH && Math.abs(z - DOORWAY_Z) <= DOORWAY_HALF - r && roomOpen(world, door.room));
 }
 
-/** Whether a circle can be here, in the village or in the house. */
-export const free = (world: World, x: number, z: number, radius: number): boolean => (isIndoors(x) ? houseFree(world, x, z, radius) : isFree(x, z, radius));
+/** Whether a circle can be here, in the village, in the house or on the beach. */
+export const free = (world: World, x: number, z: number, radius: number): boolean =>
+  isIndoors(x) ? houseFree(world, x, z, radius) : isBeach(x) ? freeIn(BEACH, x, z, radius) : isFree(x, z, radius);
 
 /** Moves a circle, sliding along whatever it touches. */
 export function move(world: World, x: number, z: number, dx: number, dz: number, radius: number): Point {
+  if (isBeach(x)) return moveIn(BEACH, x, z, dx, dz, radius);
   if (!isIndoors(x)) return moveCircle(x, z, dx, dz, radius);
   for (const [mx, mz] of [[dx, dz], [dx / 2, dz / 2], [dx, 0], [0, dz]] as const) if (houseFree(world, x + mx, z + mz, radius)) return { x: x + mx, z: z + mz };
   return { x, z };

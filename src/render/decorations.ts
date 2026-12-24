@@ -315,6 +315,34 @@ const MODELS: Record<DecoKind, (add: Add) => void> = {
     add(cone(0.16, 0.42, 12), OWN, [0, 0.69, 0]);
     for (const side of [-1, 1]) add(ball(0.018, 6), '#2f2f3a', [side * 0.05, 0.46, 0.12]);
   },
+  sandcastle(add) {
+    const [sand, dark] = ['#f0cf8a', '#dcb469'];
+    add(block(1.1, 0.12, 1.1), dark, [0, 0.06, 0]);
+    add(block(0.72, 0.42, 0.72), sand, [0, 0.3, 0]);
+    add(tube(0.2, 0.24, 0.5, 14), sand, [0, 0.7, 0]);
+    add(cone(0.25, 0.28, 14), dark, [0, 1.08, 0]);
+    for (const x of [-0.38, 0.38]) for (const z of [-0.38, 0.38]) {
+      add(tube(0.15, 0.18, 0.62, 12), sand, [x, 0.37, z]);
+      add(cone(0.18, 0.22, 12), dark, [x, 0.79, z]);
+    }
+    add(block(0.2, 0.26, 0.03), '#b98a4b', [0, 0.24, 0.37]);
+    add(tube(0.014, 0.014, 0.42, 6), DARK_WOOD, [0, 1.38, 0]);
+    add(block(0.26, 0.15, 0.02), OWN, [0.14, 1.5, 0]);
+    for (const x of [-0.18, 0.18]) add(star(0.07), OWN, [x, 0.38, 0.37]);
+  },
+  goldenFish(add) {
+    const [gold, deep] = ['#f3b21a', '#d9920f'];
+    add(tube(0.36, 0.42, 0.24, 20), STONE, [0, 0.12, 0]);
+    add(tube(0.38, 0.38, 0.05, 20), OWN, [0, 0.25, 0]);
+    for (const side of [-1, 1]) add(ball(0.16, 10), '#9fe0ff', [side * 0.17, 0.32, 0.03], [0, 0, 0], [1.1, 0.6, 1]);
+    add(ball(0.3, 16), gold, [0, 0.78, 0], [0, 0, 0.55], [1.35, 1, 0.6]);
+    add(cone(0.24, 0.32, 10), deep, [0.4, 1.1, 0], [0, 0, 2.3], [1, 1, 0.35]);
+    add(cone(0.14, 0.26, 8), deep, [-0.12, 1.08, 0], [0, 0, 0.5], [1, 1, 0.3]);
+    for (const side of [-1, 1]) {
+      add(ball(0.05, 8), '#5b3a22', [-0.24, 0.72, side * 0.14]);
+      add(ball(0.1, 8), deep, [0.02, 0.7, side * 0.18], [0, 0, 0.5], [1.3, 0.6, 0.3]);
+    }
+  },
   goldenCapybara(add) {
     const [gold, deep] = ['#f3b21a', '#d9920f'];
     add(block(0.84, 0.22, 1.14), STONE, [0, 0.11, 0]);

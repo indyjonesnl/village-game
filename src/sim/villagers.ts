@@ -1,4 +1,4 @@
-import { BAKERY_SPOT, CART_SPOT, PLACES, SPOTS, STORE_SPOT, TILE, tileCenter } from '../data/layout';
+import { BAKERY_SPOT, CART_SPOT, MUSEUM_SPOT, PLACES, SPOTS, STORE_SPOT, TILE, tileCenter } from '../data/layout';
 import { DECORATIONS } from '../data/decorations';
 import { freeSeat, seatPlace } from './decorations';
 import { basketCount } from './economy';
@@ -32,7 +32,7 @@ export function hintFor(world: World): Hint {
 }
 
 /** Who looks after which counter. */
-const WORK: Partial<Record<FriendId, number>> = { newcomer: STORE_SPOT, gardener: CART_SPOT, baker: BAKERY_SPOT };
+const WORK: Partial<Record<FriendId, number>> = { newcomer: STORE_SPOT, gardener: CART_SPOT, baker: BAKERY_SPOT, curator: MUSEUM_SPOT };
 const CHAT_DISTANCE = 1.1;
 const CHAT_AGAIN = 60 * STEPS_PER_SECOND;
 const SEAT_DISTANCE = 7;
@@ -179,7 +179,7 @@ export function moveVillagers(world: World): void {
   for (const villager of world.villagers) (villager.guest > 0 ? visit : moveVillager)(world, villager);
 }
 
-const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PLACES.bakery, spot: BAKERY_SPOT } };
+const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PLACES.bakery, spot: BAKERY_SPOT }, curator: { at: PLACES.museum, spot: MUSEUM_SPOT } };
 
 /** Someone new steps outside, with everybody around to say hello. */
 export function welcome(world: World, id: keyof typeof NEW_HOME): void {

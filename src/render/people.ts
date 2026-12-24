@@ -47,6 +47,8 @@ export class People {
       case 'played': case 'hugged': case 'restyled': return player(event.slot, 'cheer', 0.9);
       case 'switched': return player(event.slot, 'plant', 0.45);
       case 'baking': case 'bakeTaken': return player(event.slot, 'cheer', 0.9);
+      case 'found': return player(event.slot, event.first || event.golden ? 'cheer' : 'harvest', event.first || event.golden ? 1.4 : 0.7);
+      case 'donated': return player(event.slot, 'cheer', 0.9);
       case 'gift':
         player(0, 'cheer', 2);
         return player(1, 'cheer', 2);
@@ -60,6 +62,12 @@ export class People {
 
   position(key: string): THREE.Vector3 | null {
     return this.people.get(key)?.model.root.position ?? null;
+  }
+
+  /** The end of someone's fishing rod. */
+  rodTip(slot: number): THREE.Vector3 | null {
+    const tip = this.people.get(`player${slot}`)?.model.root.getObjectByName('rodTip');
+    return tip?.getWorldPosition(new THREE.Vector3()) ?? null;
   }
 
   update(world: World, time: number, seconds: number): void {
@@ -141,6 +149,7 @@ export class People {
       person.model.setPose('sleep', this.time);
     } else if (player && player.hopTicks > 0) person.model.setPose('hop', (HOP_TICKS - player.hopTicks) / STEPS_PER_SECOND);
     else if (moving) person.model.setPose('walk', this.time);
+    else if (player?.line) person.model.setPose('fish', player.line.age / STEPS_PER_SECOND);
     else if (person.action) person.model.setPose(person.action.pose, person.action.age);
     else person.model.setPose('idle', this.time + person.x);
   }

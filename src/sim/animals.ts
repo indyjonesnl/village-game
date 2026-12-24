@@ -1,9 +1,10 @@
 import { ANIMAL_COLORS, ANIMAL_NAMES, ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } from '../data/animals';
+import { BEACH_ENTRANCE } from '../data/beach';
 import { type Point, TILE, tileCenter } from '../data/layout';
+import { isBeach } from './beach';
 import { storeOpen } from './economy';
 import { solidAt } from './ground';
 import { ENTRANCE, free, isIndoors, move } from './house';
-import { moveCircle } from './movement';
 import { playerAt } from './players';
 import { nextRandom } from './rng';
 import { HOUR, MORNING, STEPS_PER_SECOND } from './time';
@@ -38,7 +39,7 @@ function freeNear(world: World, x: number, z: number): Point {
       const at = { x: x + Math.sin((i * Math.PI) / 8) * r, z: z + Math.cos((i * Math.PI) / 8) * r };
       if (animalFree(world, at.x, at.z)) return at;
     }
-  return isIndoors(x) ? ENTRANCE : { x: 0, z: 20 };
+  return isIndoors(x) ? ENTRANCE : isBeach(x) ? BEACH_ENTRANCE : { x: 0, z: 20 };
 }
 
 function settle(world: World, a: Animal, near: Point): void {
@@ -55,7 +56,7 @@ export function buyAnimal(world: World, player: Player, kind: AnimalKind): Anima
   if (!storeOpen(world) || world.animals.length >= MAX_ANIMALS || world.coins < price) return null;
   world.coins -= price;
   const names = ANIMAL_NAMES.filter((name) => !world.animals.some((a) => a.name === name));
-  const { x, z } = moveCircle(player.x, player.z, 0.9, 0.3, RADIUS);
+  const { x, z } = move(world, player.x, player.z, 0.9, 0.3, RADIUS);
   const animal: Animal = {
     id: Math.max(0, ...world.animals.map((a) => a.id)) + 1,
     kind,

@@ -13,6 +13,7 @@ export const FRIENDS: Record<FriendId, { favourites: ProductId[]; hat?: GiftHat 
   child: { favourites: ['watermelon', 'cookies', 'carrotCake'] },
   newcomer: { favourites: ['carrot', 'pumpkin', 'pumpkinPie'] },
   baker: { favourites: ['wheat', 'egg', 'strawberry'], hat: 'chefHat' },
+  curator: { favourites: ['starfish', 'conch', 'seahorse', 'cookies'] },
 };
 export const FRIEND_IDS = Object.keys(FRIENDS) as FriendId[];
 /** Every morning the gardener waters this many plants, as a friend and as a best friend. */

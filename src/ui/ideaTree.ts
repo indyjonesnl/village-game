@@ -9,23 +9,25 @@ import { backItem, MenuGrid, type MenuInput, type Screen } from './menu';
 
 /** The tree grows upwards: first ideas at the bottom. */
 const PLACES: Record<IdeaId, { x: number; y: number }> = {
-  tomato: { x: 0, y: 0 },
-  pumpkin: { x: 1, y: 0 },
-  watermelon: { x: 2, y: 0 },
-  hugeField: { x: 3, y: 0 },
-  strawberry: { x: 0, y: 1 },
-  bigField: { x: 1, y: 1 },
-  wideField: { x: 2, y: 1 },
-  seedBag: { x: 3, y: 1 },
-  sprinkler: { x: 4, y: 1 },
-  bakery: { x: 4, y: 0 },
-  leftRoom: { x: 0, y: 2 },
-  sunflower: { x: 1, y: 2 },
-  bigCan: { x: 3, y: 2 },
-  rightRoom: { x: 4, y: 2 },
+  tomato: { x: 1, y: 0 },
+  pumpkin: { x: 2, y: 0 },
+  watermelon: { x: 3, y: 0 },
+  hugeField: { x: 4, y: 0 },
+  strawberry: { x: 1, y: 1 },
+  bigField: { x: 2, y: 1 },
+  wideField: { x: 3, y: 1 },
+  seedBag: { x: 4, y: 1 },
+  sprinkler: { x: 5, y: 1 },
+  bakery: { x: 5, y: 0 },
+  leftRoom: { x: 1, y: 2 },
+  sunflower: { x: 2, y: 2 },
+  bigCan: { x: 4, y: 2 },
+  rightRoom: { x: 5, y: 2 },
+  museum: { x: 0, y: 0 },
+  beachPath: { x: 0, y: 1 },
 };
-const BACK_PLACE = { x: 2, y: 2 };
-const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin', hearts: 'talk', cosy: 'decoBox' };
+const BACK_PLACE = { x: 3, y: 2 };
+const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin', hearts: 'talk', cosy: 'decoBox', finds: 'scallop' };
 
 export class IdeaTreeScreen implements Screen {
   readonly el: HTMLElement;
@@ -84,6 +86,7 @@ export class IdeaTreeScreen implements Screen {
       ...(idea.deed.startsWith('harvest') ? [el('span', 'label', TEXT.pickedSoFar)] : []),
       ...(idea.deed === 'hearts' ? [el('span', 'label', TEXT.heartsFromFriends)] : []),
       ...(idea.deed === 'cosy' ? [el('span', 'label', TEXT.heartsFromDeco)] : []),
+      ...(idea.deed === 'finds' ? [el('span', 'label', TEXT.differentFinds)] : []),
     );
   }
 

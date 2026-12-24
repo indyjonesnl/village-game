@@ -2,14 +2,15 @@ import { BAKE_IDS, RECIPES } from '../data/bakery';
 import { CROP_IDS, GOLDEN_FACTOR } from '../data/crops';
 import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { FRIEND_IDS, FRIENDS, HEART_POINTS, HELP_HEARTS, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
+import { addFind, randomShell } from './beach';
 import { inBasket } from './bakery';
 import { bakeryOpen, sellPrice, shopItems } from './economy';
 import { water } from './farming';
 import { nextRandom } from './rng';
-import type { DecoKind, FriendId, PaidSeed, ProductId, World } from './types';
+import type { DecoKind, FriendId, PaidSeed, ProductId, ShellId, World } from './types';
 
 /** Pictures of what friends did this morning. */
-export type Help = PaidSeed | 'can' | 'basket' | 'coin' | 'chicken' | 'bread';
+export type Help = PaidSeed | 'can' | 'basket' | 'coin' | 'chicken' | 'bread' | ShellId;
 
 export const heartsOf = (world: World, id: FriendId): number => Math.floor(world.friends[id].points / HEART_POINTS);
 
@@ -121,6 +122,7 @@ export function friendsMorning(world: World): Help[] {
     world.basket.bread.normal++;
     done.push('bread');
   }
+  if (helps(world, 'curator', 0)) done.push(addFind(world, randomShell(world), false).id as ShellId);
   for (const id of FRIEND_IDS) {
     const friend = world.friends[id];
     friend.hello = friend.gifted = false;
