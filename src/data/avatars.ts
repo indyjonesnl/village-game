@@ -56,4 +56,5 @@ export const VILLAGER_LOOKS: Record<string, Avatar> = {
   curator: look('curator', { skin: 5, face: 1, hair: 5, hairColor: 11, top: 5, topColor: 6, bottom: 2, bottomColor: 4, shoesColor: 9, extra: 0 }),
   florist: look('florist', { skin: 7, face: 4, hair: 2, hairColor: 10, top: 4, topColor: 8, bottom: 2, bottomColor: 3, shoes: 1, shoesColor: 3, hat: 3 }),
   teacher: look('teacher', { skin: 1, face: 0, hair: 1, hairColor: 1, top: 2, topColor: 4, bottom: 0, bottomColor: 10, shoesColor: 9, extra: 0 }),
+  smith: look('smith', { skin: 3, face: 2, hair: 5, hairColor: 0, top: 0, topColor: 11, bottom: 3, bottomColor: 9, shoes: 1, shoesColor: 10 }),
 };

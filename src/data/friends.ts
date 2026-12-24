@@ -17,6 +17,7 @@ export const FRIENDS: Record<FriendId, { favourites: ProductId[]; hat?: GiftHat 
   curator: { favourites: ['starfish', 'conch', 'seahorse', 'cookies'] },
   florist: { favourites: ['tomato', 'carrotCake', 'spiralShell'], hat: 'petalHat' },
   teacher: { favourites: ['bread', 'strawberryTart', 'starfish'], hat: 'gradCap' },
+  smith: { favourites: ['forestPie', 'bread', 'catfish'], hat: 'minerHat' },
 };
 /** Everybody loves a bouquet. */
 export const isFavourite = (id: FriendId, item: ProductId): boolean => item in BOUQUETS || FRIENDS[id].favourites.includes(item);
@@ -25,5 +26,7 @@ export const FRIEND_IDS = Object.keys(FRIENDS) as FriendId[];
 export const WATERED = [6, 12] as const;
 export const SEEDS_GIVEN = 3;
 export const SURPRISE_COINS = 15;
+/** Wood and stone from the smith every morning, as a friend and as a best friend. */
+export const MATERIALS_GIVEN = [1, 2] as const;
 /** Wishes also bring a decoration of at most this price, or seeds. */
 export const PRESENT_PRICE = 50;

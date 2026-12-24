@@ -66,7 +66,7 @@ test('a villager stops and looks at a child who comes close', () => {
 
 test('at every welcome all guests stand inside the village, clear of everything and of each other', () => {
   const world = createWorld(1);
-  for (const id of ['newcomer', 'baker', 'curator', 'florist', 'teacher'] as const) {
+  for (const id of ['newcomer', 'baker', 'curator', 'florist', 'teacher', 'smith'] as const) {
     welcome(world, id);
     for (const v of world.villagers) {
       expect(Math.max(Math.abs(v.x), Math.abs(v.z)), `${v.id} for ${id}`).toBeLessThan(BOUND);

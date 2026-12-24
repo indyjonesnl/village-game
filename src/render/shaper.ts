@@ -63,6 +63,11 @@ export function star(r: number): THREE.BufferGeometry {
   );
   return mergeVertices(new THREE.ExtrudeGeometry(shape, { depth: 0.015, bevelEnabled: false }));
 }
+/** A cut stone with flat sides. */
+export function jewel(r: number): THREE.BufferGeometry {
+  const shape = new THREE.OctahedronGeometry(r);
+  return shape.setIndex(Array.from({ length: shape.getAttribute('position').count }, (_, i) => i));
+}
 export const cone = (r: number, height: number, sides = 14) => new THREE.ConeGeometry(r, height, sides);
 export const block = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 

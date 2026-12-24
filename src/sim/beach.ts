@@ -1,5 +1,5 @@
 import { BEACH_GATE, BEACH_OBSTACLES, JETTY, MAX_SHELLS, SAND, SHORE } from '../data/beach';
-import { FISH, FISH_IDS, GOLDEN_FIND, MUSEUM_PRESENTS, SHELL_IDS, SHELLS } from '../data/finds';
+import { FISH, FISH_IDS, GOLDEN_FIND, INSECTS, MUSEUM_PRESENTS, SHELL_IDS, SHELLS } from '../data/finds';
 import { type Point, POND } from '../data/layout';
 import { inBrook } from './forest';
 import { solidAt } from './ground';
@@ -42,6 +42,7 @@ export function addFind(world: World, id: FindId, golden: boolean): Found {
   if (first) {
     world.found.push(id);
     world.deeds.finds = world.found.length;
+    if (id in INSECTS) world.deeds.insects++;
   } else world.basket[id][golden ? 'golden' : 'normal']++;
   return { id, golden: golden && !first, first };
 }

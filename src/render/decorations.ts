@@ -5,7 +5,7 @@ import { findTarget } from '../sim/targeting';
 import type { Decoration, DecoKind, World } from '../sim/types';
 import { instanced } from './crops';
 import { glowPools } from './props';
-import { ball, block, cone, dome, pill, ring, Shaper, star, type Triple, tube } from './shaper';
+import { ball, block, cone, dome, jewel, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 /** Parts in these two colours take the piece's own colour, the second a little darker. */
 const OWN = '#ff00ff';
@@ -364,6 +364,97 @@ const MODELS: Record<DecoKind, (add: Add) => void> = {
     add(block(0.26, 0.15, 0.02), OWN, [0.14, 1.5, 0]);
     for (const x of [-0.18, 0.18]) add(star(0.07), OWN, [x, 0.38, 0.37]);
   },
+  dinoStatue(add) {
+    const [skin, dark] = ['#6fbf5a', '#4f9a40'];
+    add(block(1.5, 0.14, 0.8), STONE, [0, 0.07, 0]);
+    add(block(1.52, 0.04, 0.82), OWN, [0, 0.15, 0]);
+    add(ball(0.32, 14), skin, [-0.05, 0.62, 0], [0, 0, 0], [1.3, 0.9, 0.85]);
+    for (const x of [-0.27, 0.17]) for (const z of [-0.15, 0.15]) add(tube(0.075, 0.085, 0.34, 9), dark, [x, 0.32, z]);
+    add(pill(0.1, 0.5), skin, [0.42, 0.94, 0], [0, 0, -0.45]);
+    add(ball(0.15, 12), skin, [0.6, 1.27, 0], [0, 0, 0], [1.3, 0.9, 0.9]);
+    add(cone(0.15, 0.6, 10), skin, [-0.62, 0.6, 0], [0, 0, 1.35]);
+    for (const side of [-1, 1]) add(ball(0.026, 6), '#2f2f3a', [0.66, 1.31, side * 0.12]);
+    for (let i = 0; i < 5; i++) add(cone(0.07, 0.14, 6), OWN, [-0.34 + i * 0.13, 0.93 - Math.abs(i - 2) * 0.03, 0]);
+  },
+  feeder(add) {
+    add(block(1.1, 0.22, 0.6), WOOD, [0, 0.3, 0.04]);
+    add(block(1, 0.05, 0.5), '#f0c850', [0, 0.42, 0.04]);
+    for (let i = 0; i < 9; i++) add(ball(0.05, 6), ['#f58220', '#e63946', '#e8b93c'][i % 3]!, [-0.42 + i * 0.105, 0.47, 0.04 + (i % 3) * 0.12 - 0.12]);
+    for (const x of [-0.5, 0.5]) for (const z of [-0.2, 0.28]) add(block(0.09, 0.3, 0.09), DARK_WOOD, [x, 0.15, z]);
+    for (const x of [-0.5, 0.5]) add(block(0.08, 1.15, 0.08), DARK_WOOD, [x, 0.75, -0.2]);
+    add(block(0.62, 0.42, 0.34), LIGHT_WOOD, [0, 0.95, -0.12]);
+    add(block(0.3, 0.2, 0.2), LIGHT_WOOD, [0, 0.68, -0.05], [0.4, 0, 0]);
+    for (const side of [-1, 1]) add(block(0.8, 0.07, 0.86), OWN, [side * 0.32, 1.4, -0.05], [0, 0, -side * 0.5]);
+    add(ball(0.09, 10), '#ff8fab', [0, 0.98, 0.06], [0, 0, 0], [1.1, 1, 0.3]);
+  },
+  collectCart(add) {
+    add(block(1.1, 0.36, 0.72), OWN, [0, 0.55, 0]);
+    add(block(1.16, 0.06, 0.8), OWN_DARK, [0, 0.74, 0]);
+    for (const z of [-0.42, 0.42]) for (const x of [-0.32, 0.32]) {
+      add(ring(0.23, 0.045), DARK_WOOD, [x, 0.27, z]);
+      add(ball(0.06, 8), '#ffc93c', [x, 0.27, z]);
+      for (let i = 0; i < 2; i++) add(block(0.42, 0.04, 0.03), DARK_WOOD, [x, 0.27, z], [0, 0, i * 1.57]);
+    }
+    for (const z of [-0.24, 0.24]) add(pill(0.035, 0.42), DARK_WOOD, [0.66, 0.84, z], [0, 0, -0.9]);
+    add(pill(0.04, 0.5), DARK_WOOD, [0.83, 0.98, 0], [Math.PI / 2, 0, 0]);
+    for (const [x, z, r, c] of [[-0.3, -0.12, 0.2, '#f7821b'], [0.05, 0.1, 0.17, '#e23b2e'], [0.32, -0.12, 0.16, '#58ad4b'], [-0.12, 0.2, 0.13, '#ffd02e'], [0.1, -0.2, 0.15, '#f58220']] as const) add(ball(r, 10), c, [x, 0.84, z]);
+  },
+  birdhouse(add) {
+    add(tube(0.045, 0.06, 1.2, 8), DARK_WOOD, [0, 0.6, 0]);
+    add(block(0.38, 0.4, 0.34), LIGHT_WOOD, [0, 1.36, 0]);
+    for (const side of [-1, 1]) add(block(0.38, 0.05, 0.48), OWN, [side * 0.13, 1.64, 0], [0, 0, -side * 0.75]);
+    add(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 14), '#5b3a22', [0, 1.4, 0.17], [Math.PI / 2, 0, 0]);
+    add(tube(0.014, 0.014, 0.14, 6), DARK_WOOD, [0, 1.26, 0.22], [Math.PI / 2, 0, 0]);
+    add(ball(0.085, 10), '#4cc9f0', [0.02, 1.35, 0.27]);
+    add(ball(0.06, 10), '#4cc9f0', [0.02, 1.45, 0.3]);
+    add(cone(0.02, 0.06, 6), '#ffc93c', [0.02, 1.45, 0.38], [Math.PI / 2, 0, 0]);
+  },
+  logBench(add) {
+    for (const x of [-0.45, 0.45]) add(tube(0.15, 0.17, 0.3, 10), DARK_WOOD, [x, 0.15, 0]);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 14, 1, false, 0, Math.PI), WOOD, [0, 0.4, 0], [0, 0, Math.PI / 2], [0.5, 1, 1]);
+    add(block(1.5, 0.04, 0.4), LIGHT_WOOD, [0, 0.4, 0]);
+    add(tube(0.1, 0.1, 1.5, 10), WOOD, [0, 0.72, -0.24], [0, 0, Math.PI / 2]);
+    for (const x of [-0.75, 0.75]) add(tube(0.08, 0.08, 0.02, 10), '#e5bd86', [x, 0.72, -0.24], [0, 0, Math.PI / 2]);
+    for (const x of [-0.5, 0.5]) add(tube(0.05, 0.05, 0.42, 8), DARK_WOOD, [x, 0.55, -0.23]);
+    add(block(0.5, 0.05, 0.34), OWN, [-0.38, 0.43, 0.02]);
+    for (let i = 0; i < 3; i++) add(ball(0.06, 7), LEAF, [0.5 + i * 0.07, 0.8, -0.2]);
+  },
+  gemLamp(add) {
+    for (let i = 0; i < 6; i++) add(ball(0.13, 8), i % 2 ? STONE : '#8d97a3', [Math.sin(i * 1.05) * 0.18, 0.08, Math.cos(i * 1.05) * 0.18]);
+    for (const [x, z, lean] of [[-0.17, 0.03, 0.4], [0.17, -0.03, -0.4], [0.04, 0.17, 0]] as const) add(jewel(0.13), OWN_DARK, [x, 0.34, z], [z ? 0.3 : 0, 0, lean], [0.7, 1.9, 0.7]);
+  },
+  windmill(add) {
+    add(tube(0.24, 0.38, 1.15, 12), '#fff3dc', [0, 0.57, 0]);
+    add(cone(0.31, 0.36, 12), OWN, [0, 1.32, 0]);
+    add(block(0.2, 0.34, 0.04), DARK_WOOD, [0, 0.18, 0.36], [-0.12, 0, 0]);
+    add(ball(0.07, 8), '#9fd8ee', [0, 0.68, 0.29], [0, 0, 0], [1, 1, 0.3]);
+    add(tube(0.03, 0.03, 0.2, 8), DARK_WOOD, [0, 1.1, 0.31], [Math.PI / 2, 0, 0]);
+  },
+  well(add) {
+    add(new THREE.CylinderGeometry(0.52, 0.56, 0.55, 18, 1, true), STONE, [0, 0.27, 0]);
+    add(ring(0.5, 0.075), '#8d97a3', [0, 0.55, 0], [Math.PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.47, 0.47, 0.02, 18), WATER, [0, 0.42, 0]);
+    for (let i = 0; i < 12; i++) add(block(0.2, 0.1, 0.05), i % 2 ? '#c6ced7' : '#a3adb8', [Math.sin(i * 0.524) * 0.54, 0.14 + (i % 3) * 0.14, Math.cos(i * 0.524) * 0.54], [0, i * 0.524, 0]);
+    for (const x of [-0.5, 0.5]) add(tube(0.045, 0.05, 1.1, 8), DARK_WOOD, [x, 1, 0]);
+    add(tube(0.05, 0.05, 1, 10), WOOD, [0, 1.2, 0], [0, 0, Math.PI / 2]);
+    add(tube(0.012, 0.012, 0.36, 5), '#e8dcc4', [0.05, 1, 0]);
+    add(tube(0.12, 0.09, 0.18, 12), WOOD, [0.05, 0.76, 0]);
+    for (const side of [-1, 1]) add(block(1.24, 0.06, 0.52), OWN, [0, 1.63, side * 0.2], [side * 0.65, 0, 0]);
+  },
+  playhouse(add) {
+    add(block(1.6, 1.15, 1.3), LIGHT_WOOD, [0, 0.6, -0.1]);
+    for (let i = 0; i < 4; i++) add(block(1.62, 0.03, 1.32), WOOD, [0, 0.25 + i * 0.27, -0.1]);
+    for (const side of [-1, 1]) add(block(1.24, 0.08, 1.7), OWN, [side * 0.5, 1.5, -0.05], [0, 0, -side * 0.7]);
+    add(block(1, 0.5, 1.26), LIGHT_WOOD, [0, 1.3, -0.1], [0, 0, 0], [0.8, 0.9, 1]);
+    add(block(0.52, 0.72, 0.06), DARK_WOOD, [-0.35, 0.4, 0.56]);
+    add(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 16), DARK_WOOD, [-0.35, 0.76, 0.56], [Math.PI / 2, 0, 0]);
+    add(ball(0.035, 8), '#ffc93c', [-0.18, 0.45, 0.61]);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 18), '#fff3dc', [0.4, 0.75, 0.56], [Math.PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.15, 0.15, 0.06, 18), '#9fd8ee', [0.4, 0.75, 0.57], [Math.PI / 2, 0, 0]);
+    add(star(0.14), '#ffc93c', [0, 1.45, 0.58]);
+    add(tube(0.02, 0.02, 0.5, 6), DARK_WOOD, [0, 2.1, -0.1]);
+    add(block(0.32, 0.2, 0.02), OWN_DARK, [0.17, 2.24, -0.1]);
+  },
   goldenFish(add) {
     const [gold, deep] = ['#f3b21a', '#d9920f'];
     add(tube(0.36, 0.42, 0.24, 20), STONE, [0, 0.12, 0]);
@@ -401,6 +492,7 @@ const LIGHTS: Partial<Record<DecoKind, { points: Triple[]; reach: number; size?:
   lantern: { points: [[0, 1.03, 0]], reach: 2.6 },
   stringLights: { points: [-1, -0.67, -0.33, 0, 0.33, 0.67, 1].map((x): Triple => [x, 1.38 + (x / 1.33) ** 2 * 0.42, 0]), reach: 2.8 },
   campfire: { points: [], reach: 3 },
+  gemLamp: { points: [], reach: 3 },
 };
 /** Whether a piece gives light: switches decide for some, and dusk for the rest. Indoors they are always welcome. */
 export const shines = (deco: Decoration, lamps: boolean): boolean => !!LIGHTS[deco.kind] && !deco.off && (DECORATIONS[deco.kind].use === 'switch' || lamps || isIndoors(deco.gx));
@@ -435,9 +527,10 @@ function build(kind: DecoKind): THREE.BufferGeometry {
 function ownPaint(options: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, ...options });
   const usual = 'vColor.rgb *= instanceColor.rgb;';
-  if (!THREE.ShaderChunk.color_vertex.includes(usual)) throw new Error('three.js colours its instances in another way now');
+  const batched = 'vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );';
+  if (![usual, batched].every((line) => THREE.ShaderChunk.color_vertex.includes(line))) throw new Error('three.js colours its instances in another way now');
   material.onBeforeCompile = (shader) => {
-    const chunk = THREE.ShaderChunk.color_vertex.replace(usual, 'vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, own );');
+    const chunk = THREE.ShaderChunk.color_vertex.replace(usual, 'vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, own );').replace(batched, 'vColor.rgb *= mix( vec3( 1.0 ), getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb, own );');
     shader.vertexShader = `attribute float own;\n${shader.vertexShader.replace('#include <color_vertex>', chunk)}`;
   };
   return material;
@@ -446,7 +539,9 @@ function ownPaint(options: THREE.MeshStandardMaterialParameters = {}): THREE.Mes
 /** Everything the children place to make the village their own. */
 export class DecorationView {
   readonly group = new THREE.Group();
-  private readonly pieces = new Map<DecoKind, THREE.InstancedMesh>();
+  /** Every placed piece, drawn in one go. */
+  private readonly pieces: THREE.BatchedMesh;
+  private readonly shapes = new Map<DecoKind, number>();
   /** See-through pieces show where the next one goes. */
   private readonly ghosts = new Map<DecoKind, THREE.InstancedMesh>();
   private readonly seats: THREE.InstancedMesh;
@@ -454,20 +549,27 @@ export class DecorationView {
   private readonly drops: THREE.InstancedMesh;
   private readonly bulbs: THREE.InstancedMesh;
   private readonly fish: THREE.InstancedMesh;
+  private readonly sails: THREE.InstancedMesh;
+  private readonly gems: THREE.InstancedMesh;
   private readonly glow: THREE.InstancedMesh;
   /** Light on the ground ends where the floor of the house ends: left, right and front. */
   private readonly edges = [new THREE.Plane(new THREE.Vector3(1, 0, 0)), new THREE.Plane(new THREE.Vector3(-1, 0, 0)), new THREE.Plane(new THREE.Vector3(0, 0, -1))];
   private readonly bulbColors = { on: new THREE.Color('#ffe08a'), off: new THREE.Color('#fff6df') };
   private readonly colors = DECO_COLORS.map((color) => new THREE.Color(color));
+  private readonly gemColor = new THREE.Color();
   private readonly at = new THREE.Object3D();
   private readonly turned = new THREE.Vector3();
 
   constructor() {
-    const material = ownPaint();
+    const shapes = new Map(DECO_KINDS.map((kind) => [kind, build(kind)]));
+    const sum = (count: (shape: THREE.BufferGeometry) => number) => [...shapes.values()].reduce((total, shape) => total + count(shape), 0);
+    this.pieces = new THREE.BatchedMesh(MAX_DECORATIONS, sum((shape) => shape.getAttribute('position').count), sum((shape) => shape.index!.count), ownPaint());
+    this.pieces.castShadow = true;
+    this.pieces.sortObjects = false;
     const see = ownPaint({ transparent: true, opacity: 0.5, depthWrite: false });
     for (const kind of DECO_KINDS) {
-      const geometry = build(kind);
-      this.pieces.set(kind, instanced(geometry, material, MAX_DECORATIONS));
+      const geometry = shapes.get(kind)!;
+      this.shapes.set(kind, this.pieces.addGeometry(geometry));
       const ghost = instanced(geometry, see, 2);
       ghost.castShadow = false;
       this.ghosts.set(kind, ghost);
@@ -486,14 +588,23 @@ export class DecorationView {
     const fish = new Shaper<'f'>().add('f', ball(0.075, 10), '#f58220', { size: [1.4, 1, 0.6] }).add('f', cone(0.06, 0.1, 6), '#ffc93c', { at: [-0.13, 0, 0], turn: [0, 0, -Math.PI / 2], size: [1, 1, 0.4] });
     for (const side of [-1, 1]) fish.add('f', ball(0.014, 6), '#2f2f3a', { at: [0.06, 0.02, side * 0.04] });
     this.fish = instanced(fish.geometry('f'), plain(), MAX_DECORATIONS * FISH);
+    const sails = new Shaper<'s'>().add('s', ball(0.06, 8), '#e4572e', { at: [0, 0, 0.03] });
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      sails.add('s', block(0.04, 0.68, 0.025), DARK_WOOD, { at: [Math.sin(a) * 0.36, Math.cos(a) * 0.36, 0], turn: [0, 0, -a] });
+      sails.add('s', block(0.17, 0.5, 0.012), '#ffffff', { at: [Math.sin(a) * 0.43 + Math.cos(a) * 0.09, Math.cos(a) * 0.43 - Math.sin(a) * 0.09, 0.01], turn: [0, 0, -a] });
+    }
+    this.sails = instanced(sails.geometry('s'), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), MAX_DECORATIONS, false);
+    this.gems = instanced(jewel(0.2), new THREE.MeshBasicMaterial(), MAX_DECORATIONS, false);
     this.bulbs = instanced(ball(0.08, 8), new THREE.MeshBasicMaterial(), MAX_DECORATIONS * 7);
     this.glow = instanced(glowPools([[0, 0, 1]]), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, clippingPlanes: this.edges }), MAX_DECORATIONS);
     for (const mesh of [this.flames, this.drops, this.bulbs, this.glow, this.fish]) mesh.castShadow = false;
-    this.group.add(...this.all());
+    for (let i = 0; i < MAX_DECORATIONS; i++) this.pieces.setVisibleAt(this.pieces.addInstance(0), false);
+    this.group.add(this.pieces, ...this.all());
   }
 
   private all(): THREE.InstancedMesh[] {
-    return [...this.pieces.values(), ...this.ghosts.values(), this.seats, this.flames, this.drops, this.bulbs, this.glow, this.fish];
+    return [...this.ghosts.values(), this.seats, this.flames, this.drops, this.bulbs, this.glow, this.fish, this.sails, this.gems];
   }
 
   private put(mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn = 0, lean = 0, size: Triple = [1, 1, 1]): void {
@@ -508,11 +619,17 @@ export class DecorationView {
     const meshes = this.all();
     for (const mesh of meshes) mesh.count = 0;
     const used = new Set([...world.players, ...world.villagers].flatMap((p) => (p.seat ? [p.seat.id] : [])));
-    for (const deco of world.decorations) {
+    this.pieces.visible = world.decorations.length > 0;
+    for (let i = 0; i < MAX_DECORATIONS; i++) this.pieces.setVisibleAt(i, i < world.decorations.length);
+    for (const [i, deco] of world.decorations.entries()) {
       const turn = (deco.turn * Math.PI) / 2;
-      const mesh = this.pieces.get(deco.kind)!;
-      mesh.setColorAt(mesh.count, this.colors[deco.color]!);
-      this.put(mesh, deco.gx, 0, deco.gz, turn);
+      this.pieces.setGeometryIdAt(i, this.shapes.get(deco.kind)!);
+      this.pieces.setColorAt(i, this.colors[deco.color]!);
+      this.at.position.set(deco.gx, 0, deco.gz);
+      this.at.rotation.set(0, turn, 0, 'YXZ');
+      this.at.scale.setScalar(1);
+      this.at.updateMatrix();
+      this.pieces.setMatrixAt(i, this.at.matrix);
       this.lively(deco, turn, time, lamps, used.has(deco.id));
     }
     for (const player of world.players) {
@@ -537,6 +654,17 @@ export class DecorationView {
   private lively(deco: Decoration, turn: number, time: number, lamps: boolean, used: boolean): void {
     const { id, kind, gx, gz } = deco;
     if (kind === 'swing') this.put(this.seats, gx, SWING_TOP, gz, turn, used ? swingAngle(time) : Math.sin(time + id) * 0.04);
+    if (kind === 'windmill') {
+      this.at.position.set(gx + Math.sin(turn) * 0.42, 1.1, gz + Math.cos(turn) * 0.42);
+      this.at.rotation.set(0, turn, time * 0.9 + id, 'YXZ');
+      this.at.scale.setScalar(1);
+      this.at.updateMatrix();
+      this.sails.setMatrixAt(this.sails.count++, this.at.matrix);
+    }
+    if (kind === 'gemLamp') {
+      this.gems.setColorAt(this.gems.count, shines(deco, lamps) ? this.gemColor.copy(this.colors[deco.color]!).lerp(this.bulbColors.off, 0.35) : this.colors[deco.color]!);
+      this.put(this.gems, gx, 0.72 + Math.sin(time * 1.6 + id) * 0.03, gz, time * 0.5 + id, 0, [0.85, 2, 0.85]);
+    }
     if (kind === 'campfire') this.put(this.flames, gx, 0.05, gz, time * 0.7 + id, 0, [1, 0.9 + Math.sin(time * 7 + id) * 0.12 + Math.sin(time * 11) * 0.06, 1]);
     if (kind === 'fountain')
       for (let i = 0; i < DROPS; i++) {

@@ -1,7 +1,7 @@
 import { ALWAYS_WET_SHARE, CROPS, GOLDEN_CHANCE, WET_HOURS } from '../data/crops';
 import { nextRandom } from './rng';
 import { HOUR } from './time';
-import type { Crop, CropId, World } from './types';
+import type { Crop, CropId, Tile, World } from './types';
 
 export const WET_TICKS = WET_HOURS * HOUR;
 
@@ -16,7 +16,7 @@ export function isWet(world: World, index: number): boolean {
   if (tile.wetTicks > 0) return true;
   return world.tiles.some(
     (other) =>
-      other.sprinkler && other !== tile && Math.abs(other.gx - tile.gx) <= 1 && Math.abs(other.gz - tile.gz) <= 1,
+      other.sprinkler && other !== tile && Math.max(Math.abs(other.gx - tile.gx), Math.abs(other.gz - tile.gz)) <= (other.big ? 2 : 1),
   );
 }
 
@@ -58,6 +58,16 @@ export function water(world: World, index: number): boolean {
   return true;
 }
 
+/** Puts a ripe crop in the basket and leaves the soil empty. */
+export function pickCrop(world: World, tile: Tile, golden: boolean): void {
+  const { id } = tile.crop!;
+  world.basket[id][golden ? 'golden' : 'normal']++;
+  world.deeds.harvest++;
+  if (id === 'strawberry') world.deeds.harvestStrawberry++;
+  if (id === 'pumpkin') world.deeds.harvestPumpkin++;
+  tile.crop = null;
+}
+
 export function harvest(world: World, index: number): { crop: CropId; golden: boolean } | null {
   const tile = world.tiles[index];
   const crop = tile?.crop;
@@ -68,10 +78,6 @@ export function harvest(world: World, index: number): { crop: CropId; golden: bo
   const lesson = !world.goldenSeen && wetShare >= ALWAYS_WET_SHARE;
   const golden = lucky || lesson;
   if (golden) world.goldenSeen = true;
-  world.basket[crop.id][golden ? 'golden' : 'normal']++;
-  world.deeds.harvest++;
-  if (crop.id === 'strawberry') world.deeds.harvestStrawberry++;
-  if (crop.id === 'pumpkin') world.deeds.harvestPumpkin++;
-  tile.crop = null;
+  pickCrop(world, tile, golden);
   return { crop: crop.id, golden };
 }

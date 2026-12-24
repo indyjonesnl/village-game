@@ -1,10 +1,10 @@
 export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath' | 'mountainPath' | 'crystalHall' | 'ancientHall' | 'workshop';
 export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
-export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId | ForageId | 'wood';
+export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId | ForageId | 'wood' | 'stone';
 export type ForageId = 'mushroom' | 'berries';
 /** They grow on the grass, and are used and sold in the flower shop. */
 export type FlowerId = 'redFlower' | 'yellowFlower' | 'blueFlower' | 'orangeFlower' | 'purpleFlower' | 'greenFlower' | 'rainbowFlower';
@@ -13,19 +13,24 @@ export type LessonId = 'counting' | 'pairs' | 'next' | 'tune';
 export type FishId = 'goldfish' | 'perch' | 'catfish' | 'mackerel' | 'clownfish' | 'crab' | 'pufferfish' | 'seahorse' | 'swordfish' | 'squid' | 'anglerfish' | 'moonfish';
 export type ShellId = 'cockle' | 'scallop' | 'spiralShell' | 'starfish' | 'sandDollar' | 'conch';
 export type InsectId = 'caterpillar' | 'grasshopper' | 'bumblebee' | 'dragonfly' | 'moth' | 'firefly' | 'stagBeetle' | 'ladybird' | 'monarch' | 'peacock' | 'mantis' | 'rainbowButterfly';
+export type GemId = 'quartz' | 'amethyst' | 'topaz' | 'emerald' | 'ruby' | 'diamond';
+export type FossilId = 'fern' | 'ammonite' | 'trilobite' | 'dinoTooth';
 /** What the museum collects. */
-export type FindId = FishId | ShellId | InsectId;
+export type FindId = FishId | ShellId | InsectId | GemId | FossilId;
+/** What the smith makes. */
+export type CraftId = 'bigSprinkler' | 'feeder' | 'collectCart' | 'birdhouse' | 'logBench' | 'gemLamp' | 'windmill' | 'well' | 'playhouse';
 export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie' | 'forestPie';
-export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker' | 'curator' | 'florist' | 'teacher';
+export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker' | 'curator' | 'florist' | 'teacher' | 'smith';
 export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
 export type DecoKind =
   | 'flowerBed' | 'bush' | 'smallTree' | 'steppingStones' | 'bench' | 'picnicTable' | 'swing' | 'lantern' | 'stringLights'
   | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara'
   | 'chair' | 'sofa' | 'beanbag' | 'cosyBed' | 'table' | 'bookcase' | 'toyChest' | 'floorLamp' | 'fireplace' | 'piano' | 'musicPlayer' | 'fishTank' | 'teddy'
   | 'painting' | 'clock' | 'roundRug' | 'longRug' | 'moonLamp' | 'sandcastle' | 'goldenFish'
-  | 'chalkboard' | 'globe' | 'schoolBell' | 'schoolBag';
-export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'fence' | 'rod' | 'net' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat';
+  | 'chalkboard' | 'globe' | 'schoolBell' | 'schoolBag' | 'dinoStatue'
+  | Exclude<CraftId, 'bigSprinkler'>;
+export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'bigSprinkler' | 'fence' | 'rod' | 'net' | 'pickaxe' | 'decoBox';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown';
 
 export interface Crop {
   id: CropId;
@@ -40,6 +45,8 @@ export interface Tile {
   crop: Crop | null;
   wetTicks: number;
   sprinkler: boolean;
+  /** A large sprinkler, which reaches one tile further. */
+  big?: true;
 }
 
 export interface Deeds {
@@ -54,6 +61,10 @@ export interface Deeds {
   cosy: number;
   /** Different fish, shells and insects found. */
   finds: number;
+  /** Different insects among those. */
+  insects: number;
+  /** Wood and stone collected by hand. */
+  materials: number;
 }
 
 export interface Avatar {
@@ -297,6 +308,12 @@ export interface World {
   forage: Forage[];
   /** Knocks left before each tree in the forest drops a log; 0 when it has none today. */
   logs: number[];
+  /** Taps left before each rock in the mountains opens; 0 when it has nothing today. */
+  rocks: number[];
+  /** Rocks opened since the last one with a gem or a fossil. */
+  dull: number;
+  /** Large sprinklers not placed yet. */
+  bigSprinklers: number;
   /** Every kind ever found; the first of each is kept for the museum. */
   found: FindId[];
   given: FindId[];

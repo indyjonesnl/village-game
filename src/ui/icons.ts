@@ -34,7 +34,43 @@ const butterfly = (wing: string, spot: string, lower = wing) =>
   path('M23 25C18 6 4 4 3 13c0 9 9 14 20 12zM25 25C30 6 44 4 45 13c0 9-9 14-20 12z', wing) + path('M23 25C10 25 6 33 10 39c6 5 12-3 13-14zM25 25c13 0 17 8 13 14-6 5-12-3-13-14z', lower) +
   circle(12, 14, 4, spot) + circle(36, 14, 4, spot) + circle(14, 34, 3, spot) + circle(34, 34, 3, spot) + line('M24 14v24', INK, 4) + line('M24 14l-5-8M24 14l5-8', INK, 2);
 
+const gem = (color: string, light: string, dark: string) => path('M12 8h24l10 12-22 24L2 20z', color) + path('M12 8h24l10 12H2z', light) + path('M16 20h16l-8 24z', dark) + path('M12 8l4 12h16l4-12-12 0z', '#ffffff66') + line('M8 15l3-3', '#fff', 2.500);
+const cavern = (inside: string) => path('M2 44C4 20 14 6 25 6s19 14 21 38z', '#8d97a3') + path('M12 44c0-16 5-26 12-26s12 10 12 26z', '#3a3348') + inside;
+const slab = (inside: string) => path('M8 10c8-6 26-6 33 1 5 8 5 22-2 29-8 5-24 5-31-1-6-8-6-21 0-29z', '#d9c39a') + inside;
+const stonePile = path('M4 40c0-9 6-16 14-16 9 0 13 8 13 16z', '#a4afb9') + path('M22 40c0-8 5-13 11-13s11 6 11 13z', '#8d97a3') + path('M13 25c1-8 6-12 12-12 7 0 10 6 10 13-3-1-9 0-11 4-3-4-7-6-11-5z', '#c0c9d1');
+const pick = line('M12 42L32 14', '#a86f3f', 5) + path('M14 8c12-4 24 4 28 18-7-7-15-11-23-11-3 0-5 0-8 1 0-3 1-6 3-8z', '#8d99ae');
+
 const ICONS = {
+  stone: stonePile,
+  materials: stonePile + path('M4 30h24v12H4z', '#a86f3f') + '<ellipse cx="28" cy="36" rx="4" ry="6" fill="#e5bd86"/>',
+  gems: '<g transform="translate(-1 12) scale(.62)">' + gem('#a06ee0', '#c7a3f2', '#8450c8') + '</g><g transform="translate(18 0) scale(.62)">' + gem('#38b36b', '#7fdca4', '#2a9455') + '</g>',
+  quartz: gem('#f3d9e4', '#fff', '#e2bfd0'),
+  amethyst: gem('#a06ee0', '#c7a3f2', '#8450c8'),
+  topaz: gem('#ffb52e', '#ffd980', '#e89a10'),
+  emerald: gem('#38b36b', '#7fdca4', '#2a9455'),
+  ruby: gem('#e63956', '#ff8a9c', '#c2203d'),
+  diamond: gem('#9fe6fa', '#e0f9ff', '#6fcdea'),
+  fern: slab(line('M24 40V11M24 17l-7-4M24 17l7-4M24 24l-10-5M24 24l10-5M24 32l-10-5M24 32l10-5', '#7d5f3a', 3)),
+  ammonite: slab(line('M25 25c0-3-5-3-5 1 0 6 11 6 11-2 0-11-18-11-18 2 0 14 24 14 24-2', '#7d5f3a', 4)),
+  trilobite: slab('<ellipse cx="24" cy="26" rx="10" ry="14" fill="#7d5f3a"/>' + path('M14 21a10 9 0 0 1 20 0z', '#5f4527') + line('M15 26h18M15 31h18M18 36h12M24 22v17', '#d9c39a', 1.800)),
+  dinoTooth: slab(path('M15 13h18c2 10-2 21-8 27-6-6-12-16-10-27z', '#fffaf0') + path('M15 13h18l-1 6c-5 3-11 3-17 0z', '#7d5f3a')),
+  mountainPath: path('M2 42L18 10l9 17 6-9 13 24z', '#8d97a3') + path('M18 10l-6 12 5-2 3 4 4-3zM33 18l-4 6 4 1 3 2z', '#fff') + path('M20 42c0-7 2-10 5-10s5 3 5 10z', '#3a3348'),
+  cave: cavern(circle(24, 34, 4, GOLD)),
+  crystalHall: cavern(path('M20 44l-3-12 4-7 4 7-2 12z', '#c7a3f2') + path('M27 44l-1-9 4-5 3 6-2 8z', '#7fdcf2')),
+  ancientHall: cavern('<g transform="translate(13 22) scale(.46)">' + slab(line('M25 25c0-3-5-3-5 1 0 6 11 6 11-2 0-11-18-11-18 2 0 14 24 14 24-2', '#7d5f3a', 5)) + '</g>'),
+  pickaxe: pick,
+  mineCart: path('M6 14h36l-5 20H11z', '#6b7a8f') + path('M4 11h40v6H4z', '#8d99ae') + path('M12 11l4-6 6 3 5-5 6 5 4 3z', '#c7a3f2') + circle(16, 38, 5.500, '#4a5568') + circle(32, 38, 5.500, '#4a5568') + circle(16, 38, 2, GOLD) + circle(32, 38, 2, GOLD),
+  workshop: path('M6 20h36v24H6z', '#b4bec9') + path('M3 21L24 6l21 15z', '#c65f3a') + path('M12 36h20c4 0 6-3 7-6H18v-3h-8c0 4 2 6 5 7z', '#3a4452') + path('M19 36h10v7H19z', '#3a4452') + line('M30 25l-7-7', '#a86f3f', 3) + path('M17 14l7-2 2 5-6 3z', '#4a5568'),
+  bigSprinkler: path('M19 22h10v17H19z', '#8d99ae') + path('M10 38h28v7H10z', '#5c6b7a') + line('M7 20h34', '#3a7fe0', 7) + circle(24, 20, 5.500, GOLD) + [[3, 12], [9, 5], [17, 9], [31, 9], [39, 5], [45, 12], [2, 27], [46, 27], [8, 32], [40, 32]].map(([x, y]) => circle(x!, y!, 2.500, BLUE)).join(''),
+  feeder: path('M10 26h28l-4 14H14z', '#a86f3f') + path('M8 23h32v5H8z', '#dba768') + path('M12 23c2-8 20-8 24 0z', '#f0c850') + line('M10 24V9M38 24V9', '#7d4f2b', 3.500) + path('M4 11L24 2l20 9z', RED),
+  collectCart: path('M6 18h30l-4 16H10z', '#a86f3f') + line('M34 19l10-8', '#7d4f2b', 4) + circle(14, 38, 6, '#7d4f2b') + circle(28, 38, 6, '#7d4f2b') + circle(14, 38, 2, GOLD) + circle(28, 38, 2, GOLD) + circle(13, 14, 6, '#f7821b') + circle(23, 12, 6.500, RED) + circle(31, 15, 5, '#7bc950'),
+  birdhouse: line('M24 36v10', '#7d4f2b', 4) + path('M12 18h24v19H12z', '#dba768') + path('M7 20L24 4l17 16z', RED) + circle(24, 25, 5, '#5b3a22') + line('M24 33h5', '#7d4f2b', 3),
+  logBench: path('M6 22h36v9H6z', '#c98a4b') + '<ellipse cx="42" cy="26.500" rx="3" ry="4.500" fill="#e5bd86"/>' + path('M10 31h8v12h-8zM30 31h8v12h-8z', '#7d4f2b') + line('M8 14h32', '#a86f3f', 6) + line('M12 14v8M36 14v8', '#7d4f2b', 4),
+  gemLamp: path('M13 36h22l3 8H10z', '#8d97a3') + circle(24, 20, 17, '#fff3b066') + path('M24 3l9 13-9 21-9-21z', '#a06ee0') + path('M24 3l9 13H15z', '#c7a3f2') + path('M12 20l5 6 1 11-6-7zM36 20l-5 6-1 11 6-7z', '#7fdcf2'),
+  windmill: path('M17 20h14l4 25H13z', '#fff3dc') + path('M16 21c0-9 16-9 16 0z', RED) + [0, 90, 180, 270].map((turn) => `<g transform="rotate(${turn + 20} 24 18)">${path('M22 18V1h8v14z', '#4cc9f0')}</g>`).join('') + circle(24, 18, 3, INK) + path('M21 36h6v9h-6z', '#a86f3f'),
+  well: path('M8 28h32v16H8z', '#a4afb9') + line('M8 36h32M16 28v8M30 28v8M23 36v8M36 36v8', '#8d97a3', 2) + line('M11 28V12M37 28V12M11 20h26', '#7d4f2b', 3.500) + path('M4 14L24 3l20 11z', '#5aa845') + path('M20 22h8l-1 7h-6z', '#c98a4b'),
+  playhouse: path('M9 20h30v24H9z', '#dba768') + path('M4 21L24 5l20 16z', '#4cc9f0') + path('M14 44V32a5 5 0 0 1 10 0v12z', '#7d4f2b') + circle(32, 31, 4.500, '#cdefff') + line('M24 5V1', '#7d4f2b', 2) + path('M24 0h9l-3 3 3 3h-9z', RED),
+  dinoStatue: path('M8 38h32v7H8z', '#a4afb9') + path('M3 26c6 4 9 0 13-5 4-5 11-6 15-3l2-9c1-7 13-6 13 0 0 4-4 5-8 5l-2 12c-1 5-3 7-5 8v4h-5v-4h-7v4h-5v-6C9 32 5 31 3 26z', '#6fbf5a') + circle(40, 8, 1.800, INK) + circle(20, 25, 2, '#4f9a40') + circle(27, 24, 2, '#4f9a40'),
   caterpillar: [[8, 32], [16, 27], [24, 31], [32, 27]].map(([x, y], i) => circle(x!, y!, 7.500, i % 2 ? '#7bc950' : '#5fa83a')).join('') + circle(39, 22, 8.500, '#8fd95e') + circle(37, 21, 2, INK) + circle(43, 21, 2, INK) + line('M36 14l-3-7M42 14l3-7', INK, 2) + line('M37 26q3 2 5 0', INK, 1.500),
   grasshopper: line('M17 28L10 12l-6 28', '#4f9a40', 4) + path('M8 29c4-9 24-12 32-6-2 10-22 14-32 6z', '#7bc950') + circle(39, 22, 6.500, '#8fd95e') + circle(41, 20, 2, INK) + line('M41 15c-4-7-9-9-15-9', '#4f9a40', 2) + line('M22 33l-4 8M31 32l3 8', '#4f9a40', 3),
   bumblebee: path('M20 18C10 4 22 2 24 17zM27 17C27 2 40 6 30 19z', '#dff3ff') + `<ellipse cx="24" cy="28" rx="18" ry="13" fill="#ffd02e"/>` + path('M17 16.500h6v23h-6zM28 15.500h6v23h-6z', INK) + circle(10, 26, 2, INK) + line('M8 18L4 11M12 17l-1-8', INK, 2),

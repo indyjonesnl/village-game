@@ -4,6 +4,8 @@ import type { DrawTarget } from '../game';
 import type { GameEvent } from '../sim/step';
 import { ROOM_FRONT } from '../data/house';
 import { WOODS } from '../data/forest';
+import { HALLS, SLOPE } from '../data/mountains';
+import { hallAt } from '../sim/mountains';
 import { regionOf, type Region } from '../sim/regions';
 import type { Slot, World } from '../sim/types';
 import { AnimalView } from './animals';
@@ -15,6 +17,7 @@ import { BeachView } from './beach';
 import { Effects, NEW_HOMES } from './effects';
 import { FlowerView } from './flowers';
 import { ForestView } from './forest';
+import { MountainView } from './mountains';
 import { InsectView } from './insects';
 import { FishingView } from './fishing';
 import { HouseView } from './house';
@@ -32,8 +35,11 @@ const DUSK = new THREE.Color('#3d3350');
 /** How long everybody looks at the new neighbour. */
 const GLANCE_SECONDS = 5;
 const SUN = new THREE.Vector3(-14, 26, 16);
-const SUNNY = { village: new THREE.Vector3(), beach: new THREE.Vector3((SAND.x0 + SAND.x1) / 2, 0, 0), forest: new THREE.Vector3((WOODS.x0 + WOODS.x1) / 2, 0, -1) };
-const GROUND = { village: '#9ac47a', house: '#e8c9a8', beach: '#f1dfb4', forest: '#7fb868' };
+const SUNNY = { village: new THREE.Vector3(), beach: new THREE.Vector3((SAND.x0 + SAND.x1) / 2, 0, 0), forest: new THREE.Vector3((WOODS.x0 + WOODS.x1) / 2, 0, -1), mountains: new THREE.Vector3((SLOPE.x0 + SLOPE.x1) / 2, 0, -1) };
+const GROUND = { village: '#9ac47a', house: '#e8c9a8', beach: '#f1dfb4', forest: '#7fb868', mountains: '#a5b08c', cave: '#8a7690' };
+/** In the cave the view stays between the walls. */
+const CAVE_REACH = { side: 5, front: 2 };
+const CAVE_DARK = new THREE.Color('#2a2438');
 const PICTURE = { width: 320, height: 180 };
 
 /** Draws the village, once for each player. Only reads the world. */
@@ -53,6 +59,7 @@ export class VillageScene implements DrawTarget {
   private light = { sky: new THREE.Color(), sun: 1, hemisphere: 1, color: new THREE.Color() };
   private readonly beach = new BeachView();
   private readonly forest = new ForestView();
+  private readonly mountains = new MountainView();
   private readonly insects = new InsectView();
   private readonly fishing = new FishingView();
   private readonly flowers = new FlowerView();
@@ -82,7 +89,7 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.forest.group, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.forest.group, this.mountains.slope, this.mountains.cave, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -133,6 +140,7 @@ export class VillageScene implements DrawTarget {
     this.people.update(world, this.time, seconds);
     this.beach.update(world, this.time);
     this.forest.update(world, this.time);
+    this.mountains.update(world, this.time);
     this.insects.update(world, this.time, seconds);
     this.flowers.update(world, this.time);
     this.fishing.update(world, (slot) => this.people.rodTip(slot), this.time);
@@ -161,11 +169,16 @@ export class VillageScene implements DrawTarget {
       const { x, z } = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
       focus.set(x, 0, z);
       this.started[slot] = false;
-    } else if (this.started[slot] && regionOf(focus.x) === region) focus.lerp(target, 1 - Math.exp(-7 * seconds));
+    } else if (this.started[slot] && regionOf(focus.x) === region && !(region === 'cave' && hallAt(focus.x) !== hallAt(target.x))) focus.lerp(target, 1 - Math.exp(-7 * seconds));
     else focus.copy(target);
     this.started[slot] = target !== null;
     const camera = this.cameras[slot]!;
     if (inside) focus.z = Math.min(focus.z, INDOOR_FRONT);
+    if (region === 'cave') {
+      const { middle } = HALLS[hallAt(focus.x)]!;
+      focus.x = Math.max(middle - CAVE_REACH.side, Math.min(focus.x, middle + CAVE_REACH.side));
+      focus.z = Math.min(focus.z, CAVE_REACH.front);
+    }
     camera.position.copy(focus).add(inside ? INDOOR_OFFSET : CAMERA_OFFSET);
     camera.lookAt(focus.x, 0.6, focus.z);
   }
@@ -196,11 +209,15 @@ export class VillageScene implements DrawTarget {
   }
 
   /** The places are far apart, so each view draws only one of them, in its own light. */
-  private show(region: Region): void {
+  private show(region: Region, x: number): void {
     const inside = region === 'house';
+    const cave = region === 'cave';
     this.house.group.visible = inside;
     this.beach.group.visible = region === 'beach';
     this.forest.group.visible = region === 'forest';
+    this.mountains.slope.visible = region === 'mountains';
+    this.mountains.cave.visible = cave;
+    if (cave) this.mountains.showHall(x);
     this.insects.show(region);
     this.props.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
     const { sky, color, sun, hemisphere } = this.light;
@@ -208,23 +225,25 @@ export class VillageScene implements DrawTarget {
     if (inside) this.decorations.keepLightWithin(this.house.span.x0, this.house.span.x1, ROOM_FRONT);
     else this.decorations.keepLightWithin(-FAR, FAR, FAR);
     this.sky.groundColor.set(GROUND[region]);
-    this.scene.background = inside ? DUSK : sky;
-    (this.scene.fog as THREE.Fog).color.copy(inside ? DUSK : sky);
-    if (inside) this.sun.color.set('#fff1d6');
+    const behind = inside ? DUSK : cave ? CAVE_DARK : sky;
+    this.scene.background = behind;
+    (this.scene.fog as THREE.Fog).color.copy(behind);
+    if (inside || cave) this.sun.color.set('#fff1d6');
     else this.sun.color.copy(color);
-    this.sun.intensity = inside ? 1.6 * brightness : sun;
-    this.sky.intensity = inside ? 2.3 * brightness : hemisphere;
+    // The cave is as light by night as by day.
+    this.sun.intensity = inside ? 1.6 * brightness : cave ? 1.3 : sun;
+    this.sky.intensity = inside ? 2.3 * brightness : cave ? 1.9 : hemisphere;
     // Shadows only fall outside.
-    this.renderer.shadowMap.needsUpdate = region !== 'house' && this.shadowsOf !== region;
-    if (region === 'house') return;
+    this.renderer.shadowMap.needsUpdate = !inside && !cave && this.shadowsOf !== region;
+    if (region === 'house' || region === 'cave') return;
     this.shadowsOf = region;
     this.sun.target.position.copy(SUNNY[region]);
     this.sun.position.copy(SUNNY[region]).add(SUN);
   }
 
   private render(camera: THREE.PerspectiveCamera, view: View, player: THREE.Vector3 | null): void {
-    this.show(player ? regionOf(player.x) : 'village');
-    for (const occluder of [...this.props.occluders, ...this.beach.occluders, ...this.forest.occluders]) {
+    this.show(player ? regionOf(player.x) : 'village', player?.x ?? 0);
+    for (const occluder of [...this.props.occluders, ...this.beach.occluders, ...this.forest.occluders, ...this.mountains.occluders]) {
       const hides =
         player !== null &&
         Math.abs(player.x - occluder.x) < occluder.halfWidth + 0.3 &&

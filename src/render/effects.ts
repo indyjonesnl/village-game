@@ -6,7 +6,7 @@ import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 
 /** Where everybody looks when somebody new moves in. */
-export const NEW_HOMES = { newcomer: PLACES.emptyHouse, baker: PLACES.bakery, curator: PLACES.museum, florist: PLACES.flowerShop, teacher: PLACES.school };
+export const NEW_HOMES = { newcomer: PLACES.emptyHouse, baker: PLACES.bakery, curator: PLACES.museum, florist: PLACES.flowerShop, teacher: PLACES.school, smith: PLACES.workshop };
 const LIMIT = 400;
 const MAX_COINS = 40;
 const PARTY = ['#ff6b8b', '#ffc93c', '#4cc9f0', '#7bc950', '#b79cff'];
@@ -160,6 +160,15 @@ export class Effects {
       case 'knocked':
         this.burst(event.x, 2.2, event.z + 0.6, { count: event.log ? 26 : 9, colors: ['#5fae4b', '#8ad678', '#c98a4b'], speed: 0.9, up: 0.8, size: 0.08, life: 1.4, gravity: 3, spread: 0.9 });
         break;
+      case 'mined':
+        this.burst(event.x, 0.8, event.z, { count: event.stone ? 26 : 9, colors: event.stone ? ['#a4afb9', '#c0c9d1', '#ffe08a'] : ['#c0c9d1', '#ffffff'], speed: 1.5, up: 2.6, size: event.stone ? 0.08 : 0.05, life: 0.7, spread: 0.5 });
+        break;
+      case 'cartCame':
+        this.burst(event.x, 0.9, event.z, { count: event.crops > 0 ? 34 : 6, colors: ['#7bc950', '#ffc93c', '#e4572e', '#ffffff'], speed: 1.5, up: 3.4, size: 0.08, life: 1.1, spread: 0.4 });
+        break;
+      case 'rode':
+        above(event.slot, { count: 14, colors: ['#ffffff', '#c7a3f2'], speed: 1.4, up: 1.4, size: 0.07, life: 0.9, gravity: 1 });
+        break;
       case 'foraged':
         this.burst(event.x, 0.2, event.z, { count: 10, colors: ['#7bc950', '#ffffff', event.id === 'berries' ? '#5b6fd0' : '#e4572e'], speed: 1.1, up: 2.4, size: 0.06, life: 0.6 });
         break;
@@ -178,7 +187,7 @@ export class Effects {
       case 'flowersMixed':
         for (const { kind, x, z } of event.flowers) this.burst(x, 0.6, z, { count: 24, colors: [FLOWERS[kind].color, '#ffffff', '#ffe08a'], speed: 0.9, up: 2.4, size: 0.07, life: 1.8, gravity: 1.5, spread: 0.3 });
         break;
-      case 'bouquetTied': case 'lessonDone':
+      case 'bouquetTied': case 'lessonDone': case 'crafted':
         above(event.slot, { count: 30, colors: PARTY, speed: 1.6, up: 3, size: 0.07, life: 1.2, gravity: 4 });
         break;
       case 'gifted': case 'wishGranted': case 'heart': {

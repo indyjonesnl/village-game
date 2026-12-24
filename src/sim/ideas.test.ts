@@ -28,6 +28,10 @@ test('the tree matches the design', () => {
     ['flowerShop', 'strawberry', 'cosy', 5, 200],
     ['school', 'bakery', 'hearts', 10, 400],
     ['forestPath', 'bigField', 'plant', 40, 200],
+    ['mountainPath', 'forestPath', 'insects', 6, 400],
+    ['workshop', 'mountainPath', 'materials', 10, 300],
+    ['crystalHall', 'mountainPath', 'materials', 25, 400],
+    ['ancientHall', 'crystalHall', 'materials', 50, 600],
   ]);
 });
 
@@ -52,6 +56,10 @@ test('a new village shows two ideas, their followers as silhouettes, and hides t
     flowerShop: 'hidden',
     school: 'hidden',
     forestPath: 'hidden',
+    mountainPath: 'hidden',
+    workshop: 'hidden',
+    crystalHall: 'hidden',
+    ancientHall: 'hidden',
   });
 });
 

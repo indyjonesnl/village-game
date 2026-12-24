@@ -5,6 +5,7 @@ import { FRIEND_IDS } from '../data/friends';
 import { FORAGE_IDS, LOG_TREES } from '../data/forest';
 import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
+import { ORES } from '../data/mountains';
 import { HOUR } from './time';
 import type { FindId, FlowerId, ForageId, Friend, Home, School, Tile, World } from './types';
 
@@ -65,6 +66,7 @@ export function createWorld(seed: number): World {
       pumpkinPie: { normal: 0, golden: 0 },
       forestPie: { normal: 0, golden: 0 },
       wood: { normal: 0, golden: 0 },
+      stone: { normal: 0, golden: 0 },
       ...(Object.fromEntries(FORAGE_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<ForageId, { normal: number; golden: number }>),
       egg: { normal: 0, golden: 0 },
       wool: { normal: 0, golden: 0 },
@@ -73,7 +75,7 @@ export function createWorld(seed: number): World {
       ...(Object.fromEntries(FIND_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<FindId, { normal: number; golden: number }>),
     },
     tiles: fieldFor([]),
-    deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0, cosy: 0, finds: 0 },
+    deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0, cosy: 0, finds: 0, insects: 0, materials: 0 },
     ideas: [],
     goldenSeen: false,
     arrival: 'none',
@@ -105,6 +107,9 @@ export function createWorld(seed: number): World {
     insects: [],
     forage: [],
     logs: noLogs(),
+    rocks: ORES.map(() => 0),
+    dull: 0,
+    bigSprinklers: 0,
     found: [],
     given: [],
     flowers: [],

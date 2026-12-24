@@ -6,6 +6,7 @@ import { DECO_COLORS, DECORATIONS } from '../data/decorations';
 import { CROP_IDS } from '../data/crops';
 import { PLACES } from '../data/layout';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
+import { CAVE_ENTRANCE, CAVE_MOUTH, MOUNTAIN_ENTRANCE, ORES } from '../data/mountains';
 import { castLine, collectShells, donate, fish, type Found, pull, washShells } from './beach';
 import { collectForage, fillInsects, forestMorning, knock, moveInsects, swing } from './forest';
 import { regionOf } from './regions';
@@ -19,11 +20,13 @@ import { cellAhead, pickFence, placeFence } from './fences';
 import { flowerAt } from './ground';
 import { ENTRANCE, restyle } from './house';
 import { buyIdea } from './ideas';
+import { openRocks, rideFrom, rocksMorning, tap } from './mountains';
+import { collectCrops, craft } from './workshop';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
 import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { AnimalKind, Avatar, BakeId, BouquetId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, GiftHat, GoodId, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
+import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, GiftHat, GoodId, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
 export type Command =
@@ -46,6 +49,7 @@ export type Command =
   | { type: 'giveGift'; slot: Slot; villager: FriendId; item: ProductId }
   | { type: 'grantWish'; slot: Slot; villager: FriendId }
   | { type: 'bake'; slot: Slot; id: BakeId }
+  | { type: 'craft'; slot: Slot; id: CraftId }
   | { type: 'donate'; slot: Slot; id: FindId }
   | { type: 'buyFlower' | 'returnFlower'; slot: Slot; kind: FlowerId }
   | { type: 'sellFlowers'; slot: Slot; kind: FlowerId | 'all' }
@@ -64,12 +68,16 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'decoBox' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
   | { type: 'wentIn' | 'wentOut'; slot: Slot }
-  | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'village' }
+  | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'village' }
+  | { type: 'mined'; slot: Slot; rock: number; x: number; z: number; stone: boolean }
+  | { type: 'rode'; slot: Slot }
+  | { type: 'crafted'; slot: Slot; id: CraftId }
+  | { type: 'cartCame'; slot: Slot; x: number; z: number; crops: number }
   | { type: 'netMissed'; slot: Slot; x: number; z: number }
   | { type: 'knocked'; slot: Slot; tree: number; x: number; z: number; log: boolean }
   | { type: 'foraged'; slot: Slot; id: ForageId; x: number; z: number }
@@ -118,6 +126,7 @@ const ARRIVALS = [
   { idea: 'museum', friend: 'curator' },
   { idea: 'flowerShop', friend: 'florist' },
   { idea: 'school', friend: 'teacher' },
+  { idea: 'workshop', friend: 'smith' },
 ] as const;
 
 /** How many little tunes the piano knows. */
@@ -167,13 +176,18 @@ function workTile(world: World, player: Player, target: Extract<Target, { kind: 
       return [{ type: 'harvested', slot, tile, ...result }, ...(result.golden ? gift(world, 'goldenCrown') : [])];
     }
     case 'placeSprinkler':
-      world.sprinklers--;
+      if (player.held === 'bigSprinkler') {
+        world.bigSprinklers--;
+        world.tiles[tile]!.big = true;
+      } else world.sprinklers--;
       world.tiles[tile]!.sprinkler = true;
       if (world.arrival === 'none') world.arrival = 'pending';
       return [{ type: 'sprinklerPlaced', slot, tile }, ...gift(world, 'sprinklerCap')];
     case 'pickSprinkler':
-      world.sprinklers++;
+      if (world.tiles[tile]!.big) world.bigSprinklers++;
+      else world.sprinklers++;
       world.tiles[tile]!.sprinkler = false;
+      delete world.tiles[tile]!.big;
       return [{ type: 'sprinklerPicked', slot, tile }];
   }
 }
@@ -207,8 +221,8 @@ function tend(world: World, player: Player, { gx, gz, action }: Extract<Target, 
   return [{ type: action === 'pick' ? 'flowerPicked' : 'flowerTaken', slot, kind: flower.kind, ...at }];
 }
 
-/** What a lamp, piano, teddy or bed does. */
-function enjoy(player: Player, deco: Decoration): GameEvent[] {
+/** What a lamp, piano, teddy, bed or collecting cart does. */
+function enjoy(world: World, player: Player, deco: Decoration): GameEvent[] {
   const { slot } = player;
   const at = { slot, x: deco.gx, z: deco.gz };
   switch (DECORATIONS[deco.kind].use) {
@@ -223,6 +237,8 @@ function enjoy(player: Player, deco: Decoration): GameEvent[] {
       return [{ type: 'hugged', ...at }];
     case 'sleep':
       return sleep(player, { x: deco.gx, z: deco.gz, turn: deco.turn, id: deco.id });
+    case 'collect':
+      return [{ type: 'cartCame', ...at, crops: collectCrops(world) }];
     default:
       return [];
   }
@@ -248,7 +264,7 @@ function act(world: World, player: Player): GameEvent[] {
       return [{ type: 'openMenu', slot, menu: 'sell' }];
     case 'shop':
       return [{ type: 'openMenu', slot, menu: 'shop' }];
-    case 'animalStore': case 'decoCart': case 'decoBox': case 'museum': case 'flowerShop': case 'school':
+    case 'animalStore': case 'decoCart': case 'decoBox': case 'museum': case 'flowerShop': case 'school': case 'workshop':
       return [{ type: 'openMenu', slot, menu: target.kind }];
     case 'flower':
       return tend(world, player, target);
@@ -256,7 +272,7 @@ function act(world: World, player: Player): GameEvent[] {
       return decorate(world, player, target.deco);
     case 'deco':
       if (target.action === 'card') return [{ type: 'openMenu', slot, menu: 'deco', deco: target.id }];
-      if (target.action !== 'sit') return enjoy(player, decoById(world, target.id)!);
+      if (target.action !== 'sit') return enjoy(world, player, decoById(world, target.id)!);
       return sitDown(world, player, decoById(world, target.id)!) ? [{ type: 'satDown', slot }] : [];
     case 'fence': {
       const { gx, gz } = target;
@@ -291,9 +307,19 @@ function act(world: World, player: Player): GameEvent[] {
       const { to } = target;
       // Everybody arrives with their back to the gate.
       const west = -Math.PI / 2;
-      const { beachGate, forestGate } = PLACES;
-      const home = regionOf(player.x) === 'forest' ? { x: forestGate.x + 1.8, z: forestGate.z, facing: -west } : { x: beachGate.x, z: beachGate.z - 1.8, facing: Math.PI };
-      const at = { beach: { ...BEACH_ENTRANCE, facing: Math.PI }, forest: { ...FOREST_ENTRANCE, facing: west }, village: home }[to];
+      const { beachGate, forestGate, mountainGate } = PLACES;
+      const from = regionOf(player.x);
+      const home =
+        from === 'forest' ? { x: forestGate.x + 1.8, z: forestGate.z, facing: -west }
+        : from === 'mountains' ? { x: mountainGate.x, z: mountainGate.z + 1.8, facing: 0 }
+        : { x: beachGate.x, z: beachGate.z - 1.8, facing: Math.PI };
+      const at = {
+        beach: { ...BEACH_ENTRANCE, facing: Math.PI },
+        forest: { ...FOREST_ENTRANCE, facing: west },
+        mountains: from === 'cave' ? { x: CAVE_MOUTH.x, z: CAVE_MOUTH.z + 1.8, facing: 0 } : { ...MOUNTAIN_ENTRANCE, facing: Math.PI },
+        cave: { ...CAVE_ENTRANCE, facing: Math.PI },
+        village: home,
+      }[to];
       Object.assign(player, at, { hopTicks: 0 });
       return [{ type: 'travelled', slot, to }];
     }
@@ -303,6 +329,15 @@ function act(world: World, player: Player): GameEvent[] {
       const { x, z } = LOG_TREES[target.index]!;
       return [{ type: 'knocked', slot, tree: target.index, x, z, log: knock(world, target.index) }];
     }
+    case 'rock': {
+      const { x, z } = ORES[target.index]!;
+      Object.assign(player, { held: 'pickaxe', deco: null });
+      const { stone, found } = tap(world, target.index);
+      return [{ type: 'mined', slot, rock: target.index, x, z, stone }, ...(found ? [{ type: 'found' as const, slot, ...found, x, z }] : [])];
+    }
+    case 'mineCart':
+      Object.assign(player, rideFrom(world, target.hall), { facing: 0, hopTicks: 0 });
+      return [{ type: 'rode', slot }];
     case 'water': {
       const { x, z } = target;
       castLine(world, player, target);
@@ -382,6 +417,7 @@ function run(world: World, command: Command): GameEvent[] {
     case 'buyIdea':
       if (!buyIdea(world, command.id)) return [];
       if (command.id === 'beachPath') washShells(world);
+      openRocks(world);
       if (command.id === 'forestPath') {
         forestMorning(world);
         fillInsects(world);
@@ -426,6 +462,8 @@ function run(world: World, command: Command): GameEvent[] {
     }
     case 'bake':
       return bakeryOpen(world) && bake(world, command.id) ? [{ type: 'baking', slot, id: command.id }] : [];
+    case 'craft':
+      return craft(world, player, command.id) ? [{ type: 'crafted', slot, id: command.id }] : [];
     case 'donate': {
       const thanks = donate(world, command.id);
       return thanks ? [{ type: 'donated', slot, id: command.id, count: thanks.count }, ...unwrap(world, thanks.present)] : [];
@@ -469,6 +507,7 @@ function tick(world: World): GameEvent[] {
   animalMorning(world);
   washShells(world);
   forestMorning(world);
+  rocksMorning(world);
   events.push({ type: 'morning' });
   const mixed = flowersMorning(world);
   if (mixed.length > 0) events.push({ type: 'flowersMixed', flowers: mixed.map(({ kind, gx, gz }) => ({ kind, x: gx, z: gz })) });

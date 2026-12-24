@@ -51,8 +51,9 @@ export class People {
         return this.act(`villager-${event.villager}`, 'cheer', 1.8);
       case 'played': case 'hugged': case 'restyled': return player(event.slot, 'cheer', 0.9);
       case 'switched': return player(event.slot, 'plant', 0.45);
-      case 'baking': case 'bakeTaken': return player(event.slot, 'cheer', 0.9);
-      case 'netMissed': case 'knocked': return player(event.slot, 'swing', 0.5);
+      case 'cartCame': return player(event.slot, 'wave', 1.1);
+      case 'baking': case 'bakeTaken': case 'crafted': return player(event.slot, 'cheer', 0.9);
+      case 'netMissed': case 'knocked': case 'mined': return player(event.slot, 'swing', 0.5);
       case 'found':
         if (event.id in INSECTS && !event.first && !event.golden) return player(event.slot, 'swing', 0.5);
         return player(event.slot, event.first || event.golden ? 'cheer' : 'harvest', event.first || event.golden ? 1.4 : 0.7);
@@ -140,7 +141,8 @@ export class People {
     const { root } = person.model;
     root.position.set(person.x, 0, person.z);
     root.rotation.y = person.facing;
-    person.model.showNet(player?.held === 'net' && !player.inBed && !seat);
+    const free = player && !player.inBed && !seat;
+    person.model.showTool(free && (player.held === 'net' || player.held === 'pickaxe') ? player.held : null);
     if (person.action && (person.action.age += seconds) >= person.action.length) person.action = null;
     if (seat) {
       const lift = seat.height - HIP + 0.12;

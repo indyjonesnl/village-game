@@ -24,6 +24,7 @@ import { PRODUCT_IDS } from '../sim/economy';
 import { FlowerShopScreen } from './flowerShop';
 import { PairsGame, TuneGame } from './lessons';
 import { MuseumScreen } from './museum';
+import { WorkshopScreen } from './workshop';
 import { SchoolScreen } from './school';
 import { SellScreen } from './sell';
 import { ShopScreen } from './shop';
@@ -275,7 +276,7 @@ function museum() {
 
 test('museum: silhouettes for what is missing, and new finds can be given once', () => {
   const { world, screen } = museum();
-  expect(buttons(screen.el), 'fish and shells, two pages and back').toHaveLength(18 + 2 + 1);
+  expect(buttons(screen.el), 'fish and shells, three pages and back').toHaveLength(18 + 3 + 1);
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(15);
   expect(chosen(screen), 'starts at something to give').toBe('goldfish');
   expect(choose(screen, 'squid')).toBe('stay');
@@ -290,7 +291,7 @@ test('museum: silhouettes for what is missing, and new finds can be given once',
 test('museum: insects have a page of their own, and the album opens where something can be given', () => {
   const { world, screen } = museum();
   expect(choose(screen, 'page1')).toBe('stay');
-  expect(buttons(screen.el)).toHaveLength(12 + 2 + 1);
+  expect(buttons(screen.el)).toHaveLength(12 + 3 + 1);
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(12);
   expect(chosen(screen), 'the selection stays on the page button').toBe('page1');
   expect(choose(screen, 'page0')).toBe('stay');
@@ -298,7 +299,47 @@ test('museum: insects have a page of their own, and the album opens where someth
   Object.assign(world, { found: ['crab', 'moth'], given: ['crab'] });
   const again = new MuseumScreen(() => world, (c) => void step(world, [c]), 0);
   expect(chosen(again)).toBe('moth');
-  expect(FIND_IDS).toHaveLength(30);
+  expect(FIND_IDS).toHaveLength(40);
+});
+
+test('museum: gems and fossils have the third page, and the page keys go round both ways', () => {
+  const { screen } = museum();
+  expect(choose(screen, 'page2')).toBe('stay');
+  expect(buttons(screen.el)).toHaveLength(10 + 3 + 1);
+  screen.handle(input({ press: 'next' }));
+  expect(screen.el.querySelector('[data-id=crab]')).not.toBeNull();
+  screen.handle(input({ press: 'prev' }));
+  expect(screen.el.querySelector('[data-id=ruby]')).not.toBeNull();
+});
+
+function workshop() {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.villagers.push({ ...world.villagers[0]!, id: 'smith' });
+  world.basket.wood.normal = 20;
+  world.basket.stone.normal = 4;
+  world.coins = 500;
+  return { world, screen: new WorkshopScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space') };
+}
+
+test('workshop: shows what everything needs, and closes with the new thing in hand', () => {
+  const { world, screen } = workshop();
+  expect(buttons(screen.el)).toHaveLength(9 + 1);
+  expect(screen.el.querySelectorAll('[data-id=bigSprinkler] .need')).toHaveLength(4);
+  expect(screen.el.querySelectorAll('[data-id=bigSprinkler] .missing'), 'stone and a gem').toHaveLength(2);
+  expect(choose(screen, 'bigSprinkler')).toBe('stay');
+  expect(world.bigSprinklers).toBe(0);
+  expect(choose(screen, 'feeder')).toBe('close');
+  expect(world.players[0]).toMatchObject({ held: 'decoBox', deco: 'feeder' });
+});
+
+test('workshop: a helper that the village has is ticked, and not made twice', () => {
+  const { world } = workshop();
+  world.decoBox.feeder = 1;
+  const screen = new WorkshopScreen(() => world, (c) => void step(world, [c]), 0);
+  expect(screen.el.querySelector('[data-id=feeder]')!.classList.contains('on')).toBe(true);
+  expect(choose(screen, 'feeder')).toBe('stay');
+  expect(world.decoBox.feeder).toBe(1);
 });
 
 test('crate: opens for wood alone, and selling everything leaves the wood', () => {
@@ -584,7 +625,7 @@ test('catalogue: wallpaper goes on the wall of this room, and owned ones have no
   expect([world.home.rooms[0]!.floor, world.coins]).toEqual([5, 10]);
 });
 
-test('decoration box: a very full box gets a page for the house and one for the garden', () => {
+test('decoration box: a very full box gets pages for the garden, for special pieces and for the house', () => {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   for (const kind in world.decoBox) world.decoBox[kind as 'bench'] = 1;
@@ -593,7 +634,12 @@ test('decoration box: a very full box gets a page for the house and one for the 
   expect([ids().includes('bench'), ids().includes('sofa')]).toEqual([true, false]);
   expect(ids().length, 'four rows of six').toBeLessThanOrEqual(24);
   choose(box, 'page');
-  expect([ids().includes('bench'), ids().includes('sofa')]).toEqual([false, true]);
+  expect([ids().includes('bench'), ids().includes('well'), ids().includes('sofa')]).toEqual([false, true, false]);
+  expect(ids().length).toBeLessThanOrEqual(24);
+  choose(box, 'page');
+  expect([ids().includes('well'), ids().includes('sofa')]).toEqual([false, true]);
+  choose(box, 'page');
+  expect(ids()).toContain('bench');
   world.players[0]!.x = 100;
   expect(buttons(new DecoBoxScreen(() => world, () => {}, 0).el).some((b) => b.dataset.id === 'sofa'), 'at home').toBe(true);
 });
@@ -727,7 +773,7 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
 
 test('idea tree: every idea can be reached with the stick', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag', 'leftRoom', 'bakery'];
+  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag', 'leftRoom', 'bakery', 'forestPath', 'mountainPath', 'crystalHall'];
   const tree = new IdeaTreeScreen(() => world, () => {}, 0);
   const seen = new Set<string>();
   // A child who wanders around long enough finds everything.

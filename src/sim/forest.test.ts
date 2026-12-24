@@ -261,8 +261,7 @@ test('an animal that follows comes along, and the brook has fish', () => {
 });
 
 test('24 finds bring one more hat, and earlier presents stay where they were', () => {
-  expect(FIND_IDS).toHaveLength(30);
-  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24]);
+  expect(MUSEUM_PRESENTS.slice(0, 5).map((p) => p.count)).toEqual([4, 8, 12, 18, 24]);
   const { w } = village();
   w.villagers.push({ ...w.villagers[0]!, id: 'curator' });
   w.found = [...FIND_IDS];

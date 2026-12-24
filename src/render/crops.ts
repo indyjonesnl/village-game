@@ -4,7 +4,7 @@ import { TILE, tileCenter } from '../data/layout';
 import { canWater, isRipe, isWet, ripeAt } from '../sim/farming';
 import type { CropId, World } from '../sim/types';
 import { FIELD_IDEAS, fieldFor } from '../sim/world';
-import { ball, block, cone, paint, pill, ring, Shaper, tube } from './shaper';
+import { ball, block, cone, jewel, paint, pill, ring, Shaper, tube } from './shaper';
 
 const MAX_TILES = fieldFor(FIELD_IDEAS).length;
 const STAGES = 4;
@@ -129,6 +129,7 @@ export class FieldView {
   private readonly crops = new Map<string, THREE.InstancedMesh>();
   private readonly drops: THREE.InstancedMesh;
   private readonly sprinklers: THREE.InstancedMesh;
+  private readonly bigSprinklers: THREE.InstancedMesh;
   private readonly spray: THREE.InstancedMesh;
   private readonly at = new THREE.Object3D();
 
@@ -146,13 +147,21 @@ export class FieldView {
       .add('s', pill(0.04, 0.4), '#4cc9f0', { at: [0, 0.44, 0], turn: [0, 0, Math.PI / 2] })
       .add('s', ball(0.07, 10), '#ffc93c', { at: [0, 0.46, 0] });
     this.sprinklers = instanced(sprinkler.geometry('s'), paint, MAX_TILES);
+    const big = new Shaper<'s'>()
+      .add('s', tube(0.26, 0.34, 0.12), '#5c6b7a')
+      .add('s', tube(0.08, 0.11, 0.6, 10), '#8d99ae', { at: [0, 0.34, 0] })
+      .add('s', ring(0.24, 0.045), '#3a7fe0', { at: [0, 0.6, 0], turn: [Math.PI / 2, 0, 0] })
+      .add('s', pill(0.055, 0.62), '#3a7fe0', { at: [0, 0.68, 0], turn: [0, 0, Math.PI / 2] })
+      .add('s', pill(0.055, 0.62), '#3a7fe0', { at: [0, 0.68, 0], turn: [Math.PI / 2, 0, 0] })
+      .add('s', jewel(0.13), '#a06ee0', { at: [0, 0.84, 0] });
+    this.bigSprinklers = instanced(big.geometry('s'), paint, MAX_TILES);
     const spray = new Shaper<'s'>();
     for (const side of [-1, 1])
       for (let i = 1; i <= 7; i++) spray.add('s', ball(0.05 - i * 0.003, 6), '#bdeafc', { at: [side * (0.24 + i * 0.2), 0.45 + i * 0.1 - i * i * 0.021, 0] });
     spray.add('s', ring(0.01, 0.005), '#bdeafc');
     this.spray = instanced(spray.geometry('s'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8 }), MAX_TILES);
     this.spray.castShadow = false;
-    this.group.add(this.soil, ...this.crops.values(), this.drops, this.sprinklers, this.spray);
+    this.group.add(this.soil, ...this.crops.values(), this.drops, this.sprinklers, this.bigSprinklers, this.spray);
   }
 
   private put(mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn = 0, scale = 1, stretch = 1) {
@@ -164,7 +173,7 @@ export class FieldView {
   }
 
   update(world: World, time: number): void {
-    const meshes = [this.soil, ...this.crops.values(), this.drops, this.sprinklers, this.spray];
+    const meshes = [this.soil, ...this.crops.values(), this.drops, this.sprinklers, this.bigSprinklers, this.spray];
     for (const mesh of meshes) mesh.count = 0;
     world.tiles.forEach((tile, i) => {
       const { x, z } = tileCenter(tile);
@@ -172,8 +181,9 @@ export class FieldView {
       this.soil.setColorAt(this.soil.count, wet ? SOIL_WET : SOIL_DRY);
       this.put(this.soil, x, 0, z);
       if (tile.sprinkler) {
-        this.put(this.sprinklers, x, 0.05, z, time * 2);
-        this.put(this.spray, x, 0.05, z, time * 2);
+        this.put(tile.big ? this.bigSprinklers : this.sprinklers, x, 0.05, z, time * 2);
+        if (tile.big) for (const turn of [0, Math.PI / 2]) this.put(this.spray, x, 0.05, z, time * 2 + turn, 1.85, 0.75);
+        else this.put(this.spray, x, 0.05, z, time * 2);
       }
       const crop = tile.crop;
       if (!crop) return;

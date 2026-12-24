@@ -7,6 +7,7 @@ import { fenceAt } from './fences';
 import { forestOpen } from './forest';
 import { covers } from './ground';
 import { free, move } from './house';
+import { mountainOpen } from './mountains';
 import { PLAYER_RADIUS } from './movement';
 import { STEPS_PER_SECOND } from './time';
 import type { Avatar, Held, Player, Slot, World } from './types';
@@ -74,7 +75,7 @@ export function heldChoices(world: World): Held[] {
   const stocked: Held[] = SHOP_ORDER.filter((item) => stockOf(world, item) > 0);
   // Without this, the last piece in the grass could never be picked up again.
   const flowers: Held[] = FLOWER_IDS.filter((id) => world.flowerSeeds[id] > 0);
-  return ['carrot', ...stocked, ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) ? (['rod'] as const) : []), ...(forestOpen(world) ? (['net'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
+  return ['carrot', ...stocked, ...(world.bigSprinklers > 0 ? (['bigSprinkler'] as const) : []), ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) ? (['rod'] as const) : []), ...(forestOpen(world) ? (['net'] as const) : []), ...(mountainOpen(world) ? (['pickaxe'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
 }
 
 export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {

@@ -20,7 +20,7 @@ export interface DecoInfo {
   /** Sold from the catalogue in the house instead of the cart. */
   home?: true;
   /** What do does with it. */
-  use?: 'switch' | 'play' | 'hug' | 'sleep';
+  use?: 'switch' | 'play' | 'hug' | 'sleep' | 'collect';
 }
 
 const BENCH_SEATS: Seat[] = [{ x: -0.34, z: 0.02, height: 0.42, turn: 0 }, { x: 0.34, z: 0.02, height: 0.42, turn: 0 }];
@@ -68,10 +68,21 @@ export const DECORATIONS: Record<DecoKind, DecoInfo> = {
   globe: { price: 0, half: [0.35, 0.35], solid: true, home: true },
   schoolBell: { price: 0, half: [0.4, 0.3], solid: true },
   schoolBag: { price: 0, half: [0.35, 0.3], solid: true, home: true },
+  dinoStatue: { price: 0, half: [0.8, 0.45], solid: true },
+  feeder: { price: 0, half: [0.6, 0.4], solid: true },
+  collectCart: { price: 0, half: [0.75, 0.5], solid: true, use: 'collect' },
+  birdhouse: { price: 0, half: [0.25, 0.25], solid: true },
+  logBench: { price: 0, half: [0.8, 0.35], solid: true, seats: BENCH_SEATS },
+  gemLamp: { price: 0, half: [0.3, 0.3], solid: true },
+  windmill: { price: 0, half: [0.45, 0.45], solid: true },
+  well: { price: 0, half: [0.6, 0.6], solid: true },
+  playhouse: { price: 0, half: [1, 0.9], solid: true },
 };
 export const DECO_KINDS = Object.keys(DECORATIONS) as DecoKind[];
-/** The rest are presents. */
+/** The rest are presents, or come from the workshop. */
 export const SHOP_DECOS = DECO_KINDS.filter((kind) => DECORATIONS[kind].price > 0);
+/** What makes the village cosier: everything on sale, and the pretty things from the workshop. */
+export const COSY_KINDS: DecoKind[] = [...SHOP_DECOS, 'birdhouse', 'logBench', 'gemLamp', 'windmill', 'well', 'playhouse'];
 export const GARDEN_SHOP = SHOP_DECOS.filter((kind) => !DECORATIONS[kind].home);
 export const HOME_SHOP = SHOP_DECOS.filter((kind) => DECORATIONS[kind].home);
 export const DECO_COLORS = ['#e4572e', '#ffc93c', '#5fb548', '#4cc9f0', '#8f6fc4', '#ff8fab'];

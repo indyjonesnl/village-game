@@ -2,6 +2,7 @@ import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRON
 import type { Point } from '../data/layout';
 import { BEACH } from './beach';
 import { FOREST } from './forest';
+import { CAVE, MOUNTAINS } from './mountains';
 import { freeIn, isFree, moveCircle, moveIn } from './movement';
 import { isIndoors, regionOf } from './regions';
 import type { World } from './types';
@@ -23,7 +24,7 @@ function houseFree(world: World, x: number, z: number, radius: number): boolean 
 }
 
 /** The places outside the village and the house. */
-const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, village: null, house: null })[regionOf(x)];
+const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, mountains: MOUNTAINS, cave: CAVE, village: null, house: null })[regionOf(x)];
 
 /** Whether a circle can be here, wherever that is. */
 export function free(world: World, x: number, z: number, radius: number): boolean {

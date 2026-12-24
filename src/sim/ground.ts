@@ -1,9 +1,10 @@
 import { DECORATIONS } from '../data/decorations';
-import { ANIMAL_STORE, BAKERY, BOUND, FLOWER_SHOP, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SCHOOL, SHOP, TILE, tileCenter } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, BOUND, FLOWER_SHOP, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SCHOOL, SHOP, TILE, tileCenter, WORKSHOP } from '../data/layout';
 import { isSand } from './beach';
 import { isClearing } from './forest';
 import { isFree } from './movement';
-import { isBeach, isForest } from './regions';
+import { isSlope } from './mountains';
+import { isBeach, isForest, regionOf } from './regions';
 import type { Decoration, Flower, World } from './types';
 import { FIELD_IDEAS, fieldFor } from './world';
 
@@ -12,7 +13,7 @@ const LARGEST_FIELD = fieldFor(FIELD_IDEAS).map(tileCenter);
 const KEEP_CLEAR: Point[] = [
   ...Object.values(PLACES),
   ...HOUSES.map(({ x, z, d }) => ({ x, z: z + d / 2 + 0.8 })),
-  ...[SHOP, ANIMAL_STORE, BAKERY, MUSEUM, FLOWER_SHOP, SCHOOL].flatMap(({ x, z, w, d }) => [-w / 3, w / 3].map((side) => ({ x: x + side, z: z + d / 2 + 0.8 }))),
+  ...[SHOP, ANIMAL_STORE, BAKERY, MUSEUM, FLOWER_SHOP, SCHOOL, WORKSHOP].flatMap(({ x, z, w, d }) => [-w / 3, w / 3].map((side) => ({ x: x + side, z: z + d / 2 + 0.8 }))),
 ];
 
 const grass = new Map<string, boolean>();
@@ -20,6 +21,9 @@ const grass = new Map<string, boolean>();
 export function isGrass(gx: number, gz: number): boolean {
   if (isBeach(gx)) return isSand(gx, gz);
   if (isForest(gx)) return isClearing(gx, gz);
+  if (regionOf(gx) === 'mountains') return isSlope(gx, gz);
+  // The floor of the cave is rock.
+  if (regionOf(gx) === 'cave') return false;
   const key = `${gx},${gz}`;
   let answer = grass.get(key);
   if (answer === undefined) {

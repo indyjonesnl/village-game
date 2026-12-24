@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IDEAS } from '../data/ideas';
-import { ANIMAL_STORE, BAKERY, BOUND, DECO_CART, FLOWER_SHOP, HOUSES, type HouseId, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, POND, SCHOOL, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, BOUND, DECO_CART, FLOWER_SHOP, HOUSES, type HouseId, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, POND, SCHOOL, SHOP, SPOTS, TILE, tileCenter, TREES, WORKSHOP } from '../data/layout';
 import { beachOpen, museumOpen } from '../sim/beach';
 import { bakeryOpen, somethingReady } from '../sim/bakery';
 import { flowerShopOpen, storeOpen } from '../sim/economy';
@@ -9,9 +9,12 @@ import { schoolOpen } from '../sim/school';
 import { ideaStatus } from '../sim/ideas';
 import type { IdeaId, World } from '../sim/types';
 import { FIELD_IDEAS, fieldFor } from '../sim/world';
+import { mountainOpen } from '../sim/mountains';
+import { workshopOpen } from '../sim/workshop';
 import { forestOpen } from '../sim/forest';
 import { beachArch } from './beach';
 import { forestArch } from './forest';
+import { mountainArch } from './mountains';
 import { ball, block, cone, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 const WOOD = '#a86f3f';
@@ -27,7 +30,11 @@ export interface Occluder {
   halfWidth: number;
   front: number;
   height: number;
+  /** Drawn together with others of its kind; its own mesh only shows while it is see-through. */
+  crowd?: { mesh: THREE.InstancedMesh; index: number; matrix: THREE.Matrix4 };
 }
+
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 const ghost = paint.clone();
 ghost.transparent = true;
@@ -35,7 +42,12 @@ ghost.opacity = 0.3;
 ghost.depthWrite = false;
 
 export function setHidden(occluder: Occluder, hidden: boolean): void {
-  occluder.mesh.material = hidden ? ghost : paint;
+  const { mesh, crowd } = occluder;
+  mesh.material = hidden ? ghost : paint;
+  if (!crowd || mesh.visible === hidden) return;
+  mesh.visible = hidden;
+  crowd.mesh.setMatrixAt(crowd.index, hidden ? NOWHERE : crowd.matrix);
+  crowd.mesh.instanceMatrix.needsUpdate = true;
 }
 
 const HOUSE_COLORS: Record<HouseId, { wall: string; roof: string; door: string }> = {
@@ -140,10 +152,14 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   flowerShop: [-1.4, 4.4, 0.45],
   school: [1.4, 4.4, 0.45],
   forestPath: [-0.5, 4.6, 0.6],
+  mountainPath: [0.5, 4.6, 0.6],
+  workshop: [0, 3.55, 1.3],
+  crystalHall: [-0.95, 4.85, 0.1],
+  ancientHall: [0.95, 4.85, 0.1],
 };
 const BLOSSOM_COLORS: Record<IdeaId, string> = {
   sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b', wideField: '#b3743c', hugeField: '#95592b',
-  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a', leftRoom: '#6fb7ff', rightRoom: '#ff8fd0', beachPath: '#3fd0e0', museum: '#e8d6a8', flowerShop: '#ff9ecb', school: '#5b7fd0', forestPath: '#4aa35a',
+  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a', leftRoom: '#6fb7ff', rightRoom: '#ff8fd0', beachPath: '#3fd0e0', museum: '#e8d6a8', flowerShop: '#ff9ecb', school: '#5b7fd0', forestPath: '#4aa35a', mountainPath: '#9fb0c4', workshop: '#e07a3f', crystalHall: '#a06ee0', ancientHall: '#d9c39a',
 };
 
 function ideaTreeMesh(): THREE.Mesh {
@@ -327,6 +343,47 @@ function schoolMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
   return { solid: s.mesh('solid'), windows: s.geometry('windows') };
 }
 
+/** Stone walls, a chimney, an anvil and the smith's tools. */
+function workshopMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
+  const s = new Shaper<'solid' | 'windows'>();
+  const { w, d } = WORKSHOP;
+  const front = d / 2 - 0.9;
+  const add: AddPart = (shape, color, at, turn) => s.add('solid', shape, color, { at, turn });
+  add(block(w, 2.4, d - 0.9), '#b4bec9', [0, 1.2, -0.45]);
+  for (let i = 0; i < 22; i++) add(block(0.42, 0.22, 0.04), i % 2 ? '#a3adb8' : '#c6ced7', [-w / 2 + 0.35 + ((i * 1.13) % (w - 0.7)), 0.25 + (i % 7) * 0.32, front + 0.01]);
+  add(roof(w + 0.7, 1.35, d - 0.1), '#c65f3a', [0, 2.35, -0.3]);
+  add(block(0.75, 1.7, 0.75), '#8d97a3', [-w * 0.3, 3.3, -0.8]);
+  add(block(0.92, 0.16, 0.92), '#6b7583', [-w * 0.3, 4.2, -0.8]);
+  add(block(1.9, 1.75, 0.08), '#4a3a34', [-0.95, 0.9, front + 0.02]);
+  s.add('windows', block(0.9, 0.55, 0.06), GLASS, { at: [-0.95, 0.65, front + 0.05] });
+  for (const x of [-1.95, 0.05]) add(block(0.18, 1.9, 0.14), DARK_WOOD, [x, 0.95, front + 0.05]);
+  add(block(2.2, 0.2, 0.16), DARK_WOOD, [-0.95, 1.85, front + 0.05]);
+  // Tools on the wall.
+  add(block(1.5, 0.08, 0.1), DARK_WOOD, [1.35, 1.75, front + 0.05]);
+  for (const [i, color] of ['#8d99ae', '#5c6b7a', '#8d99ae'].entries()) {
+    add(tube(0.03, 0.03, 0.6, 7), WOOD, [0.9 + i * 0.45, 1.42, front + 0.1]);
+    add(block(0.24, 0.13, 0.08), color, [0.9 + i * 0.45, 1.16, front + 0.1]);
+  }
+  // The anvil on its block, a bucket and a pile of logs.
+  add(tube(0.28, 0.32, 0.45, 12), WOOD, [0.55, 0.22, front + 0.65]);
+  add(block(0.3, 0.16, 0.24), '#4a5568', [0.55, 0.53, front + 0.65]);
+  add(block(0.66, 0.16, 0.28), '#5c6b7a', [0.55, 0.69, front + 0.65]);
+  add(cone(0.12, 0.3, 10), '#5c6b7a', [0.98, 0.7, front + 0.65], [0, 0, -Math.PI / 2]);
+  add(tube(0.2, 0.15, 0.32, 12), '#3a7fe0', [-2.15, 0.16, front + 0.5]);
+  for (let i = 0; i < 6; i++) {
+    const at: Triple = [1.6 + (i < 3 ? i * 0.27 : i < 5 ? (i - 3) * 0.27 + 0.135 : 0.27), 0.14 + (i < 3 ? 0 : i < 5 ? 0.23 : 0.46), front + 0.4];
+    add(tube(0.135, 0.135, 0.6, 10), WOOD, at, [Math.PI / 2, 0, 0]);
+    add(tube(0.1, 0.1, 0.61, 10), '#e5bd86', at, [Math.PI / 2, 0, 0]);
+  }
+  hammerSign(add, 0, 2.95, d / 2 - 0.3);
+  return { solid: s.mesh('solid'), windows: s.geometry('windows') };
+}
+
+function hammerSign(add: AddPart, x: number, y: number, z: number): void {
+  add(tube(0.045, 0.05, 0.68, 8), WOOD, [x - 0.06, y - 0.08, z], [0, 0, -0.7]);
+  add(block(0.42, 0.22, 0.14), '#5c6b7a', [x + 0.16, y + 0.18, z + 0.01], [0, 0, -0.7]);
+}
+
 function schoolSign(add: AddPart, x: number, y: number, z: number): void {
   add(tube(0.09, 0.2, 0.3, 14), '#f3b21a', [x, y, z]);
   add(ball(0.09, 10), '#f3b21a', [x, y + 0.15, z]);
@@ -362,6 +419,17 @@ function forestGateMesh(): THREE.Mesh {
   const { x, z } = PLACES.forestGate;
   forestArch((shape, color, at, turn, size) => s.add('g', shape, color, { at: [x - 0.7 + at[0], at[1], z + at[2]], turn, size }));
   for (let i = 0; i < 9; i++) s.add('g', new THREE.CircleGeometry(0.85 + (i % 3) * 0.1, 14), '#cfae78', { at: [x + 1.6 - i * 0.8, 0.016 + (i % 2) * 0.001, z + Math.sin(i) * 0.12], turn: [-Math.PI / 2, 0, 0] });
+  const mesh = s.mesh('g');
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** The arch to the mountains, in the hedge at the back. */
+function mountainGateMesh(): THREE.Mesh {
+  const s = new Shaper<'g'>();
+  const { x, z } = PLACES.mountainGate;
+  mountainArch((shape, color, at, turn, size) => s.add('g', shape, color, { at: [x + at[0], at[1], z - 0.7 + at[2]], turn, size }));
+  for (let i = 0; i < 9; i++) s.add('g', new THREE.CircleGeometry(0.85 + (i % 3) * 0.1, 14), '#d8d0bd', { at: [x + Math.sin(i) * 0.12, 0.016 + (i % 2) * 0.001, z + 1.6 - i * 0.8], turn: [-Math.PI / 2, 0, 0] });
   const mesh = s.mesh('g');
   mesh.receiveShadow = true;
   return mesh;
@@ -441,15 +509,15 @@ function ground(): THREE.Group {
   return group;
 }
 
-/** The hedge has parts that make way for the gates to the beach and the forest. */
-function hedgeAndFlowers(): { hedge: THREE.Mesh; closed: THREE.Mesh; west: THREE.Mesh } {
-  const s = new Shaper<'h' | 'closed' | 'west'>();
+/** The hedge has parts that make way for the gates to the beach, the forest and the mountains. */
+function hedgeAndFlowers(): { hedge: THREE.Mesh; closed: THREE.Mesh; west: THREE.Mesh; north: THREE.Mesh } {
+  const s = new Shaper<'h' | 'closed' | 'west' | 'north'>();
   const edge = BOUND + 0.7;
   for (let i = 0; i <= 34; i++) {
     const p = -edge + (i / 34) * edge * 2;
     const r = 0.95 + (i % 3) * 0.12;
     const c = ['#4f9a40', '#5aa84a', '#478f3b'][i % 3]!;
-    for (const [x, z] of [[p, -edge], [p, edge], [-edge, p], [edge, p]] as const) s.add(z === edge && Math.abs(x - PLACES.beachGate.x) < 2 ? 'closed' : x === -edge && Math.abs(z - PLACES.forestGate.z) < 2 ? 'west' : 'h', ball(r, 9), c, { at: [x, 0.45, z], size: [1, 0.95, 1] });
+    for (const [x, z] of [[p, -edge], [p, edge], [-edge, p], [edge, p]] as const) s.add(z === edge && Math.abs(x - PLACES.beachGate.x) < 2 ? 'closed' : x === -edge && Math.abs(z - PLACES.forestGate.z) < 2 ? 'west' : z === -edge && Math.abs(x - PLACES.mountainGate.x) < 2 ? 'north' : 'h', ball(r, 9), c, { at: [x, 0.45, z], size: [1, 0.95, 1] });
   }
   const field = fieldFor(FIELD_IDEAS).map(tileCenter);
   const colors = ['#ff8fab', '#ffd93d', '#ffffff', '#b79cff'];
@@ -457,15 +525,15 @@ function hedgeAndFlowers(): { hedge: THREE.Mesh; closed: THREE.Mesh; west: THREE
     const a = i * 2.399;
     const r = 8 + (i / 130) * 17;
     const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
-    const taken = [...HOUSES, SHOP, ANIMAL_STORE, BAKERY, MUSEUM, FLOWER_SHOP, SCHOOL, DECO_CART].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
+    const taken = [...HOUSES, SHOP, ANIMAL_STORE, BAKERY, MUSEUM, FLOWER_SHOP, SCHOOL, WORKSHOP, DECO_CART].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
     if (taken || Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || Math.abs(x) > BOUND - 1 || Math.abs(z) > BOUND - 1) continue;
     if (field.some((c) => Math.abs(x - c.x) < TILE && Math.abs(z - c.z) < TILE) || pathDistance(x, z) < PATH_WIDTH / 2 + 0.2) continue;
     s.add('h', tube(0.015, 0.015, 0.22, 5), '#5aa845', { at: [x, 0.11, z] });
     s.add('h', ball(0.09, 7), colors[i % 4]!, { at: [x, 0.24, z], size: [1, 0.6, 1] });
   }
-  const [hedge, closed, west] = [s.mesh('h'), s.mesh('closed'), s.mesh('west')];
-  hedge.receiveShadow = closed.receiveShadow = west.receiveShadow = true;
-  return { hedge, closed, west };
+  const [hedge, closed, west, north] = [s.mesh('h'), s.mesh('closed'), s.mesh('west'), s.mesh('north')];
+  hedge.receiveShadow = closed.receiveShadow = west.receiveShadow = north.receiveShadow = true;
+  return { hedge, closed, west, north };
 }
 
 /** A building that starts as a building site. */
@@ -491,14 +559,17 @@ export class Props {
   private readonly museum: { solid: THREE.Mesh; panes: THREE.Mesh; site: THREE.Mesh };
   private readonly flowerShop: Workplace;
   private readonly school: Workplace;
+  private readonly workshop: Workplace;
   private readonly beach = { closed: new THREE.Mesh(), gate: beachGateMesh() };
   private readonly forest = { closed: new THREE.Mesh(), gate: forestGateMesh() };
+  private readonly mountains = { closed: new THREE.Mesh(), gate: mountainGateMesh() };
 
   constructor() {
-    const { hedge, closed, west } = hedgeAndFlowers();
+    const { hedge, closed, west, north } = hedgeAndFlowers();
+    this.mountains.closed = north;
     this.beach.closed = closed;
     this.forest.closed = west;
-    this.group.add(ground(), hedge, closed, west, this.beach.gate, this.forest.gate, furniture());
+    this.group.add(ground(), hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate, furniture());
     for (const { id, x, z, w, d } of HOUSES) {
       const { solid, windows } = house(id, w, d);
       const panes = new THREE.Mesh(windows, this.unlit);
@@ -524,18 +595,32 @@ export class Props {
     this.group.add(this.museum.site);
     this.flowerShop = this.addWorkplace(flowerShopMesh(), FLOWER_SHOP, 4, flowerSign);
     this.school = this.addWorkplace(schoolMesh(), SCHOOL, 4.8, schoolSign);
+    this.workshop = this.addWorkplace(workshopMesh(), WORKSHOP, 4.4, hammerSign);
     const store = animalStoreMesh();
     this.shutter = store.shutter;
     store.solid.add(store.shutter);
     this.addOccluder(store.solid, ANIMAL_STORE.x, ANIMAL_STORE.z, ANIMAL_STORE.w / 2, ANIMAL_STORE.d / 2, 4.4);
     this.addOccluder(ideaTreeMesh(), PLACES.ideaTree.x, PLACES.ideaTree.z, 2.1, 1, 4.6);
     const shapes = [treeShape(0), treeShape(1)];
+    const crowds = shapes.map((shape) => {
+      const group = new THREE.InstancedMesh(shape, paint, TREES.length);
+      group.count = 0;
+      group.castShadow = group.receiveShadow = true;
+      return group;
+    });
     TREES.forEach((tree, i) => {
       const mesh = new THREE.Mesh(shapes[i % 2], paint);
       mesh.castShadow = true;
       mesh.scale.setScalar(1 + (i % 3) * 0.12);
       this.addOccluder(mesh, tree.x, tree.z, 0.9, 0.6, 3.1);
+      mesh.updateMatrix();
+      mesh.visible = false;
+      const group = crowds[i % 2]!;
+      group.setMatrixAt(group.count, mesh.matrix);
+      this.occluders.at(-1)!.crowd = { mesh: group, index: group.count++, matrix: mesh.matrix.clone() };
     });
+    for (const group of crowds) group.computeBoundingSphere();
+    this.group.add(...crowds);
 
     const forest = new THREE.InstancedMesh(shapes[1]!, paint, 110);
     const at = new THREE.Object3D();
@@ -563,7 +648,7 @@ export class Props {
         ...LAMPS.map(([x, z]) => [x, z, 3.4] as [number, number, number]),
         ...HOUSES.filter((h) => h.id !== 'newcomer').map((h) => [h.x, h.z + h.d / 2 + 0.6, 2.6] as [number, number, number]),
         [BAKERY.x, BAKERY.z + BAKERY.d / 2 + 0.6, 2.6],
-        ...[MUSEUM, FLOWER_SHOP, SCHOOL].map((b) => [b.x, b.z + b.d / 2 + 0.6, 2.6] as [number, number, number]),
+        ...[MUSEUM, FLOWER_SHOP, SCHOOL, WORKSHOP].map((b) => [b.x, b.z + b.d / 2 + 0.6, 2.6] as [number, number, number]),
       ]),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
@@ -604,7 +689,7 @@ export class Props {
     this.museum.solid.visible = museumOpen(world);
     this.museum.site.visible = !museumOpen(world);
     this.museum.panes.material = lamps ? this.lit : this.unlit;
-    for (const [{ solid, panes, site }, open] of [[this.flowerShop, flowerShopOpen(world)], [this.school, schoolOpen(world)]] as const) {
+    for (const [{ solid, panes, site }, open] of [[this.flowerShop, flowerShopOpen(world)], [this.school, schoolOpen(world)], [this.workshop, workshopOpen(world)]] as const) {
       solid.visible = open;
       site.visible = !open;
       panes.material = lamps ? this.lit : this.unlit;
@@ -613,6 +698,8 @@ export class Props {
     this.beach.closed.visible = !beachOpen(world);
     this.forest.gate.visible = forestOpen(world);
     this.forest.closed.visible = !forestOpen(world);
+    this.mountains.gate.visible = mountainOpen(world);
+    this.mountains.closed.visible = !mountainOpen(world);
     this.bakery.panes.material = lamps ? this.lit : this.unlit;
     for (const [id, panes] of this.windows) panes.material = lamps && (id !== 'newcomer' || world.arrival === 'done') ? this.lit : this.unlit;
     const at = new THREE.Object3D();

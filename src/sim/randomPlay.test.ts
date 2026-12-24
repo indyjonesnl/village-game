@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { LOG_TREES } from '../data/forest';
+import { ORES } from '../data/mountains';
 import { IDEAS } from '../data/ideas';
 import { PLACES, tileCenter } from '../data/layout';
 import { GARDEN_SHOP } from '../data/decorations';
@@ -92,6 +94,13 @@ test('patient play reaches every idea and the newcomer', () => {
       p.held = 'carrot';
     }
     for (const { x, z } of [...w.shells]) doAt(x, z);
+    for (const insect of [...w.insects]) {
+      insect.misses = 3;
+      p.held = 'net';
+      doAt(insect.x, insect.z);
+    }
+    LOG_TREES.forEach(({ x, z }, i) => { for (let n = w.logs[i]!; n > 0; n--) doAt(x, z + 1.3, Math.PI); });
+    ORES.forEach(({ x, z }, i) => { for (let n = w.rocks[i]!; n > 0; n--) doAt(x, z + 1.6, Math.PI); });
     for (const v of [...w.villagers]) doAt(v.x, v.z + 1, Math.PI);
     doAt(PLACES.crate.x, PLACES.crate.z + 1.2, Math.PI);
     step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);

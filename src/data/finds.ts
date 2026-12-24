@@ -1,4 +1,4 @@
-import type { DecoKind, FindId, FishId, FlowerId, GiftHat, InsectId, ShellId } from '../sim/types';
+import type { DecoKind, FindId, FishId, FlowerId, FossilId, GemId, GiftHat, InsectId, ShellId } from '../sim/types';
 
 export interface FishInfo {
   sellPrice: number;
@@ -52,11 +52,33 @@ export const INSECTS: Record<InsectId, InsectInfo> = {
   mantis: { sellPrice: 30, home: 'village', flower: 'greenFlower' },
   rainbowButterfly: { sellPrice: 60, home: 'village', flower: 'rainbowFlower' },
 };
+/** What rocks hold, and where: 0 is the slope, 1 to 3 are the halls of the cave. */
+export interface TreasureInfo {
+  sellPrice: number;
+  halls: number[];
+}
+const GEMS: Record<GemId, TreasureInfo> = {
+  quartz: { sellPrice: 12, halls: [0, 1] },
+  amethyst: { sellPrice: 20, halls: [1] },
+  topaz: { sellPrice: 28, halls: [1, 2] },
+  emerald: { sellPrice: 36, halls: [2] },
+  ruby: { sellPrice: 44, halls: [2] },
+  diamond: { sellPrice: 80, halls: [3] },
+};
+const FOSSILS: Record<FossilId, TreasureInfo> = {
+  fern: { sellPrice: 18, halls: [0, 1] },
+  ammonite: { sellPrice: 24, halls: [1, 3] },
+  trilobite: { sellPrice: 34, halls: [2, 3] },
+  dinoTooth: { sellPrice: 60, halls: [3] },
+};
+export const TREASURES: Record<GemId | FossilId, TreasureInfo> = { ...GEMS, ...FOSSILS };
+export const GEM_IDS = Object.keys(GEMS) as GemId[];
+export const FOSSIL_IDS = Object.keys(FOSSILS) as FossilId[];
 export const FISH_IDS = Object.keys(FISH) as FishId[];
 export const SHELL_IDS = Object.keys(SHELLS) as ShellId[];
 export const INSECT_IDS = Object.keys(INSECTS) as InsectId[];
 /** Everything the museum would like to have. */
-export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS, ...INSECT_IDS];
+export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS, ...INSECT_IDS, ...GEM_IDS, ...FOSSIL_IDS];
 
 /** Presents for giving this many different finds. */
 export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }[] = [
@@ -65,7 +87,9 @@ export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }
   { count: 12, hat: 'fishHat' },
   { count: 18, piece: 'goldenFish' },
   { count: 24, hat: 'ladybirdHat' },
+  { count: 32, piece: 'dinoStatue' },
+  { count: 40, hat: 'gemCrown' },
 ];
 
 /** Chances for a golden find. Only kinds that are already known can be golden: the first is for the museum. */
-export const GOLDEN_FIND = { shell: 0.1, hooked: 0.05, inTime: 0.15, curator: 0.15, rushed: 0.05, quiet: 0.15 };
+export const GOLDEN_FIND = { shell: 0.1, hooked: 0.05, inTime: 0.15, curator: 0.15, rushed: 0.05, quiet: 0.15, rock: 0.1 };

@@ -41,6 +41,8 @@ export const MUSEUM = { x: 20.4, z: -0.6, w: 6, d: 4 };
 export const FLOWER_SHOP = { x: 20.4, z: -9, w: 5, d: 4 };
 /** The teacher lives above it. Until then it is a building site. */
 export const SCHOOL = { x: -19, z: -10.5, w: 5.5, d: 4 };
+/** The smith lives above it. Until then it is a building site. */
+export const WORKSHOP = { x: 20.4, z: 9, w: 5, d: 4 };
 export const POND = { x: -15, z: 15.5, r: 2.4 };
 export const PATH_WIDTH = 1.5;
 export const LAMPS: [number, number][] = [[2, -3], [8.2, 1.6], [-1.6, 9], [-14.8, -2.2], [8.4, 14.8], [1.6, 5]];
@@ -64,6 +66,8 @@ export const PLACES = {
   school: { x: -19, z: -7.9 },
   beachGate: { x: 0, z: 23.8 },
   forestGate: { x: -23.8, z: 0 },
+  mountainGate: { x: 2, z: -23.8 },
+  workshop: { x: 20.4, z: 11.6 },
   emptyHouse: { x: 5, z: 13 },
   spawn0: { x: 0, z: -2 },
   spawn1: { x: 1.5, z: -2 },
@@ -78,6 +82,7 @@ export const OBSTACLES: Obstacle[] = [
   { kind: 'box', ...MUSEUM },
   { kind: 'box', ...FLOWER_SHOP },
   { kind: 'box', ...SCHOOL },
+  { kind: 'box', ...WORKSHOP },
   { kind: 'circle', ...PLACES.crate, r: 0.6 },
   { kind: 'circle', ...PLACES.ideaTree, r: 1 },
   { kind: 'circle', ...POND },
@@ -97,6 +102,8 @@ export const FLOWER_SPOT = 15;
 /** And the one in front of the school, with the child's place beside it. */
 export const SCHOOL_SPOT = 16;
 export const CLASS_SPOT = 17;
+/** And the one in front of the workshop. */
+export const WORKSHOP_SPOT = 18;
 /** Where villagers stroll. Neighbours are joined by straight, clear paths. */
 export const SPOTS: (Point & { next: number[] })[] = [
   { x: 6, z: -4.4, next: [1, 4] },
@@ -105,7 +112,7 @@ export const SPOTS: (Point & { next: number[] })[] = [
   { x: 10, z: 3, next: [2, 4, 6, STORE_SPOT, MUSEUM_SPOT] },
   { x: 10, z: -4, next: [0, 3, FLOWER_SPOT] },
   { x: 0, z: 14, next: [2, 6, 10] },
-  { x: 10, z: 14, next: [3, 5] },
+  { x: 10, z: 14, next: [3, 5, WORKSHOP_SPOT] },
   { x: -6, z: -4, next: [1, 8] },
   { x: -13.4, z: -3.2, next: [7, 9, CART_SPOT, SCHOOL_SPOT] },
   { x: -13.4, z: 11.4, next: [8, 10, BAKERY_SPOT] },
@@ -117,6 +124,7 @@ export const SPOTS: (Point & { next: number[] })[] = [
   { x: 20.4, z: -5.4, next: [4] },
   { x: -19, z: -6.9, next: [8, CLASS_SPOT] },
   { x: -21.4, z: -6.9, next: [SCHOOL_SPOT] },
+  { x: 20.4, z: 12.9, next: [6] },
 ];
 
 /** How far a point is from the middle of the nearest path. */

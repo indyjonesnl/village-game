@@ -28,6 +28,8 @@ const EVENTS: GameEvent[] = [
   { type: 'flowerBought', slot: 0, kind: 'redFlower' }, { type: 'flowerReturned', slot: 0, kind: 'redFlower' }, { type: 'flowerPlanted', slot: 0, kind: 'redFlower', x: 0, z: 0 }, { type: 'flowerPicked', slot: 0, kind: 'redFlower', x: 0, z: 0 },
   { type: 'flowerTaken', slot: 0, kind: 'redFlower', x: 0, z: 0 }, { type: 'flowersWatered', slot: 0, at: [] }, { type: 'flowersMixed', flowers: [] }, { type: 'bouquetTied', slot: 0, id: 'bouquet' }, { type: 'lessonDone', slot: 0, game: 'tune', stars: 1 },
   { type: 'netMissed', slot: 0, x: 0, z: 0 }, { type: 'knocked', slot: 0, tree: 0, x: 0, z: 0, log: false }, { type: 'knocked', slot: 0, tree: 0, x: 0, z: 0, log: true }, { type: 'foraged', slot: 0, id: 'berries', x: 0, z: 0 },
+  { type: 'mined', slot: 0, rock: 0, x: 0, z: 0, stone: false }, { type: 'mined', slot: 0, rock: 0, x: 0, z: 0, stone: true }, { type: 'rode', slot: 0 }, { type: 'crafted', slot: 0, id: 'well' },
+  { type: 'cartCame', slot: 0, x: 0, z: 0, crops: 0 }, { type: 'cartCame', slot: 0, x: 0, z: 0, crops: 3 },
   { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
 ];
 

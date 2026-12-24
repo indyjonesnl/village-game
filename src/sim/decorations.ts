@@ -1,4 +1,4 @@
-import { COSY_PRESENTS, DECORATIONS, MAX_DECORATIONS, SHOP_DECOS } from '../data/decorations';
+import { COSY_KINDS, COSY_PRESENTS, DECORATIONS, MAX_DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { BED, DOORMAT, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, WARDROBE } from '../data/house';
 import type { Point } from '../data/layout';
 import { covers, halfSize, isGrass } from './ground';
@@ -125,7 +125,7 @@ export function takeDeco(world: World, player: Player, deco: Decoration): void {
 
 /** A new kind makes the village cosier. Returns the present that comes with this heart, if any. */
 export function growCosy(world: World, kind: DecoKind): { hearts: number; present: (typeof COSY_PRESENTS)[number] | undefined } | null {
-  if (!SHOP_DECOS.includes(kind) || world.cosy.includes(kind)) return null;
+  if (!COSY_KINDS.includes(kind) || world.cosy.includes(kind)) return null;
   world.cosy.push(kind);
   world.deeds.cosy = world.cosy.length;
   const hearts = world.cosy.length;

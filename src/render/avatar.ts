@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, SHOES, SKINS, TOPS } from '../data/avatars';
 import type { Avatar } from '../sim/types';
-import { ball, block, cone, dome, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
+import { ball, block, cone, dome, jewel, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit', 'fish', 'swing'] as const;
 export type Pose = (typeof POSES)[number];
 export const JOINTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR'] as const;
 type Joint = (typeof JOINTS)[number] | 'can' | 'rod';
 
+export type Tool = 'net' | 'pickaxe';
 export interface AvatarModel {
   root: THREE.Group;
   setPose(pose: Pose, seconds: number): void;
-  /** Puts the insect net in the right hand, or away. */
-  showNet(shown: boolean): void;
+  /** Puts the insect net or the pickaxe in the right hand, or both away. */
+  showTool(tool: Tool | null): void;
   dispose(): void;
 }
 
@@ -206,6 +207,20 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
         put(ball(0.045, 8), DARK, [side * 0.14, y + 0.46, 0.17]);
       }
       break;
+    case 'minerHat':
+      put(dome(HEAD_R + 0.05), '#ffc93c', [0, y - 0.02, -0.01], [0, 0, 0], [1, 0.95, 1]);
+      put(new THREE.CylinderGeometry(HEAD_R + 0.12, HEAD_R + 0.12, 0.035, 20), '#e09f1f', [0, y - 0.01, 0.02]);
+      put(pill(0.035, 0.42), '#e09f1f', [0, y + 0.3, -0.03], [Math.PI / 2, 0, 0], [1, 1, 0.7]);
+      put(tube(0.085, 0.085, 0.09, 14), '#5c6b7a', [0, y + 0.15, 0.33], [Math.PI / 2, 0, 0]);
+      put(ball(0.07, 10), '#fff6c9', [0, y + 0.15, 0.37], [0, 0, 0], [1, 1, 0.5]);
+      break;
+    case 'gemCrown':
+      put(tube(HEAD_R + 0.02, HEAD_R - 0.02, 0.13, 20), '#dfe7f0', [0, y + 0.1, 0]);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        put(jewel(0.085), ['#a06ee0', '#38b36b', '#e63956', '#ffb52e', '#6fcdea', '#ff8fd0', '#3f8efc'][i]!, [Math.sin(a) * (HEAD_R - 0.01), y + 0.24, Math.cos(a) * (HEAD_R - 0.01)], [0, a, 0], [0.75, 1.35, 0.75]);
+      }
+      break;
     case 'gradCap':
       put(dome(HEAD_R + 0.03), '#3a4a7a', [0, y - 0.02, -0.01], [0, 0, 0], [1, 0.75, 1]);
       put(block(0.72, 0.045, 0.72), '#3a4a7a', [0, y + 0.27, 0], [0.08, 0.5, 0]);
@@ -306,6 +321,15 @@ function netShape(): THREE.BufferGeometry {
   return (net = s.geometry('n'));
 }
 
+let pickaxe: THREE.BufferGeometry | null = null;
+function pickaxeShape(): THREE.BufferGeometry {
+  if (pickaxe) return pickaxe;
+  const s = new Shaper<'p'>().add('p', tube(0.026, 0.032, 0.8, 7), '#a86f3f', { at: [0, 0.28, 0] });
+  s.add('p', block(0.09, 0.1, 0.12), '#5c6b7a', { at: [0, 0.66, 0] });
+  for (const side of [-1, 1]) s.add('p', cone(0.05, 0.32, 7), '#8d99ae', { at: [0, 0.63, side * 0.2], turn: [side * (Math.PI / 2 + 0.25), 0, 0] });
+  return (pickaxe = s.geometry('p'));
+}
+
 export function buildAvatar(look: Avatar): AvatarModel {
   const s = new Shaper<Joint>();
   const skin = SKINS[look.skin % SKINS.length]!;
@@ -351,17 +375,18 @@ export function buildAvatar(look: Avatar): AvatarModel {
   tip.position.y = 1.57;
   rod.add(tip);
 
-  let held: THREE.Mesh | null = null;
+  const tools = new Map<Tool, THREE.Mesh>();
   return {
     root,
-    showNet(shown) {
-      if (shown && !held) {
-        held = new THREE.Mesh(netShape(), paint);
-        held.position.set(0, -0.34, 0.04);
-        held.rotation.x = 0.7;
-        armR.add(held);
+    showTool(tool) {
+      if (tool && !tools.has(tool)) {
+        const mesh = new THREE.Mesh(tool === 'net' ? netShape() : pickaxeShape(), paint);
+        mesh.position.set(0, -0.34, 0.04);
+        mesh.rotation.x = 0.7;
+        armR.add(mesh);
+        tools.set(tool, mesh);
       }
-      if (held) held.visible = shown;
+      for (const [kind, mesh] of tools) mesh.visible = kind === tool;
     },
     setPose(pose, t) {
       for (const part of [torso, head, armL, armR, legL, legR, body]) part.rotation.set(0, 0, 0);

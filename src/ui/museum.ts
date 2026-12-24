@@ -1,5 +1,5 @@
 import { TEXT, type TextKey } from '../data/en';
-import { FIND_IDS, FISH, FISH_IDS, INSECT_IDS, INSECTS, MUSEUM_PRESENTS, SHELL_IDS } from '../data/finds';
+import { FIND_IDS, FISH, FISH_IDS, FOSSIL_IDS, GEM_IDS, INSECT_IDS, INSECTS, MUSEUM_PRESENTS, SHELL_IDS } from '../data/finds';
 import type { Command } from '../sim/step';
 import type { FindId, FishId, InsectId, Slot, World } from '../sim/types';
 import { animate, el, picture } from './dom';
@@ -10,6 +10,7 @@ const COLUMNS = 7;
 const PAGES: { ids: FindId[]; icon: IconName; label: TextKey }[] = [
   { ids: [...FISH_IDS, ...SHELL_IDS], icon: 'clownfish', label: 'waterFinds' },
   { ids: INSECT_IDS, icon: 'monarch', label: 'insectFinds' },
+  { ids: [...GEM_IDS, ...FOSSIL_IDS], icon: 'amethyst', label: 'rockFinds' },
 ];
 
 /** The album of the museum: what is still missing, what can be given, and what is on show. */
@@ -80,7 +81,8 @@ export class MuseumScreen implements Screen {
   handle(input: MenuInput): 'stay' | 'close' {
     if (this.leaving || input.pressed.has('hop')) return 'close';
     this.grid.move(input.dx, input.dz);
-    if (input.pressed.has('next') || input.pressed.has('prev')) this.page = (this.page + 1) % PAGES.length;
+    if (input.pressed.has('next')) this.page = (this.page + 1) % PAGES.length;
+    if (input.pressed.has('prev')) this.page = (this.page + PAGES.length - 1) % PAGES.length;
     if (input.pressed.has('do')) this.choose(this.grid.current!.id);
     if (!this.leaving) this.refresh();
     return this.leaving ? 'close' : 'stay';

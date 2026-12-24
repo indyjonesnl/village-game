@@ -205,25 +205,31 @@ export class CatalogScreen extends DecoScreen {
   }
 }
 
-/** With more kinds than this, the box has a page for the house and one for the garden. */
+/** With more kinds than this, the box has pages. */
 const ONE_PAGE = 14;
+const BOX_PAGES = ['garden', 'special', 'home'] as const;
+type BoxPage = (typeof BOX_PAGES)[number];
+/** Special pieces are presents, or come from the workshop. */
+const pageOf = (kind: DecoKind): BoxPage => (DECORATIONS[kind].home ? 'home' : DECORATIONS[kind].price > 0 ? 'garden' : 'special');
+const PAGE_BUTTONS = { garden: { icon: 'smallTree', label: TEXT.forGarden }, special: { icon: 'present', label: TEXT.specialPieces }, home: { icon: 'home', label: TEXT.forHome } } as const;
 
 /** What the children have: choose a piece to put down. */
 export class DecoBoxScreen extends DecoScreen {
   private readonly cosy: HTMLElement;
-  private home: boolean;
+  private page: BoxPage;
+  private next: BoxPage = 'garden';
 
   constructor(world: () => World, send: Send, slot: Slot, backButton: () => string = () => '') {
     const cosy = el('div', 'cosy');
     super('deco-box', 4, [picture(icon('decoBox')), cosy], world, send, slot, backButton);
     this.cosy = cosy;
-    this.home = isIndoors(playerAt(world(), slot)?.x ?? 0);
+    this.page = isIndoors(playerAt(world(), slot)?.x ?? 0) ? 'home' : 'garden';
     this.refresh();
   }
 
   protected state() {
     const { decoBox, cosy } = this.world();
-    return [decoBox, cosy.length, this.home];
+    return [decoBox, cosy.length, this.page];
   }
 
   protected show(): void {
@@ -232,12 +238,14 @@ export class DecoBoxScreen extends DecoScreen {
     this.cosy.replaceChildren(picture(icon('heart')), el('span', 'number', next ? `${cosy.length}/${next.hearts}` : String(cosy.length)), ...(next ? [picture(icon('present'))] : []));
     const all = DECO_KINDS.filter((kind) => decoBox[kind] > 0);
     const paged = all.length > ONE_PAGE;
-    const owned = paged ? all.filter((kind) => !!DECORATIONS[kind].home === this.home) : all;
+    const pages = BOX_PAGES.filter((page) => page === this.page || all.some((kind) => pageOf(kind) === page));
+    this.next = pages[(pages.indexOf(this.page) + 1) % pages.length]!;
+    const owned = paged ? all.filter((kind) => pageOf(kind) === this.page) : all;
     this.el.classList.toggle('compact', paged);
     this.grid.columns = paged ? 6 : 4;
     this.grid.setItems([
       ...owned.map((kind): MenuItem => ({ id: kind, icon: kind, label: TEXT[kind], enabled: true, extra: el('div', 'facts', stock(decoBox[kind])) })),
-      ...(paged ? [{ id: 'page', icon: this.home ? ('smallTree' as const) : ('home' as const), label: this.home ? TEXT.forGarden : TEXT.forHome, enabled: true }] : []),
+      ...(paged && this.next !== this.page ? [{ id: 'page', ...PAGE_BUTTONS[this.next], enabled: true }] : []),
       backItem(this.backButton()),
     ]);
     if (all.length === 0) this.grid.el.prepend(el('div', 'empty', picture(icon('decoCart')), el('span', 'label', TEXT.emptyBox)));
@@ -245,7 +253,7 @@ export class DecoBoxScreen extends DecoScreen {
 
   protected choose(id: string): void {
     if (id === 'page') {
-      this.home = !this.home;
+      this.page = this.next;
       return;
     }
     this.send({ type: 'chooseDeco', slot: this.slot, kind: id as DecoKind });

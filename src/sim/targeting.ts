@@ -1,10 +1,11 @@
 import { DECORATIONS } from '../data/decorations';
 import { BEACH_GATE } from '../data/beach';
 import { FOREST_GATE, LOG_TREES } from '../data/forest';
+import { CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
 import { CROP_IDS } from '../data/crops';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
-import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, MUSEUM, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, MUSEUM, PLACES, type Point, SHOP, tileCenter, WORKSHOP } from '../data/layout';
 import { beachOpen, museumOpen, waterAhead } from './beach';
 import { anythingToSell, bakeryOpen, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
@@ -14,16 +15,21 @@ import { forestOpen } from './forest';
 import { canPlantFlower, flowerShopOpen } from './flowers';
 import { flowerAt } from './ground';
 import { roomOpen, wallBetween } from './house';
+import { cartRuns, hallOpen, mountainOpen } from './mountains';
 import { playerAt } from './players';
 import { schoolOpen } from './school';
+import { workshopOpen } from './workshop';
 import type { DecoKind, FriendId, Player, Slot, World } from './types';
 
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
   | { kind: 'catalog'; room: number }
-  | { kind: 'gate'; to: 'beach' | 'forest' | 'village' }
+  | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'village' }
+  /** A rock that still glitters, and the mine cart in a hall. */
+  | { kind: 'rock'; index: number }
+  | { kind: 'mineCart'; hall: number }
   /** A tree with a log in it, and an insect for whoever holds the net. */
   | { kind: 'tree'; index: number }
   | { kind: 'insect'; id: number }
@@ -52,7 +58,7 @@ const FOLLOWER_REACH = 3.2;
 function tileAction(world: World, player: Player, index: number): TileAction | null {
   const tile = world.tiles[index]!;
   if (tile.sprinkler) return 'pickSprinkler';
-  if (!tile.crop) return player.held === 'sprinkler' ? 'placeSprinkler' : CROP_IDS.some((id) => id === player.held) ? 'plant' : null;
+  if (!tile.crop) return player.held === 'sprinkler' || player.held === 'bigSprinkler' ? 'placeSprinkler' : CROP_IDS.some((id) => id === player.held) ? 'plant' : null;
   if (isRipe(tile.crop)) return 'harvest';
   return canWater(world, index) ? 'water' : null;
 }
@@ -89,6 +95,7 @@ export function findTarget(world: World, slot: Slot): Target {
   if (museumOpen(world)) consider({ kind: 'museum' }, { x: Math.max(MUSEUM.x - 2, Math.min(player.x, MUSEUM.x + 2)), z: PLACES.museum.z });
   if (flowerShopOpen(world)) consider({ kind: 'flowerShop' }, { x: Math.max(FLOWER_SHOP.x - 2, Math.min(player.x, FLOWER_SHOP.x + 2)), z: PLACES.flowerShop.z });
   if (schoolOpen(world)) consider({ kind: 'school' }, PLACES.school);
+  if (workshopOpen(world)) consider({ kind: 'workshop' }, { x: Math.max(WORKSHOP.x - 2, Math.min(player.x, WORKSHOP.x + 2)), z: PLACES.workshop.z });
   if (beachOpen(world)) {
     consider({ kind: 'gate', to: 'beach' }, PLACES.beachGate);
     consider({ kind: 'gate', to: 'village' }, BEACH_GATE);
@@ -97,6 +104,14 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'gate', to: 'forest' }, PLACES.forestGate);
     consider({ kind: 'gate', to: 'village' }, FOREST_GATE);
   }
+  if (mountainOpen(world)) {
+    consider({ kind: 'gate', to: 'mountains' }, PLACES.mountainGate);
+    consider({ kind: 'gate', to: 'village' }, MOUNTAIN_GATE);
+    consider({ kind: 'gate', to: 'cave' }, CAVE_MOUTH);
+    consider({ kind: 'gate', to: 'mountains' }, CAVE_EXIT);
+  }
+  if (cartRuns(world)) CARTS.forEach((cart, hall) => hallOpen(world, hall) && consider({ kind: 'mineCart', hall }, cart, 0, 0.3));
+  world.rocks.forEach((taps, index) => taps > 0 && consider({ kind: 'rock', index }, ORES[index]!, 0, 0.5));
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
   for (const kind of ['decoCart', 'bed', 'wardrobe', 'homeDoor'] as const) consider({ kind }, PLACES[kind]);

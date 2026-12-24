@@ -44,6 +44,10 @@ export const SOUNDS = {
   swish: [{ wave: 'noise', from: 900, to: 2600, at: 0, length: 0.18, gain: 0.25 }],
   knock: [{ wave: 'triangle', from: 260, to: 150, at: 0, length: 0.09, gain: 0.6 }],
   log: [{ wave: 'noise', from: 2200, to: 1200, at: 0, length: 0.3, gain: 0.2 }, { wave: 'triangle', from: 220, to: 110, at: 0.25, length: 0.16, gain: 0.7 }],
+  tink: [{ wave: 'square', from: 1700, to: 1500, at: 0, length: 0.05, gain: 0.12 }, { wave: 'sine', from: 2300, at: 0.02, length: 0.16, gain: 0.18 }],
+  crack: [{ wave: 'noise', from: 1400, to: 400, at: 0, length: 0.3, gain: 0.35 }, ...tune('sine', [1319, 1760], 0.12, 0.2, 0.25)],
+  rails: [{ wave: 'noise', from: 500, to: 900, at: 0, length: 0.9, gain: 0.25 }, ...tune('triangle', [150, 150, 150, 150], 0.2, 0.07, 0.4)],
+  hammer: [...tune('square', [880, 880, 1175], 0.18, 0.06, 0.14), ...tune('triangle', [784, 1047], 0.13, 0.3, 0.3).map((note) => ({ ...note, at: note.at + 0.55 }))],
   right: tune('triangle', [659, 988], 0.09, 0.2, 0.3),
   oops: [{ wave: 'sine', from: 330, to: 250, at: 0, length: 0.18, gain: 0.3 }],
   card: [{ wave: 'noise', from: 2600, to: 1400, at: 0, length: 0.07, gain: 0.2 }],
@@ -98,6 +102,10 @@ export function soundFor(event: GameEvent): SoundName {
     case 'netMissed': return 'swish';
     case 'knocked': return event.log ? 'log' : 'knock';
     case 'foraged': return 'harvest';
+    case 'mined': return event.stone ? 'crack' : 'tink';
+    case 'rode': return 'rails';
+    case 'crafted': return 'hammer';
+    case 'cartCame': return event.crops > 0 ? 'harvest' : 'oops';
     case 'donated': return 'idea';
     case 'flowerBought': return 'buy';
     case 'flowerReturned': return 'back';

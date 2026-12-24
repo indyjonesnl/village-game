@@ -62,6 +62,7 @@ export function collectForage(world: World): (Forage & { slot: Slot })[] {
 export function knock(world: World, tree: number): boolean {
   if (!world.logs[tree] || --world.logs[tree]! > 0) return false;
   world.basket.wood.normal++;
+  world.deeds.materials++;
   return true;
 }
 

@@ -9,7 +9,11 @@ import { backItem, MenuGrid, type MenuInput, type Screen } from './menu';
 
 /** The tree grows upwards: first ideas at the bottom. */
 const PLACES: Record<IdeaId, { x: number; y: number }> = {
+  ancientHall: { x: 0, y: 0 },
+  crystalHall: { x: 1, y: 0 },
   watermelon: { x: 2, y: 0 },
+  workshop: { x: 3, y: 0 },
+  mountainPath: { x: 4, y: 0 },
   school: { x: 5, y: 0 },
   museum: { x: 0, y: 1 },
   tomato: { x: 1, y: 1 },
@@ -30,7 +34,7 @@ const PLACES: Record<IdeaId, { x: number; y: number }> = {
   rightRoom: { x: 5, y: 3 },
 };
 const BACK_PLACE = { x: 3, y: 3 };
-const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin', hearts: 'talk', cosy: 'decoBox', finds: 'scallop' };
+const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin', hearts: 'talk', cosy: 'decoBox', finds: 'scallop', insects: 'monarch', materials: 'materials' };
 
 export class IdeaTreeScreen implements Screen {
   readonly el: HTMLElement;
@@ -89,6 +93,8 @@ export class IdeaTreeScreen implements Screen {
       ...(idea.deed.startsWith('harvest') ? [el('span', 'label', TEXT.pickedSoFar)] : []),
       ...(idea.deed === 'hearts' ? [el('span', 'label', TEXT.heartsFromFriends)] : []),
       ...(idea.deed === 'cosy' ? [el('span', 'label', TEXT.heartsFromDeco)] : []),
+      ...(idea.deed === 'insects' ? [el('span', 'label', TEXT.differentInsects)] : []),
+      ...(idea.deed === 'materials' ? [el('span', 'label', TEXT.collected)] : []),
       ...(idea.deed === 'finds' ? [el('span', 'label', TEXT.differentFinds)] : []),
     );
   }

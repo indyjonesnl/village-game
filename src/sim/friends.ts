@@ -1,7 +1,7 @@
 import { BAKE_IDS, RECIPES } from '../data/bakery';
 import { CROP_IDS, GOLDEN_FACTOR } from '../data/crops';
 import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
-import { FRIEND_IDS, HEART_POINTS, HELP_HEARTS, isFavourite, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
+import { FRIEND_IDS, HEART_POINTS, HELP_HEARTS, isFavourite, MATERIALS_GIVEN, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
 import { addFind, randomShell } from './beach';
 import { FORAGE_IDS } from '../data/forest';
 import { forestOpen } from './forest';
@@ -14,7 +14,7 @@ import { nextRandom } from './rng';
 import type { DecoKind, FriendId, PaidSeed, ProductId, ShellId, World } from './types';
 
 /** Pictures of what friends did this morning. */
-export type Help = PaidSeed | 'can' | 'basket' | 'coin' | 'chicken' | 'bread' | 'redFlower' | ShellId | DecoKind;
+export type Help = PaidSeed | 'can' | 'basket' | 'coin' | 'chicken' | 'bread' | 'redFlower' | 'wood' | ShellId | DecoKind;
 
 export const heartsOf = (world: World, id: FriendId): number => Math.floor(world.friends[id].points / HEART_POINTS);
 
@@ -127,6 +127,15 @@ export function friendsMorning(world: World): Help[] {
   if (helps(world, 'newcomer', 0) && world.animals.length > 0) {
     for (const animal of world.animals) animal.fed = 1;
     done.push('chicken');
+  }
+  if (world.animals.length > 0 && world.decorations.some((d) => d.kind === 'feeder')) {
+    for (const animal of world.animals) animal.fed = 2;
+    done.push('feeder');
+  }
+  if (helps(world, 'smith', 0)) {
+    // A present, so it does not count as collected by hand.
+    for (const id of ['wood', 'stone'] as const) world.basket[id].normal += MATERIALS_GIVEN[helps(world, 'smith', 1) ? 1 : 0];
+    done.push('wood');
   }
   if (helps(world, 'baker', 0)) {
     world.basket.bread.normal++;

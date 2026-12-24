@@ -2,6 +2,7 @@ import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
+import { CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
 import { FOREST_GATE, LOG_TREES } from '../data/forest';
 import { BEACH_GATE } from '../data/beach';
 import { PLACES, tileCenter } from '../data/layout';
@@ -10,7 +11,7 @@ import type { SaveStatus } from '../save/session';
 import { inBasket } from '../sim/bakery';
 import { stockOf } from '../sim/economy';
 import { heldChoices, playerAt } from '../sim/players';
-import { isForest } from '../sim/regions';
+import { regionOf } from '../sim/regions';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
 import type { FlowerId, Player, Slot, World } from '../sim/types';
@@ -20,7 +21,7 @@ import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, museum: 2.5, flowerShop: 2.3, school: 2.4, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, museum: 2.5, flowerShop: 2.3, school: 2.4, workshop: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
 export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -40,7 +41,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'tile': {
       const { x, z } = tileCenter(world.tiles[target.index]!);
       const held = playerAt(world, slot)!.held;
-      const icons = { plant: held as IconName, water: 'can', harvest: 'basket', placeSprinkler: 'sprinkler', pickSprinkler: 'hand' } as const;
+      const icons = { plant: held as IconName, water: 'can', harvest: 'basket', placeSprinkler: held as IconName, pickSprinkler: 'hand' } as const;
       return { icon: icons[target.action], x, y: 1.35, z };
     }
     case 'villager': {
@@ -54,7 +55,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'deco': {
       const { gx: x, gz: z } = world.decorations.find((d) => d.id === target.id)!;
       const { kind, off } = world.decorations.find((d) => d.id === target.id)!;
-      const uses = { switch: off ? 'sun' : 'moon', play: 'music', hug: 'heart', sleep: 'bed' } as const;
+      const uses = { switch: off ? 'sun' : 'moon', play: 'music', hug: 'heart', sleep: 'bed', collect: 'basket' } as const;
       const { use } = DECORATIONS[kind];
       if (target.action === 'use' || target.action === 'sleep') return { icon: kind === 'musicPlayer' ? 'music' : uses[use!], x, y: 1.9, z };
       return { icon: target.action === 'sit' ? 'sit' : 'hand', x, y: 1.6, z };
@@ -74,9 +75,22 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
     case 'doormat':
       return { icon: 'leave', ...DOORMAT, y: 0.7 };
-    case 'gate':
-      if (target.to === 'village') return { icon: 'home', ...(isForest(playerAt(world, slot)!.x) ? FOREST_GATE : BEACH_GATE), y: 1.9 };
-      return target.to === 'beach' ? { icon: 'beachPath', ...PLACES.beachGate, y: 1.9 } : { icon: 'forestPath', ...PLACES.forestGate, y: 1.9 };
+    case 'gate': {
+      const from = regionOf(playerAt(world, slot)!.x);
+      const home = from === 'forest' ? FOREST_GATE : from === 'mountains' ? MOUNTAIN_GATE : BEACH_GATE;
+      const gates = {
+        village: { icon: 'home', ...home },
+        beach: { icon: 'beachPath', ...PLACES.beachGate },
+        forest: { icon: 'forestPath', ...PLACES.forestGate },
+        mountains: { icon: 'mountainPath', ...(from === 'cave' ? CAVE_EXIT : PLACES.mountainGate) },
+        cave: { icon: 'cave', ...CAVE_MOUTH },
+      } as const;
+      return { ...gates[target.to], y: 1.9 };
+    }
+    case 'rock':
+      return { icon: 'pickaxe', ...ORES[target.index]!, y: 1.7 };
+    case 'mineCart':
+      return { icon: 'mineCart', ...CARTS[target.hall]!, y: 1.8 };
     case 'tree':
       return { icon: 'wood', ...LOG_TREES[target.index]!, y: 2.3 };
     case 'insect': {
@@ -90,7 +104,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'bakery':
       return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...PLACES.bakery, y: PLACE_HEIGHT.bakery };
     default: {
-      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', museum: 'museum', flowerShop: 'flowerShop', school: 'school', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
+      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', museum: 'museum', flowerShop: 'flowerShop', school: 'school', workshop: 'workshop', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }
@@ -98,7 +112,8 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
 
 function countInHand(world: World, player: Player): string {
   if (player.held === 'carrot') return '∞';
-  if (player.held === 'rod' || player.held === 'net' || player.held === 'trowel') return '';
+  if (player.held === 'rod' || player.held === 'net' || player.held === 'pickaxe' || player.held === 'trowel') return '';
+  if (player.held === 'bigSprinkler') return String(world.bigSprinklers);
   const flower = FLOWER_IDS.find((id) => id === player.held);
   if (flower) return String(world.flowerSeeds[flower]);
   if (player.held !== 'decoBox') return String(stockOf(world, player.held as Parameters<typeof stockOf>[1]));

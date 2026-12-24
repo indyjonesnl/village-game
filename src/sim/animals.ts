@@ -1,6 +1,7 @@
 import { ANIMAL_COLORS, ANIMAL_NAMES, ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } from '../data/animals';
 import { BEACH_ENTRANCE } from '../data/beach';
 import { FOREST_ENTRANCE } from '../data/forest';
+import { CAVE_ENTRANCE, MOUNTAIN_ENTRANCE } from '../data/mountains';
 import { type Point, TILE, tileCenter } from '../data/layout';
 import { storeOpen } from './economy';
 import { solidAt } from './ground';
@@ -40,7 +41,7 @@ function freeNear(world: World, x: number, z: number): Point {
       const at = { x: x + Math.sin((i * Math.PI) / 8) * r, z: z + Math.cos((i * Math.PI) / 8) * r };
       if (animalFree(world, at.x, at.z)) return at;
     }
-  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, village: { x: 0, z: 20 } }[regionOf(x)];
+  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, mountains: MOUNTAIN_ENTRANCE, cave: CAVE_ENTRANCE, village: { x: 0, z: 20 } }[regionOf(x)];
 }
 
 function settle(world: World, a: Animal, near: Point): void {
