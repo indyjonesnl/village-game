@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import { PLACES } from '../data/layout';
+import { BOUND, PLACES } from '../data/layout';
 import { isFree } from './movement';
 import { step } from './step';
 import { testAvatar } from './testing';
 import { DAY } from './time';
-import { hintFor, moveVillagers } from './villagers';
+import { hintFor, moveVillagers, welcome } from './villagers';
 import { createWorld } from './world';
 
 test('hints follow their order of importance', () => {
@@ -62,4 +62,16 @@ test('a villager stops and looks at a child who comes close', () => {
   expect(v.x).toBeCloseTo(6);
   expect(v.facing).toBeCloseTo(Math.PI / 2);
   expect(PLACES.shop.x).toBe(6);
+});
+
+test('at every welcome all guests stand inside the village, clear of everything and of each other', () => {
+  const world = createWorld(1);
+  for (const id of ['newcomer', 'baker', 'curator', 'florist', 'teacher'] as const) {
+    welcome(world, id);
+    for (const v of world.villagers) {
+      expect(Math.max(Math.abs(v.x), Math.abs(v.z)), `${v.id} for ${id}`).toBeLessThan(BOUND);
+      if (v.id !== id) expect(isFree(v.x, v.z, 0.3), `${v.id} for ${id}`).toBe(true);
+      expect(world.villagers.every((o) => o === v || Math.hypot(o.x - v.x, o.z - v.z) > 0.9)).toBe(true);
+    }
+  }
 });

@@ -204,11 +204,15 @@ const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PL
 export function welcome(world: World, id: keyof typeof NEW_HOME): void {
   const { at: { x, z }, spot } = NEW_HOME[id];
   world.villagers.push({ id, x, z, facing: 0, spot, waitTicks: 0, seat: null, chat: 0, guest: 0 });
-  world.villagers.forEach((villager, i) => {
+  // Rows of places in front of the door, from the middle outwards.
+  const places = [1.8, 3.2, 4.6]
+    .flatMap((ahead) => [0, -1, 1, -2, 2, -3, 3, -4, 4].map((side) => ({ x: x + side * 1.5, z: z + ahead })))
+    .filter((place) => isFree(place.x, place.z, 0.35));
+  world.villagers.forEach((villager) => {
     if (villager.guest > 0) return;
     villager.waitTicks = PARTY_TICKS;
     if (villager.id === id) return;
-    const side = (i - 1) * 1.5;
-    Object.assign(villager, { x: x + side, z: z + 1.8, spot, seat: null, guest: 0, facing: Math.atan2(-side, -1.8) });
+    const place = places.shift();
+    if (place) Object.assign(villager, { ...place, spot, seat: null, guest: 0, facing: Math.atan2(x - place.x, z - place.z) });
   });
 }

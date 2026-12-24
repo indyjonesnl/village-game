@@ -10,6 +10,8 @@ import { MenuGrid, type MenuItem } from './menu';
 export interface Lesson {
   readonly el: HTMLElement;
   readonly grid: MenuGrid;
+  /** Everything has been answered; only the last cheer is still going on. */
+  readonly solved: boolean;
   readonly done: boolean;
   readonly mistakes: number;
   choose(id: string): void;
@@ -44,6 +46,10 @@ class QuestionLesson<Option> implements Lesson {
   ) {
     this.el = el('div', `lesson ${className}`, this.progress, this.show, this.grid.el);
     this.ask();
+  }
+
+  get solved(): boolean {
+    return this.done || (this.wait > 0 && this.index === this.questions.length - 1);
   }
 
   private ask(): void {
@@ -114,8 +120,12 @@ export class PairsGame implements Lesson {
     this.draw();
   }
 
+  get solved(): boolean {
+    return this.found.size === this.cards.length;
+  }
+
   get done(): boolean {
-    return this.found.size === this.cards.length && this.wait <= 0;
+    return this.solved && this.wait <= 0;
   }
 
   /** Nobody can know where the cards are, so only many misses count. */
@@ -199,6 +209,10 @@ export class TuneGame implements Lesson {
     this.el.classList.add('listening');
   }
 
+  get solved(): boolean {
+    return this.done || (this.between && this.round === this.tunes.length - 1);
+  }
+
   private ring(bell: number): void {
     this.play(`bell${bell}` as SoundName);
     for (const other of BELLS) this.grid.button(`b${other}`)!.classList.remove('lit');
@@ -218,6 +232,8 @@ export class TuneGame implements Lesson {
   }
 
   choose(id: string): void {
+    // The example has been heard completely, so a quick child need not wait for the last bell to fade.
+    if (this.listening && this.example === this.tunes[this.round]!.length) this.startAnswering();
     if (this.listening || this.between) return;
     if (id === 'listen') return this.listen(0.3);
     const bell = Number(id.slice(1));
@@ -225,8 +241,10 @@ export class TuneGame implements Lesson {
     this.ring(bell);
     if (bell !== tune[this.answered]) {
       this.mistakes++;
-      this.wrong++;
       animate(this.el, 'wobble');
+      // The right bell glows already: just try again from here.
+      if (this.wrong >= HELP_AFTER) return;
+      this.wrong++;
       return this.listen(1.1);
     }
     if (++this.answered === tune.length) {
@@ -254,6 +272,10 @@ export class TuneGame implements Lesson {
       this.wait = RING;
       return;
     }
+    this.startAnswering();
+  }
+
+  private startAnswering(): void {
     this.listening = false;
     this.el.classList.remove('listening');
     this.glow();

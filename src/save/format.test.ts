@@ -79,6 +79,14 @@ test.each([['bigField'], ['bigField', 'wideField'], ['bigField', 'wideField', 'h
   expect(readSave(file).world.tiles).toEqual(file.world.tiles);
 });
 
+test('a kind of flower that did not exist yet simply has none', () => {
+  const file = makeFile();
+  file.world.picked.redFlower = 3;
+  for (const box of [file.world.picked, file.world.flowerSeeds]) delete (box as Partial<typeof box>).rainbowFlower;
+  const { picked, flowerSeeds } = readSave(file).world;
+  expect([picked.redFlower, picked.rainbowFlower, flowerSeeds.rainbowFlower]).toEqual([3, 0, 0]);
+});
+
 test('after shorter growing times an old village still opens', () => {
   const file = makeFile();
   file.world.tiles[0] = { ...file.world.tiles[0]!, wetTicks: 999_999, crop: { id: 'carrot', growth: 999_999, wetGrowth: 999_999 } };

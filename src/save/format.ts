@@ -108,8 +108,7 @@ function addNewThings(world: Dict) {
   deeds.cosy = list(world.cosy).length;
   deeds.finds = list(world.found).length;
   world.home ??= newHome();
-  world.flowerSeeds ??= noFlowers();
-  world.picked ??= noFlowers();
+  for (const key of ['flowerSeeds', 'picked']) world[key] = { ...noFlowers(), ...dict(world[key] ?? {}) };
   world.school ??= newSchool();
   const friends = dict((world.friends ??= {}));
   for (const id of FRIEND_IDS) friends[id] ??= newFriend();

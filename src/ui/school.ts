@@ -26,6 +26,7 @@ export class SchoolScreen implements Screen {
   private readonly body = el('div', 'class');
   private lesson: { id: LessonId; game: Lesson } | null = null;
   private leaving = false;
+  private shownStars = 0;
 
   constructor(
     private readonly world: () => World,
@@ -43,10 +44,15 @@ export class SchoolScreen implements Screen {
 
   private showList(): void {
     this.lesson = null;
+    this.showStars();
+    this.body.replaceChildren(this.grid.el);
+  }
+
+  private showStars(): void {
     const { stars } = this.world().school;
+    this.shownStars = stars;
     const next = SCHOOL_PRESENTS.find((present) => present.stars > stars);
     this.stars.replaceChildren(picture(icon('star')), el('span', 'number', next ? `${stars}/${next.stars}` : String(stars)), ...(next ? [picture(icon('present'))] : []));
-    this.body.replaceChildren(this.grid.el);
   }
 
   private start(id: LessonId): void {
@@ -65,26 +71,39 @@ export class SchoolScreen implements Screen {
   }
 
   private choose(id: string): void {
-    if (this.lesson) return id === 'back' ? this.showList() : this.lesson.game.choose(id);
+    if (this.lesson) return id === 'back' ? this.endLesson() : this.lesson.game.choose(id);
     if (id === 'back') this.leaving = true;
     else this.start(id as LessonId);
   }
 
-  refresh(seconds = 0): void {
-    if (!this.lesson) return;
-    const { id, game } = this.lesson;
-    game.tick(seconds);
-    if (!game.done) return;
-    this.send({ type: 'lesson', slot: this.slot, game: id, mistakes: game.mistakes });
+  /** Back to the list. A game with every answer given counts, also when the child does not wait for the end. */
+  private endLesson(): void {
+    this.dispose();
     this.showList();
-    animate(this.stars, 'pop');
+  }
+
+  dispose(): void {
+    const { lesson } = this;
+    this.lesson = null;
+    if (lesson?.game.solved) this.send({ type: 'lesson', slot: this.slot, game: lesson.id, mistakes: lesson.game.mistakes });
+  }
+
+  refresh(seconds = 0): void {
+    // The village hears of a finished game a moment later.
+    if (this.world().school.stars !== this.shownStars) {
+      this.showStars();
+      animate(this.stars, 'pop');
+    }
+    if (!this.lesson) return;
+    this.lesson.game.tick(seconds);
+    if (this.lesson.game.done) this.endLesson();
   }
 
   handle(input: MenuInput): 'stay' | 'close' {
     if (this.leaving) return 'close';
     if (input.pressed.has('hop')) {
       if (!this.lesson) return 'close';
-      this.showList();
+      this.endLesson();
       return 'stay';
     }
     const grid = this.lesson?.game.grid ?? this.grid;

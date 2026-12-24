@@ -5,7 +5,7 @@ import { readSave } from '../save/format';
 import { canDecorate } from './decorations';
 import { sellPrice } from './economy';
 import { canFence } from './fences';
-import { canPlantFlower, flowersMorning } from './flowers';
+import { bouquetFlowers, canPlantFlower, flowersMorning } from './flowers';
 import { giveGift } from './friends';
 import { heldChoices } from './players';
 import { nextRandom } from './rng';
@@ -102,6 +102,21 @@ test('the trowel moves flowers, also the colours that are not for sale', () => {
   lookAt(w, 2, 19);
   act(w);
   expect(w.flowers).toMatchObject([{ kind: 'orangeFlower', gx: 2, gz: 19 }]);
+});
+
+test('taking up a flower in bloom also picks it', () => {
+  const { w, p } = village();
+  w.flowers = [grown('rainbowFlower', 0, 18)];
+  p.held = 'trowel';
+  lookAt(w, 0, 18);
+  act(w);
+  expect([w.flowers.length, w.flowerSeeds.rainbowFlower, w.picked.rainbowFlower]).toEqual([0, 1, 1]);
+});
+
+test('a simple bouquet never uses the precious rainbow flowers', () => {
+  const { w } = village();
+  w.picked.rainbowFlower = 5;
+  expect(bouquetFlowers(w, 'bouquet')).toBeNull();
 });
 
 test('flowers keep off paths, the field and the beach, and share their place with nothing', () => {

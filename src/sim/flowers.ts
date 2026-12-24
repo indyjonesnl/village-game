@@ -31,10 +31,11 @@ export function plantFlower(world: World, kind: FlowerId, cell: Cell): boolean {
   return true;
 }
 
-/** Out of the ground and into the hand, to stand somewhere else. */
+/** Out of the ground and into the hand, to stand somewhere else. What bloomed on it is picked. */
 export function takeFlower(world: World, player: Player, flower: Flower): void {
   world.flowers = world.flowers.filter((f) => f !== flower);
   world.flowerSeeds[flower.kind]++;
+  if (flower.bloom) world.picked[flower.kind]++;
   player.held = flower.kind;
 }
 
@@ -138,9 +139,10 @@ export function sellFlowers(world: World, kind: FlowerId | 'all'): number {
   return earned;
 }
 
-/** The plainest flowers that make this bouquet, or null when there are too few. */
+/** The plainest flowers that make this bouquet, or null when there are too few. A simple one is not worth a rainbow flower. */
 export function bouquetFlowers(world: World, id: BouquetId): FlowerId[] | null {
-  const flowers = FLOWER_IDS.flatMap((kind) => Array.from({ length: id === 'fineBouquet' ? Math.min(1, world.picked[kind]) : Math.min(BOUQUET_SIZE, world.picked[kind]) }, () => kind));
+  const most = (kind: FlowerId) => (id === 'fineBouquet' ? 1 : kind === 'rainbowFlower' ? 0 : BOUQUET_SIZE);
+  const flowers = FLOWER_IDS.flatMap((kind) => Array.from({ length: Math.min(most(kind), world.picked[kind]) }, () => kind));
   return flowers.length < BOUQUET_SIZE ? null : flowers.slice(0, BOUQUET_SIZE);
 }
 

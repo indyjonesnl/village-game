@@ -22,7 +22,7 @@ import { AnimalStoreScreen } from './animalStore';
 import { FIND_IDS } from '../data/finds';
 import { PRODUCT_IDS } from '../sim/economy';
 import { FlowerShopScreen } from './flowerShop';
-import { PairsGame } from './lessons';
+import { PairsGame, TuneGame } from './lessons';
 import { MuseumScreen } from './museum';
 import { SchoolScreen } from './school';
 import { SellScreen } from './sell';
@@ -415,6 +415,61 @@ test('pairs: two alike stay open, others turn back, and a partner glows after tw
     wait(1.6);
   }
   expect(world.school.stars).toBe(1);
+});
+
+test('school: the star shows at once, also when the village hears of it a moment later', () => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.villagers.push({ ...world.villagers[0]!, id: 'teacher' });
+  const screen = new SchoolScreen(() => world, () => {}, 0);
+  world.school.stars = 1;
+  screen.refresh(0.05);
+  expect(screen.el.querySelector('.detail')!.textContent).toBe('1/5');
+});
+
+test('school: leaving after the last right answer still gives the star, once', () => {
+  for (const leave of ['back', 'dispose'] as const) {
+    const { world, screen, wait } = school();
+    choose(screen, 'next');
+    for (let question = 0; question < 4; question++) {
+      if (question > 0) wait(1.2);
+      for (const id of ['o0', 'o1']) choose(screen, id);
+    }
+    if (leave === 'back') choose(screen, 'back');
+    screen.dispose();
+    wait(1.2);
+    expect(world.school.stars).toBe(1);
+  }
+});
+
+function tune(notes: number[]) {
+  const heard: string[] = [];
+  const game = new TuneGame([notes], (name) => heard.push(name), items(1)[0]!);
+  const until = (count: number) => {
+    for (let i = 0; i < 200 && heard.length < count; i++) game.tick(0.05);
+  };
+  return { game, heard, until, wait: () => { for (let i = 0; i < 200; i++) game.tick(0.05); } };
+}
+
+test('tune: a quick child may start right after the last bell', () => {
+  const { game, until, wait } = tune([0, 1]);
+  until(2);
+  game.choose('b0');
+  game.choose('b1');
+  wait();
+  expect([game.done, game.mistakes]).toEqual([true, 0]);
+});
+
+test('tune: once a bell glows, a wrong one no longer starts it all over', () => {
+  const { game, wait } = tune([0, 1, 2]);
+  wait();
+  for (let i = 0; i < 2; i++) {
+    game.choose('b3');
+    wait();
+  }
+  for (const bell of ['b0', 'b3', 'b1', 'b3', 'b3', 'b2']) game.choose(bell);
+  wait();
+  expect(game.done).toBe(true);
 });
 
 test('pairs: after two misses in a row the partner of an open card glows', () => {
