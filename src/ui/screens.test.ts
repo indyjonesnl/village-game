@@ -11,6 +11,7 @@ import type { Avatar } from '../sim/types';
 import { createWorld } from '../sim/world';
 import { CharacterScreen } from './characters';
 import { ControlsScreen } from './controls';
+import { Hud } from './hud';
 import { IdeaTreeScreen } from './ideaTree';
 import { MenuGrid, type MenuInput, type MenuItem, StickSteps } from './menu';
 import { PauseScreen } from './pause';
@@ -74,6 +75,32 @@ test('a held stick repeats after a pause, a tilted one does not wander', () => {
   expect(read(0)).toBe(0);
   expect(read(1)).toBe(1);
   expect(read(0.3)).toBe(0);
+});
+
+test('shop: seeds in season carry the picture of the season', () => {
+  const world = createWorld(1);
+  world.ideas = ['sunflower', 'strawberry', 'sprinkler'];
+  const marked = () => {
+    const shop = new ShopScreen(() => world, () => {}, 0);
+    return [...shop.el.querySelectorAll<HTMLElement>('.item')].filter((item) => item.querySelector('.in-season')).map((item) => item.dataset.id);
+  };
+  expect(marked()).toEqual(['strawberry']);
+  world.calendar = 5;
+  expect(marked()).toEqual(['sunflower']);
+});
+
+test('the season and its days are shown below the clock', () => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  const hud = new Hud(0, () => null, () => 'E');
+  const seen = () => {
+    hud.update(world, 0.016, null, false);
+    const season = hud.el.querySelector<HTMLElement>('.season')!;
+    return [season.getAttribute('aria-label'), season.querySelectorAll('.dot').length, season.querySelectorAll('.dot.past').length, season.querySelectorAll('.dot.now').length];
+  };
+  expect(seen()).toEqual([TEXT.spring, 5, 0, 1]);
+  world.calendar = 13;
+  expect(seen()).toEqual([TEXT.autumn, 5, 3, 1]);
 });
 
 test('shop: buying, giving back and wobbling when too dear', () => {

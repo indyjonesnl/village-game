@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CROP_IDS } from '../data/crops';
 import { TILE, tileCenter } from '../data/layout';
 import { canWater, isRipe, isWet, ripeAt } from '../sim/farming';
+import { inSeason } from '../sim/seasons';
 import type { CropId, World } from '../sim/types';
 import { FIELD_IDEAS, fieldFor } from '../sim/world';
 import { ball, block, cone, jewel, paint, pill, ring, Shaper, tube } from './shaper';
@@ -118,6 +119,16 @@ export function cropShape(id: CropId, stage: number): THREE.BufferGeometry {
       }
       break;
     }
+    case 'cabbage': {
+      leaves(7, 0.34 + big * 0.2, 1.15, 0, '#6fb58a', 0.8);
+      leaves(6, 0.26 + big * 0.16, 0.7, 0.04, '#8fcf8f', 0.85);
+      if (stage >= 2) {
+        const r = stage === 3 ? 0.29 : 0.15;
+        s.add('crop', ball(r, 14), '#c4e8a4', { at: [0, r * 0.95, 0], size: [1, 0.9, 1] });
+        for (let i = 0; i < 5; i++) s.add('crop', ring(r * 0.99, r * 0.045, Math.PI), '#eaf7d2', { at: [0, r * 0.95, 0], turn: [0, (i / 5) * Math.PI, 0], size: [1, 0.9, 1] });
+      }
+      break;
+    }
     case 'pumpkin':
       leaves(5, 0.4 + big * 0.15, 1.2, 0, DEEP, 0.7);
       if (stage >= 2) {
@@ -149,6 +160,8 @@ export class FieldView {
   private readonly soil: THREE.InstancedMesh;
   private readonly crops = new Map<string, THREE.InstancedMesh>();
   private readonly drops: THREE.InstancedMesh;
+  /** Twinkles beside crops that are in season. */
+  private readonly twinkles: THREE.InstancedMesh;
   private readonly sprinklers: THREE.InstancedMesh;
   private readonly bigSprinklers: THREE.InstancedMesh;
   private readonly spray: THREE.InstancedMesh;
@@ -162,6 +175,9 @@ export class FieldView {
     const drop = new Shaper<'drop'>().add('drop', ball(0.09, 10), '#38b6ff').add('drop', cone(0.078, 0.15, 10), '#38b6ff', { at: [0, 0.1, 0] });
     this.drops = instanced(drop.geometry('drop'), new THREE.MeshBasicMaterial({ vertexColors: true }), MAX_TILES);
     this.drops.castShadow = false;
+    const twinkle = new Shaper<'t'>().add('t', jewel(0.11), '#ffd84a', { size: [0.45, 1.3, 0.45] }).add('t', jewel(0.11), '#ffd84a', { size: [1.1, 0.4, 0.4] });
+    this.twinkles = instanced(twinkle.geometry('t'), new THREE.MeshBasicMaterial({ vertexColors: true }), MAX_TILES);
+    this.twinkles.castShadow = false;
     const sprinkler = new Shaper<'s'>()
       .add('s', tube(0.16, 0.2, 0.08), '#5c6b7a')
       .add('s', tube(0.04, 0.05, 0.4, 8), '#8d99ae', { at: [0, 0.22, 0] })
@@ -182,7 +198,7 @@ export class FieldView {
     spray.add('s', ring(0.01, 0.005), '#bdeafc');
     this.spray = instanced(spray.geometry('s'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8 }), MAX_TILES);
     this.spray.castShadow = false;
-    this.group.add(this.soil, ...this.crops.values(), this.drops, this.sprinklers, this.bigSprinklers, this.spray);
+    this.group.add(this.soil, ...this.crops.values(), this.drops, this.twinkles, this.sprinklers, this.bigSprinklers, this.spray);
   }
 
   private put(mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn = 0, scale = 1, stretch = 1) {
@@ -194,7 +210,7 @@ export class FieldView {
   }
 
   update(world: World, time: number): void {
-    const meshes = [this.soil, ...this.crops.values(), this.drops, this.sprinklers, this.bigSprinklers, this.spray];
+    const meshes = [this.soil, ...this.crops.values(), this.drops, this.twinkles, this.sprinklers, this.bigSprinklers, this.spray];
     for (const mesh of meshes) mesh.count = 0;
     world.tiles.forEach((tile, i) => {
       const { x, z } = tileCenter(tile);
@@ -214,6 +230,7 @@ export class FieldView {
       const wobble = ripe ? 1 + Math.sin(time * 4 + i) * 0.06 : 1;
       const within = ripe ? 1 : 0.85 + ((share * 3) % 1) * 0.25;
       this.put(this.crops.get(`${crop.id}${stage}`)!, x, 0.05, z, (i * 1.7) % 0.6, within, wobble);
+      if (inSeason(world, crop.id)) this.put(this.twinkles, x - 0.38, 0.6 + Math.sin(time * 1.6 + i * 2) * 0.12, z + 0.2, 0, 0.75 + Math.sin(time * 2.4 + i * 1.7) * 0.3);
       if (canWater(world, i)) this.put(this.drops, x + 0.4, 0.75 + Math.sin(time * 3 + i) * 0.06, z);
     });
     for (const mesh of meshes) {

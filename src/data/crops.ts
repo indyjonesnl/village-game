@@ -13,6 +13,7 @@ export const CROPS: Record<CropId, CropInfo> = {
   wheat: { seedPrice: 8, sellPrice: 18, dryHours: 18 },
   strawberry: { seedPrice: 10, sellPrice: 25, dryHours: 24 },
   tomato: { seedPrice: 15, sellPrice: 40, dryHours: 32 },
+  cabbage: { seedPrice: 18, sellPrice: 50, dryHours: 40 },
   pumpkin: { seedPrice: 20, sellPrice: 60, dryHours: 48 },
   watermelon: { seedPrice: 30, sellPrice: 90, dryHours: 60 },
   pineapple: { seedPrice: 40, sellPrice: 125, dryHours: 72 },

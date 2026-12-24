@@ -10,6 +10,8 @@ import { createWorld } from './world';
 function village(players: 1 | 2 = 1): World {
   const w = createWorld(1);
   w.villagers = [];
+  // Summer: carrots are ordinary.
+  w.calendar = 5;
   for (let slot = 0; slot < players; slot++)
     step(w, [{ type: 'join', slot: slot as Slot, avatar: testAvatar(`a${slot}`) }]);
   return w;
@@ -47,7 +49,7 @@ test('Do plants, waters and harvests in turn', () => {
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'planted', slot: 0, tiles: [5] });
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'watered', slot: 0, tiles: [5] });
   w.tiles[5]!.crop = ripeCarrot();
-  expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'harvested', slot: 0, tile: 5, crop: 'carrot', golden: false });
+  expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'harvested', slot: 0, tile: 5, crop: 'carrot', golden: false, extra: false });
 });
 
 test('both players pressing Do on one ripe crop harvests it once', () => {

@@ -3,6 +3,8 @@ import { BRIDGE, BROOK, FORAGE_IDS, FOREST_GATE, HOLLOW_LOG, LOG_TREES, MAX_FORA
 import type { ForageId, World } from '../sim/types';
 import { instanced } from './crops';
 import { type Occluder, treeShape } from './props';
+import { Wardrobe } from './seasons';
+import { seasonOf } from '../sim/seasons';
 import { ball, block, cone, dome, paint, pill, ring, Shaper, type Triple, tube } from './shaper';
 
 export const BROOK_LEVEL = 0.03;
@@ -113,6 +115,7 @@ export class ForestView {
   private readonly logs: THREE.InstancedMesh;
   private readonly forage = new Map<ForageId, THREE.InstancedMesh>();
   private readonly glitter: THREE.InstancedMesh;
+  private readonly wardrobe = new Wardrobe();
   private readonly at = new THREE.Object3D();
   private before = 0;
 
@@ -153,6 +156,7 @@ export class ForestView {
       mesh.computeBoundingSphere();
       this.group.add(mesh);
     });
+    this.wardrobe.add('plants', this.group);
     this.logs = instanced(log(), paint, LOG_TREES.length);
     this.glitter = instanced(new THREE.PlaneGeometry(0.07, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 22, false);
     this.group.add(this.logs, this.glitter);
@@ -176,6 +180,7 @@ export class ForestView {
   update(world: World, time: number): void {
     const seconds = Math.min(0.1, time - this.before);
     this.before = time;
+    this.wardrobe.wear(seasonOf(world));
     for (const mesh of [this.logs, this.glitter, ...this.forage.values()]) mesh.count = 0;
     this.trees.forEach((tree, i) => {
       const knocks = world.logs[i] ?? 0;

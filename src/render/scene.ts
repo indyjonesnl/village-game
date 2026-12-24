@@ -26,6 +26,8 @@ import { SnowView } from './snow';
 import { FishingView } from './fishing';
 import { HouseView } from './house';
 import { People } from './people';
+import { seasonOf } from '../sim/seasons';
+import { WeatherView } from './weather';
 import { graphicsCard, QUALITY, type Quality } from './quality';
 import { Props, setHidden } from './props';
 import { type View, viewports } from './views';
@@ -64,6 +66,7 @@ export class VillageScene implements DrawTarget {
   private readonly animals = new AnimalView();
   private readonly decorations = new DecorationView();
   private readonly props = new Props();
+  private readonly weather = new WeatherView();
   private readonly house = new HouseView();
   private light = { sky: new THREE.Color(), sun: 1, hemisphere: 1, color: new THREE.Color() };
   private readonly beach = new BeachView();
@@ -100,7 +103,7 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', ...HAZE.air);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.forest.group, this.mountains.slope, this.mountains.cave, this.snow.valley, this.snow.hill, this.island.island, this.island.reef, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.weather.group, this.house.group, this.beach.group, this.forest.group, this.mountains.slope, this.mountains.cave, this.snow.valley, this.snow.hill, this.island.island, this.island.reef, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -146,6 +149,7 @@ export class VillageScene implements DrawTarget {
     this.light = { sky: light.sky, color: light.sun, sun: 2.4 * light.strength, hemisphere: 1.6 * light.strength + 0.15 };
     this.house.update(world, light.sky, light.lamps);
     this.props.update(world, this.time, light.lamps);
+    this.weather.update(world, this.time);
     this.field.update(world, this.time);
     this.animals.update(world, this.time, seconds);
     this.decorations.update(world, this.time, light.lamps);
@@ -239,12 +243,12 @@ export class VillageScene implements DrawTarget {
     this.island.island.visible = region === 'island';
     this.island.reef.visible = under;
     this.insects.show(region);
-    this.props.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
+    this.props.group.visible = this.weather.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
     const { sky, color, sun, hemisphere } = this.light;
     const { brightness } = this.house;
     if (inside) this.decorations.keepLightWithin(this.house.span.x0, this.house.span.x1, ROOM_FRONT);
     else this.decorations.keepLightWithin(-FAR, FAR, FAR);
-    this.sky.groundColor.set(GROUND[region]);
+    this.sky.groundColor.set(region === 'village' && this.world && seasonOf(this.world) === 'winter' ? GROUND.snow : GROUND[region]);
     const behind = inside ? DUSK : cave ? CAVE_DARK : under ? SEA_BLUE : sky;
     this.scene.background = behind;
     const fog = this.scene.fog as THREE.Fog;

@@ -17,6 +17,8 @@ import { heldChoices, playerAt } from '../sim/players';
 import { regionOf } from '../sim/regions';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
+import { SEASON_DAYS } from '../data/seasons';
+import { seasonDay, seasonOf } from '../sim/seasons';
 import type { FlowerId, Player, Slot, World } from '../sim/types';
 import type { Hint } from '../sim/villagers';
 import { animate, el, picture, setText } from './dom';
@@ -143,6 +145,7 @@ export class Hud {
   private readonly count = el('span', 'number');
   private readonly choices = el('div', 'choices');
   private readonly sky = el('div', 'sky', picture(icon('sun'), 'icon sun'), picture(icon('moon'), 'icon moon'));
+  private readonly season = el('div', 'season');
   private readonly curtain = el('div', 'fade');
   private readonly action = el('div', 'action');
   private readonly bubble = el('div', 'bubble');
@@ -159,10 +162,10 @@ export class Hud {
   private readonly cards: HTMLElement[] = [];
   private cardLeft = 0;
   private hint: { villager: string; left: number } | null = null;
-  private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0 };
+  private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0, calendar: -1 };
 
   constructor(private readonly slot: Slot, private readonly locate: Locate, private readonly doButton: (device: DeviceId | null) => string) {
-    this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.action, this.bubble, this.catch, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count), this.ride));
+    this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.season, this.action, this.bubble, this.catch, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count), this.ride));
   }
 
   /** Going in or out of the house. */
@@ -171,9 +174,9 @@ export class Hud {
   }
 
   /** Holds up what was just caught. */
-  showCatch(id: IconName, golden = false): void {
+  showCatch(id: IconName, golden = false, text = ''): void {
     this.catchLeft = CATCH_SECONDS;
-    this.catch.replaceChildren(picture(icon(id)));
+    this.catch.replaceChildren(picture(icon(id)), ...(text ? [el('span', 'stock', text)] : []));
     this.catch.classList.toggle('golden', golden);
   }
 
@@ -246,6 +249,14 @@ export class Hud {
 
     const day = world.clock / DAY;
     this.sky.style.setProperty('--turn', `${(day - 0.5) * 360}deg`);
+
+    if (world.calendar !== this.shown.calendar) {
+      this.shown.calendar = world.calendar;
+      const [season, today] = [seasonOf(world), seasonDay(world)];
+      const dots = Array.from({ length: SEASON_DAYS }, (_, i) => el('span', i < today ? 'dot past' : i === today ? 'dot now' : 'dot'));
+      this.season.replaceChildren(picture(icon(season)), el('span', 'dots', ...dots));
+      this.season.setAttribute('aria-label', TEXT[season]);
+    }
 
     const target = busy || player.inBed ? null : findTarget(world, this.slot);
     this.showAction(world, target, device);

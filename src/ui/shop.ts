@@ -1,7 +1,9 @@
+import { CROPS } from '../data/crops';
 import { TEXT } from '../data/en';
 import { priceOf, type ShopItem, shopItems, stockOf } from '../sim/economy';
 import type { Command } from '../sim/step';
-import type { Slot, World } from '../sim/types';
+import { inSeason, seasonOf } from '../sim/seasons';
+import type { CropId, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
 import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
@@ -30,7 +32,7 @@ export class ShopScreen implements Screen {
   refresh(): void {
     const world = this.world();
     const items = shopItems(world);
-    const state = JSON.stringify([items.map((item) => stockOf(world, item)), world.coins, this.givingBack]);
+    const state = JSON.stringify([items.map((item) => stockOf(world, item)), world.coins, this.givingBack, seasonOf(world)]);
     if (state === this.shown) return;
     this.shown = state;
     setText(this.coins, String(world.coins));
@@ -45,7 +47,7 @@ export class ShopScreen implements Screen {
       icon: item,
       label: TEXT[item],
       enabled: this.possible(item),
-      extra: el('div', 'facts', el('span', 'price', picture(icon('coin')), String(priceOf(item))), el('span', 'stock', String(stockOf(world, item)))),
+      extra: el('div', 'facts', el('span', 'price', picture(icon('coin')), String(priceOf(item))), el('span', 'stock', String(stockOf(world, item))), item in CROPS && inSeason(world, item as CropId) ? picture(icon(seasonOf(world)), 'icon in-season') : null),
     }));
     this.grid.setItems([...buttons, { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }, backItem(this.backButton())]);
     this.grid.button('giveBack')!.classList.toggle('on', this.givingBack);

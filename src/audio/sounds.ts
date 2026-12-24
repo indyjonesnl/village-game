@@ -29,6 +29,8 @@ export const SOUNDS = {
   hop: [{ wave: 'sine', from: 280, to: 640, at: 0, length: 0.18, gain: 0.35 }],
   sleep: tune('sine', [523, 440, 349, 262], 0.22, 0.5, 0.3),
   morning: tune('triangle', [392, 440, 523, 659], 0.16, 0.4, 0.3),
+  rain: [{ wave: 'noise', from: 2600, to: 3000, at: 0, length: 2.6, gain: 0.12 }, ...tune('sine', [1175, 988, 1319, 1047], 0.35, 0.09, 0.1)],
+  season: tune('triangle', [523, 659, 784, 659, 880, 1047], 0.17, 0.5, 0.35),
   cluck: [{ wave: 'square', from: 620, to: 880, at: 0, length: 0.07, gain: 0.14 }, { wave: 'square', from: 700, to: 480, at: 0.11, length: 0.12, gain: 0.14 }],
   squeak: [{ wave: 'sine', from: 1100, to: 1500, at: 0, length: 0.08, gain: 0.25 }, { wave: 'sine', from: 1300, to: 1700, at: 0.12, length: 0.09, gain: 0.25 }],
   hum: [{ wave: 'triangle', from: 240, to: 330, at: 0, length: 0.22, gain: 0.4 }, { wave: 'triangle', from: 330, to: 260, at: 0.24, length: 0.3, gain: 0.35 }],
@@ -140,6 +142,8 @@ export function soundFor(event: GameEvent): SoundName {
     case 'hopped': return 'hop';
     case 'wentToBed': return 'sleep';
     case 'morning': return 'morning';
+    case 'rain': return 'rain';
+    case 'newSeason': return 'season';
     case 'gift': return 'gift';
     case 'villagerArrived': return 'arrival';
   }

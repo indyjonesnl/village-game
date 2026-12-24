@@ -30,8 +30,10 @@ import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, wal
 import { bathe, collectCrystals, glide, pushSnowballs, ride, snowMorning, startRide } from './snow';
 import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
+import { seasonDay, seasonOf } from './seasons';
+import { weather } from './weather';
 import { advanceClock, stepsUntilMorning, STEPS_PER_SECOND } from './time';
-import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, FruitId, GiftHat, Good, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
+import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, FruitId, GiftHat, Good, IdeaId, LessonId, PaidSeed, Player, ProductId, SeasonId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
 export type Command =
@@ -68,7 +70,7 @@ export type Command =
 
 export type GameEvent =
   | { type: 'planted' | 'watered'; slot: Slot; tiles: number[] }
-  | { type: 'harvested'; slot: Slot; tile: number; crop: CropId; golden: boolean }
+  | { type: 'harvested'; slot: Slot; tile: number; crop: CropId; golden: boolean; extra: boolean }
   | { type: 'sold'; slot: Slot; coins: number }
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
@@ -126,7 +128,8 @@ export type GameEvent =
   | { type: 'collected'; slot: Slot; good: Good['id']; golden: boolean; x: number; z: number }
   | { type: 'greeted'; slot: Slot; villager: FriendId; hint: Hint }
   | { type: 'waved' | 'hopped' | 'wentToBed'; slot: Slot }
-  | { type: 'morning' }
+  | { type: 'morning' | 'rain' }
+  | { type: 'newSeason'; season: SeasonId }
   | { type: 'gift'; hat: GiftHat }
   | { type: 'villagerArrived'; id: 'newcomer' | (typeof ARRIVALS)[number]['friend'] };
 
@@ -537,7 +540,10 @@ function tick(world: World): GameEvent[] {
   moveInsects(world);
   moveWild(world);
   const events: GameEvent[] = runOven(world).map((id) => ({ type: 'bakeReady', id }));
-  if (!advanceClock(world).morning) return events;
+  const { morning } = advanceClock(world);
+  if (weather(world)) events.push({ type: 'rain' });
+  if (!morning) return events;
+  world.calendar++;
   animalMorning(world);
   washShells(world);
   forestMorning(world);
@@ -546,6 +552,7 @@ function tick(world: World): GameEvent[] {
   islandMorning(world);
   wildMorning(world);
   events.push({ type: 'morning' });
+  if (seasonDay(world) === 0) events.push({ type: 'newSeason', season: seasonOf(world) });
   const mixed = flowersMorning(world);
   if (mixed.length > 0) events.push({ type: 'flowersMixed', flowers: mixed.map(({ kind, gx, gz }) => ({ kind, x: gx, z: gz })) });
   const helped = friendsMorning(world);

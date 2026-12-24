@@ -5,12 +5,12 @@ import { SOUNDS, soundFor } from './sounds';
 
 const EVENTS: GameEvent[] = [
   { type: 'planted', slot: 0, tiles: [0] }, { type: 'watered', slot: 0, tiles: [0] },
-  { type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden: false },
-  { type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden: true },
+  { type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden: false, extra: false },
+  { type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden: true, extra: true },
   { type: 'sold', slot: 0, coins: 5 }, { type: 'bought', slot: 0, item: 'sunflower' }, { type: 'soldBack', slot: 0, item: 'sunflower' },
   { type: 'ideaBought', slot: 0, id: 'bigCan' }, { type: 'sprinklerPlaced', slot: 0, tile: 0 }, { type: 'sprinklerPicked', slot: 0, tile: 0 },
   { type: 'openMenu', slot: 0, menu: 'shop' }, { type: 'greeted', slot: 0, villager: 'child', hint: 'sell' },
-  { type: 'waved', slot: 0 }, { type: 'hopped', slot: 0 }, { type: 'wentToBed', slot: 0 }, { type: 'morning' },
+  { type: 'waved', slot: 0 }, { type: 'hopped', slot: 0 }, { type: 'wentToBed', slot: 0 }, { type: 'morning' }, { type: 'rain' }, { type: 'newSeason', season: 'winter' },
   { type: 'animalBought', slot: 0, animal: 1, kind: 'chicken' }, { type: 'petted', slot: 0, animal: 1, kind: 'bunny' }, { type: 'petted', slot: 0, animal: 1, kind: 'capybara' },
   { type: 'fed', slot: 0, animal: 1, kind: 'bunny', favourite: true }, { type: 'animalComes', slot: 0, animal: 1, kind: 'bunny' },
   { type: 'animalStays', slot: 0, animal: 1, kind: 'bunny' }, { type: 'animalReturned', slot: 0, animal: 1, kind: 'bunny' },

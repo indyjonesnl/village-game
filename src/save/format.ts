@@ -104,8 +104,8 @@ function checkAvatars(world: Dict) {
 /** Villages from before something existed simply have none of it. */
 function addNewThings(world: Dict) {
   const [seeds, basket, deeds] = [dict(world.seeds), dict(world.basket), dict(world.deeds)];
-  for (const id of ['tomato', 'watermelon', 'wheat', 'pineapple']) seeds[id] ??= 0;
-  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', 'pineapple', ...FRUIT_IDS, ...BAKE_IDS, ...FIND_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, 'wood', 'stone']) basket[id] ??= { normal: 0, golden: 0 };
+  for (const id of ['tomato', 'watermelon', 'wheat', 'pineapple', 'cabbage']) seeds[id] ??= 0;
+  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', 'pineapple', 'cabbage', ...FRUIT_IDS, ...BAKE_IDS, ...FIND_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, 'wood', 'stone']) basket[id] ??= { normal: 0, golden: 0 };
   for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven', 'shells', 'found', 'given', 'flowers', 'forage', 'logs', 'rocks', 'crystals', 'wild', 'corals']) world[key] ??= [];
   // They fly in again by themselves.
   world.insects = [];
@@ -114,6 +114,7 @@ function addNewThings(world: Dict) {
   const rocks = list(world.rocks);
   world.rocks = ORES.map((_, i) => rocks[i] ?? 0);
   world.dull ??= 0;
+  for (const key of ['calendar', 'rain']) if (!Number.isSafeInteger(world[key]) || (world[key] as number) < 0) world[key] = 0;
   world.snowballs ??= newBalls();
   world.snowmen ??= newSnowmen();
   world.snowmanDay ??= 0;

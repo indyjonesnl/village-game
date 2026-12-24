@@ -1,5 +1,6 @@
 export type Slot = 0 | 1;
-export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon' | 'pineapple';
+export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'cabbage' | 'watermelon' | 'pineapple';
+export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
 export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath' | 'mountainPath' | 'crystalHall' | 'ancientHall' | 'workshop' | 'cableCar' | 'boat';
 export type GoodId = 'egg' | 'wool';
@@ -344,6 +345,10 @@ export interface World {
   /** Steps since midnight. */
   clock: number;
   day: number;
+  /** Mornings since the first day of the first spring. */
+  calendar: number;
+  /** Steps of rain left. */
+  rain: number;
   coins: number;
   seeds: Record<PaidSeed, number>;
   sprinklers: number;

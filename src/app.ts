@@ -2,6 +2,7 @@ import { TRUST, WILD } from './data/wild';
 import { randomAvatar } from './data/avatars';
 import { HELP_HEARTS } from './data/friends';
 import { TEXT } from './data/en';
+import { SEASONS } from './data/seasons';
 import { type DrawTarget, Game } from './game';
 import { buttonName } from './input/bindings';
 import type { DeviceId, DeviceState } from './input/device';
@@ -421,6 +422,8 @@ export class App {
       if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
       if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
       if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled' || event.type === 'rode' || event.type === 'sledging' || event.type === 'slid') this.halves.get(event.slot)?.hud.fade();
+      if (event.type === 'harvested' && event.extra) this.halves.get(event.slot)?.hud.showCatch(event.crop, event.golden, '2');
+      if (event.type === 'newSeason') this.halves.forEach((half) => half.hud.showCard([event.season, ...SEASONS[event.season].crops], 'growsWell', TEXT[event.season]));
       if (event.type === 'giftPiece') this.halves.forEach((half) => half.hud.showCard(['present', event.kind], 'newPiece'));
       if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard([HOME_ICONS[event.id], 'heart'], 'newFriend'));
       if (event.type === 'friendsHelped') this.halves.forEach((half) => half.hud.showCard(['heart', ...event.helps], 'friendsHelped'));

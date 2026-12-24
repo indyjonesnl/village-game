@@ -3,6 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { IDEAS } from '../data/ideas';
 import { ANIMAL_STORE, BAKERY, BOUND, DECO_CART, FLOWER_SHOP, HOUSES, type HouseId, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, POND, SCHOOL, SHOP, SPOTS, TILE, tileCenter, TREES, WORKSHOP } from '../data/layout';
 import { beachOpen, museumOpen } from '../sim/beach';
+import { seasonOf } from '../sim/seasons';
 import { bakeryOpen, somethingReady } from '../sim/bakery';
 import { flowerShopOpen, storeOpen } from '../sim/economy';
 import { schoolOpen } from '../sim/school';
@@ -15,6 +16,7 @@ import { forestOpen } from '../sim/forest';
 import { beachArch } from './beach';
 import { forestArch } from './forest';
 import { mountainArch } from './mountains';
+import { Wardrobe } from './seasons';
 import { ball, block, cone, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 const WOOD = '#a86f3f';
@@ -557,6 +559,7 @@ export class Props {
   private readonly glow: THREE.Mesh;
   private readonly blossoms: THREE.InstancedMesh;
   private readonly shutter: THREE.Mesh;
+  private readonly wardrobe = new Wardrobe();
   private readonly bakery: { solid: THREE.Mesh; panes: THREE.Mesh; warm: THREE.Mesh; site: THREE.Mesh };
   private readonly museum: { solid: THREE.Mesh; panes: THREE.Mesh; site: THREE.Mesh };
   private readonly flowerShop: Workplace;
@@ -571,7 +574,9 @@ export class Props {
     this.mountains.closed = north;
     this.beach.closed = closed;
     this.forest.closed = west;
-    this.group.add(ground(), hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate, furniture());
+    const land = ground();
+    this.group.add(land, hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate, furniture());
+    this.wardrobe.add('plants', land, hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate);
     for (const { id, x, z, w, d } of HOUSES) {
       const { solid, windows } = house(id, w, d);
       const panes = new THREE.Mesh(windows, this.unlit);
@@ -602,6 +607,8 @@ export class Props {
     this.shutter = store.shutter;
     store.solid.add(store.shutter);
     this.addOccluder(store.solid, ANIMAL_STORE.x, ANIMAL_STORE.z, ANIMAL_STORE.w / 2, ANIMAL_STORE.d / 2, 4.4);
+    // Not the Idea Tree: its blossoms tell something.
+    this.wardrobe.add('building', ...this.occluders.map((o) => o.mesh));
     this.addOccluder(ideaTreeMesh(), PLACES.ideaTree.x, PLACES.ideaTree.z, 2.1, 1, 4.6);
     const shapes = [treeShape(0), treeShape(1)];
     const crowds = shapes.map((shape) => {
@@ -637,6 +644,7 @@ export class Props {
     }
     forest.computeBoundingSphere();
     this.group.add(forest);
+    this.wardrobe.add('plants', ...crowds, forest);
 
     const lamp = new Shaper<'post' | 'bulb'>();
     for (const [x, z] of LAMPS) {
@@ -682,6 +690,7 @@ export class Props {
   }
 
   update(world: World, time: number, lamps: boolean): void {
+    this.wardrobe.wear(seasonOf(world));
     this.bulbs.material = lamps ? this.lit : this.bulbOff;
     this.glow.visible = lamps;
     this.shutter.visible = !storeOpen(world);

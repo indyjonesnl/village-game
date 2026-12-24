@@ -3,7 +3,10 @@ import { CROP_IDS, CROPS } from '../data/crops';
 import { growTiles, harvest, isRipe, isWet, plant, water } from './farming';
 import { DAY, HOUR } from './time';
 import type { World } from './types';
-import { createWorld } from './world';
+import { createWorld as newVillage } from './world';
+
+/** In summer, so a carrot is an ordinary crop. */
+const createWorld = (seed: number): World => ({ ...newVillage(seed), calendar: 5 });
 
 const grow = (w: World, steps: number) => {
   for (let i = 0; i < steps; i++) growTiles(w);
@@ -36,6 +39,7 @@ test('crop values match the design', () => {
     wheat: { seedPrice: 8, sellPrice: 18, dryHours: 18 },
     strawberry: { seedPrice: 10, sellPrice: 25, dryHours: 24 },
     tomato: { seedPrice: 15, sellPrice: 40, dryHours: 32 },
+    cabbage: { seedPrice: 18, sellPrice: 50, dryHours: 40 },
     pumpkin: { seedPrice: 20, sellPrice: 60, dryHours: 48 },
     watermelon: { seedPrice: 30, sellPrice: 90, dryHours: 60 },
     pineapple: { seedPrice: 40, sellPrice: 125, dryHours: 72 },
@@ -78,7 +82,7 @@ test('an unwatered crop still ripens and is never golden', () => {
   for (let i = 0; i < 200; i++) {
     plant(w, 0, 'carrot');
     grow(w, 12 * HOUR);
-    expect(harvest(w, 0)).toEqual({ crop: 'carrot', golden: false });
+    expect(harvest(w, 0)).toEqual({ crop: 'carrot', golden: false, extra: false });
   }
   expect(w.goldenSeen).toBe(false);
 });
@@ -89,7 +93,7 @@ test('the first well watered crop is golden, even when watered a moment late', (
   grow(w, 200);
   water(w, 0);
   grow(w, 6 * HOUR);
-  expect(harvest(w, 0)).toEqual({ crop: 'carrot', golden: true });
+  expect(harvest(w, 0)).toEqual({ crop: 'carrot', golden: true, extra: false });
   expect(w.goldenSeen).toBe(true);
   expect(w.basket.carrot).toEqual({ normal: 0, golden: 1 });
 });

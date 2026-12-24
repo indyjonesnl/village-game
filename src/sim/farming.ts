@@ -1,5 +1,7 @@
 import { ALWAYS_WET_SHARE, CROPS, GOLDEN_CHANCE, WET_HOURS } from '../data/crops';
+import { EXTRA_CHANCE, SEASON_GOLD } from '../data/seasons';
 import { nextRandom } from './rng';
+import { inSeason } from './seasons';
 import { HOUR } from './time';
 import type { Crop, CropId, Tile, World } from './types';
 
@@ -68,16 +70,19 @@ export function pickCrop(world: World, tile: Tile, golden: boolean): void {
   tile.crop = null;
 }
 
-export function harvest(world: World, index: number): { crop: CropId; golden: boolean } | null {
+export function harvest(world: World, index: number): { crop: CropId; golden: boolean; extra: boolean } | null {
   const tile = world.tiles[index];
   const crop = tile?.crop;
   if (!tile || !crop || !isRipe(crop)) return null;
   const wetShare = crop.wetGrowth / ripeAt(crop.id);
   // Always roll, so the village's random sequence does not depend on the lesson below.
-  const lucky = nextRandom(world) < GOLDEN_CHANCE * wetShare;
+  const season = inSeason(world, crop.id);
+  const lucky = nextRandom(world) < GOLDEN_CHANCE * (season ? SEASON_GOLD : 1) * wetShare;
+  const extra = season && nextRandom(world) < EXTRA_CHANCE;
   const lesson = !world.goldenSeen && wetShare >= ALWAYS_WET_SHARE;
   const golden = lucky || lesson;
   if (golden) world.goldenSeen = true;
   pickCrop(world, tile, golden);
-  return { crop: crop.id, golden };
+  if (extra) world.basket[crop.id].normal++;
+  return { crop: crop.id, golden, extra };
 }

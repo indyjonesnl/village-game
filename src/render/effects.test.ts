@@ -26,7 +26,7 @@ test('more coins, bigger shower, but never more than 40', () => {
 test('gold bursts more than an ordinary harvest', () => {
   const count = (golden: boolean) => {
     const { effects, fire } = setup();
-    fire({ type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden });
+    fire({ type: 'harvested', slot: 0, tile: 0, crop: 'carrot', golden, extra: false });
     return effects.count;
   };
   expect(count(true)).toBeGreaterThan(count(false) * 1.5);

@@ -8,6 +8,7 @@ import { FRUIT, FRUIT_IDS, SEA } from '../data/island';
 import { SPRINKLER_PRICE } from '../data/ideas';
 import { CRYSTALS } from '../data/snow';
 import { STONE_PRICE } from '../data/mountains';
+import { hasBeen } from './seasons';
 import type { BakeId, BouquetId, CropId, CrystalId, FishId, ForageId, FossilId, FruitId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, SeaId, ShellId, World } from './types';
 
 /** Fences come from the animal store, the rest from the shop. */
@@ -35,7 +36,7 @@ export function sellPrice(id: ProductId): number {
 
 /** The bakery opens when the baker lives here, and brings wheat to the shop. */
 export const bakeryOpen = (world: World): boolean => world.villagers.some((v) => v.id === 'baker');
-const unlocked = (world: World, item: ShopItem): boolean => (item === 'wheat' ? bakeryOpen(world) : item === 'pineapple' ? world.ideas.includes('boat') : world.ideas.includes(item as IdeaId));
+const unlocked = (world: World, item: ShopItem): boolean => (item === 'wheat' ? bakeryOpen(world) : item === 'cabbage' ? hasBeen(world, 'winter') : item === 'pineapple' ? world.ideas.includes('boat') : world.ideas.includes(item as IdeaId));
 
 export const flowerShopOpen = (world: World): boolean => world.villagers.some((v) => v.id === 'florist');
 

@@ -81,6 +81,7 @@ test('every morning brings a wish that this village can grow, and it waits as lo
   w.ideas.push('strawberry');
   for (let i = 0; i < 60; i++) {
     w.friends.child.wish = null;
+    w.calendar = 1;
     toMorning(w);
     seen.add(w.friends.child.wish!.item);
   }
