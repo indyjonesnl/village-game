@@ -27,4 +27,5 @@ export const WOOD_PRICE = 12;
 export const FORAGE: Record<ForageId, { sellPrice: number }> = { mushroom: { sellPrice: 14 }, berries: { sellPrice: 10 } };
 export const FORAGE_IDS = Object.keys(FORAGE) as ForageId[];
 export const MAX_FORAGE = 8;
-export const MAX_INSECTS = { forest: 6, village: 3 };
+/** The village has room for each of its own kinds, so the rarest is never kept out. */
+export const MAX_INSECTS = { forest: 6, village: 5 };

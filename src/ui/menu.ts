@@ -142,6 +142,8 @@ export class MenuGrid {
   select(index: number): void {
     this.index = Math.max(0, Math.min(index, this.items.length - 1));
     this.buttons.forEach((button, i) => button.classList.toggle('selected', i === this.index));
+    // Very full menus scroll along; not every browser-like test page can.
+    this.buttons[this.index]?.scrollIntoView?.({ block: 'nearest' });
   }
 
   button(id: string): HTMLElement | undefined {

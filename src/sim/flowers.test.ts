@@ -239,6 +239,7 @@ test('older villages open without flowers; flowers are kept, lost ground returns
   w.picked.blueFlower = 2;
   const { world } = readSave(file(w));
   expect([world.flowers, world.flowerSeeds.redFlower, world.picked.blueFlower]).toEqual([[w.flowers[0]], 1, 2]);
+  expect(world.picked.redFlower, 'a bloom that had to move is kept').toBe(w.flowers[1]!.bloom ? 1 : 0);
   for (const spoil of [
     (bad: any) => (bad.flowers[0].kind = 'weed'),
     (bad: any) => (bad.flowers[0].gx = 0.5),

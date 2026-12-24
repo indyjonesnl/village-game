@@ -159,3 +159,24 @@ test('parents can copy a village out and in again, and delete it', async ({ page
   await expect(page.locator('.characters')).toContainText('Kim');
   expect((await world(page)).coins).toBe(321);
 });
+
+test('a basket with one of everything still fits: the menu scrolls along with the selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await startVillage(page);
+  await joinWithNewCharacter(page, 0);
+  await change(page, (w) => {
+    for (const pile of Object.values(w.basket)) pile.normal = 2;
+    w.villagers = [];
+    Object.assign(w.players[0]!, { x: -1.5, z: 2.2, facing: Math.PI });
+  });
+  await press(page, 'e');
+  const menu = page.locator('.sell');
+  await expect(menu).toBeVisible();
+  for (let i = 0; i < 14 && (await menu.locator('.selected').getAttribute('data-id')) !== 'back'; i++) await press(page, 's');
+  for (let i = 0; i < 7 && (await menu.locator('.selected').getAttribute('data-id')) !== 'back'; i++) await press(page, 'd');
+  await expect(menu.locator('.selected')).toHaveAttribute('data-id', 'back');
+  const [panel, back] = [(await menu.boundingBox())!, (await menu.locator('.selected').boundingBox())!];
+  expect(panel.y).toBeGreaterThanOrEqual(0);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(720);
+  expect(back.y + back.height).toBeLessThanOrEqual(panel.y + panel.height);
+});

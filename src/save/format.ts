@@ -265,6 +265,7 @@ function tidyGround(world: World) {
   world.flowers = world.flowers.filter((flower) => {
     if (isGrass(flower.gx, flower.gz)) return true;
     world.flowerSeeds[flower.kind]++;
+    if (flower.bloom) world.picked[flower.kind]++;
     return false;
   });
   world.goods = world.goods.filter((good) => {

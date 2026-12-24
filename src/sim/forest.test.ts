@@ -180,6 +180,35 @@ test('who comes depends on the place, the hour and the flowers', () => {
   expect(INSECT_IDS.flatMap((id) => INSECTS[id].flower ?? []).sort()).toEqual([...all].sort());
 });
 
+test('a butterfly comes to its flower, also while a child waits beside it with the net', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const { w, p } = village();
+    w.rng = seed;
+    w.clock = 9 * HOUR;
+    w.flowers = [{ kind: 'orangeFlower', gx: -10, gz: 19, bloom: true, wet: false, tries: 0 }];
+    Object.assign(p, { x: -10, z: 20.5, facing: Math.PI, held: 'net' });
+    let nearest = Infinity;
+    let first: { x: number; z: number } | null = null;
+    for (let i = 0; i < 2400; i++) {
+      step(w, []);
+      const monarch = w.insects.find((n) => n.kind === 'monarch');
+      if (!monarch) continue;
+      first ??= { x: monarch.x, z: monarch.z };
+      nearest = Math.min(nearest, Math.hypot(monarch.x + 10, monarch.z - 19));
+    }
+    expect(nearest, `village ${seed}`).toBeLessThan(0.6);
+    expect(Math.hypot(first!.x - p.x, first!.z - p.z), 'it flies in from further away').toBeGreaterThan(3);
+  }
+});
+
+test('with all flowers in bloom there is room for every insect of the village, the rarest too', () => {
+  const { w } = village();
+  w.clock = 9 * HOUR;
+  w.flowers = (['orangeFlower', 'purpleFlower', 'greenFlower', 'rainbowFlower'] as const).map((kind, i) => ({ kind, gx: -12 + i * 3, gz: 20, bloom: true, wet: false, tries: 0 }));
+  for (let i = 0; i < 2400; i++) step(w, []);
+  expect(w.insects.map((n) => n.kind).filter((kind) => INSECTS[kind].home === 'village').sort()).toEqual(['ladybird', 'mantis', 'monarch', 'peacock', 'rainbowButterfly']);
+});
+
 test('insects of the day make way for those of the night, but never under a child\'s nose', () => {
   const { w, p } = catcher('bumblebee');
   w.clock = 23 * HOUR;

@@ -120,6 +120,13 @@ function landing(world: World, kind: InsectId): Point {
   return { x: gx + nextRandom(world) * 0.4 - 0.2, z: gz + 0.25 };
 }
 
+/** Somewhere in the village around a flower. */
+function approach(world: World, { x, z }: Point): Point {
+  const angle = nextRandom(world) * Math.PI * 2;
+  const inside = (value: number) => Math.max(1 - BOUND, Math.min(value, BOUND - 1));
+  return { x: inside(x + Math.sin(angle) * 7), z: inside(z + Math.cos(angle) * 7) };
+}
+
 /** Lets one insect of a kind that is not here yet settle in this region. */
 function arrive(world: World, home: 'forest' | 'village'): void {
   const kinds = INSECT_IDS.filter((id) => INSECTS[id].home === home && welcomeNow(world, id) && !world.insects.some((i) => i.kind === id));
@@ -127,8 +134,10 @@ function arrive(world: World, home: 'forest' | 'village'): void {
   const kind = pickFind(world, kinds, (id) => INSECTS[id].sellPrice);
   for (let tries = 0; tries < 20; tries++) {
     const at = landing(world, kind);
-    if (!perch(kind, at) || world.players.some((p) => away(p, at) < PERSONAL_SPACE)) continue;
-    world.insects.push({ id: Math.max(0, ...world.insects.map((i) => i.id)) + 1, kind, ...at, toX: at.x, toZ: at.z, rest: restFor(world), misses: 0 });
+    // Flower insects fly in from a distance, so a child may wait beside the flower.
+    const from = INSECTS[kind].flower ? approach(world, at) : at;
+    if (!perch(kind, at) || world.players.some((p) => away(p, from) < PERSONAL_SPACE)) continue;
+    world.insects.push({ id: Math.max(0, ...world.insects.map((i) => i.id)) + 1, kind, ...from, toX: at.x, toZ: at.z, rest: restFor(world), misses: 0 });
     return;
   }
 }
