@@ -1,4 +1,4 @@
-import { BAKERY_SPOT, CART_SPOT, MUSEUM_SPOT, PLACES, SPOTS, STORE_SPOT, TILE, tileCenter } from '../data/layout';
+import { BAKERY_SPOT, CART_SPOT, CLASS_SPOT, FLOWER_SPOT, MUSEUM_SPOT, PLACES, SCHOOL_SPOT, SPOTS, STORE_SPOT, TILE, tileCenter } from '../data/layout';
 import { DECORATIONS } from '../data/decorations';
 import { freeSeat, seatPlace } from './decorations';
 import { basketCount } from './economy';
@@ -11,7 +11,9 @@ import { isFree } from './movement';
 import { DOORMAT, VISIT_HEARTS } from '../data/house';
 import { IDEAS } from '../data/ideas';
 import { nextRandom } from './rng';
-import { STEPS_PER_SECOND } from './time';
+import { SCHOOL_HOURS } from '../data/school';
+import { schoolOpen } from './school';
+import { HOUR, STEPS_PER_SECOND } from './time';
 import type { FriendId, Villager, World } from './types';
 
 export type Hint = 'ideas' | 'harvest' | 'water' | 'sell' | 'plant' | 'enjoy';
@@ -32,10 +34,20 @@ export function hintFor(world: World): Hint {
 }
 
 /** Who looks after which counter. */
-const WORK: Partial<Record<FriendId, number>> = { newcomer: STORE_SPOT, gardener: CART_SPOT, baker: BAKERY_SPOT, curator: MUSEUM_SPOT };
+const WORK: Partial<Record<FriendId, number>> = { newcomer: STORE_SPOT, gardener: CART_SPOT, baker: BAKERY_SPOT, curator: MUSEUM_SPOT, florist: FLOWER_SPOT, teacher: SCHOOL_SPOT };
 const CHAT_DISTANCE = 1.1;
 const CHAT_AGAIN = 60 * STEPS_PER_SECOND;
 const SEAT_DISTANCE = 7;
+
+/** The village child goes to school by day. */
+const atSchool = (world: World, v: Villager): boolean => v.id === 'child' && schoolOpen(world) && world.clock >= SCHOOL_HOURS[0] * HOUR && world.clock < SCHOOL_HOURS[1] * HOUR;
+
+/** The first step of the shortest way along the paths. */
+function nextTowards(from: number, to: number): number {
+  const cameFrom = new Map<number, number>([[to, to]]);
+  for (const spot of cameFrom.keys()) for (const n of SPOTS[spot]!.next) if (!cameFrom.has(n)) cameFrom.set(n, spot);
+  return cameFrom.get(from) ?? to;
+}
 
 /** Sometimes: a free bench or picnic table that can be reached in a straight line. */
 function nearbySeat(world: World, v: Villager): Villager['seat'] {
@@ -115,6 +127,13 @@ function moveVillager(world: World, v: Villager): void {
     v.waitTicks *= 4;
     return;
   }
+  if (atSchool(world, v)) {
+    v.spot = nextTowards(v.spot, CLASS_SPOT);
+    // Straight on, and then attentively facing the teacher.
+    if (goal === SPOTS[CLASS_SPOT]) v.facing = Math.PI / 2;
+    else v.waitTicks = 0;
+    return;
+  }
   const work = WORK[v.id];
   if (v.spot === work) v.waitTicks *= 4;
   v.seat = nearbySeat(world, v);
@@ -179,7 +198,7 @@ export function moveVillagers(world: World): void {
   for (const villager of world.villagers) (villager.guest > 0 ? visit : moveVillager)(world, villager);
 }
 
-const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PLACES.bakery, spot: BAKERY_SPOT }, curator: { at: PLACES.museum, spot: MUSEUM_SPOT } };
+const NEW_HOME = { newcomer: { at: PLACES.emptyHouse, spot: 6 }, baker: { at: PLACES.bakery, spot: BAKERY_SPOT }, curator: { at: PLACES.museum, spot: MUSEUM_SPOT }, florist: { at: PLACES.flowerShop, spot: FLOWER_SPOT }, teacher: { at: PLACES.school, spot: SCHOOL_SPOT } };
 
 /** Someone new steps outside, with everybody around to say hello. */
 export function welcome(world: World, id: keyof typeof NEW_HOME): void {

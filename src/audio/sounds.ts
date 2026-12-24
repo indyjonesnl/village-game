@@ -41,6 +41,13 @@ export const SOUNDS = {
   plop: [{ wave: 'noise', from: 2400, to: 900, at: 0, length: 0.25, gain: 0.14 }, { wave: 'sine', from: 520, to: 180, at: 0.28, length: 0.12, gain: 0.45 }],
   splash: [{ wave: 'noise', from: 1500, to: 600, at: 0, length: 0.35, gain: 0.4 }, ...tune('sine', [880, 1175], 0.1, 0.18, 0.35)],
   bubble: tune('sine', [420, 560], 0.09, 0.08, 0.2),
+  right: tune('triangle', [659, 988], 0.09, 0.2, 0.3),
+  oops: [{ wave: 'sine', from: 330, to: 250, at: 0, length: 0.18, gain: 0.3 }],
+  card: [{ wave: 'noise', from: 2600, to: 1400, at: 0, length: 0.07, gain: 0.2 }],
+  bell0: tune('sine', [523, 1047], 0, 0.55, 0.3),
+  bell1: tune('sine', [659, 1319], 0, 0.55, 0.3),
+  bell2: tune('sine', [784, 1568], 0, 0.55, 0.3),
+  bell3: tune('sine', [1047, 2093], 0, 0.55, 0.3),
   gift: tune('triangle', [523, 523, 784, 1047], 0.13, 0.35, 0.4),
   arrival: tune('triangle', [392, 523, 659, 784, 659, 784, 1047, 1319], 0.15, 0.5, 0.4),
 } satisfies Record<string, Note[]>;
@@ -86,6 +93,14 @@ export function soundFor(event: GameEvent): SoundName {
     case 'fishAway': return 'bubble';
     case 'found': return event.golden ? 'golden' : event.first ? 'gift' : 'harvest';
     case 'donated': return 'idea';
+    case 'flowerBought': return 'buy';
+    case 'flowerReturned': return 'back';
+    case 'flowerPlanted': return 'plant';
+    case 'flowersWatered': return 'water';
+    case 'flowerPicked': return 'harvest';
+    case 'flowerTaken': return 'pick';
+    case 'flowersMixed': case 'bouquetTied': return 'golden';
+    case 'lessonDone': return 'gift';
     case 'petted': case 'fed': case 'animalBought': case 'animalComes': case 'animalStays': return VOICES[event.kind];
     case 'animalReturned': return 'back';
     case 'collected': return event.golden ? 'golden' : 'harvest';

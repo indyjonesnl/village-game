@@ -18,6 +18,9 @@ import { AnimalStoreScreen } from './ui/animalStore';
 import type { IconName } from './ui/icons';
 import { BakeryScreen } from './ui/bakery';
 import { MuseumScreen } from './ui/museum';
+import { FlowerShopScreen } from './ui/flowerShop';
+import { SchoolScreen } from './ui/school';
+import type { SoundName } from './audio/sounds';
 import { FriendCard } from './ui/friend';
 import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './ui/decorating';
 import { CharacterScreen } from './ui/characters';
@@ -51,10 +54,10 @@ const SLOTS: Slot[] = [0, 1];
 /** Worth saving at once. */
 /** What a good and a best friend do. A best friend's hat is announced as a gift. */
 const HELP_ICONS: Record<FriendId, IconName[]> = {
-  shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'], curator: ['scallop', 'rod'],
+  shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'], curator: ['scallop', 'rod'], florist: ['redFlower'], teacher: ['present'],
 };
-const HOME_ICONS = { newcomer: 'home', baker: 'bakery', curator: 'museum' } as const;
-const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated']);
+const HOME_ICONS = { newcomer: 'home', baker: 'bakery', curator: 'museum', florist: 'flowerShop', teacher: 'school' } as const;
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated', 'flowerBought', 'bouquetTied', 'lessonDone']);
 
 /** One player's part of the screen: what they see, and the menu they have open. */
 class Half {
@@ -110,6 +113,8 @@ export class App {
   readonly game: Game;
   /** Called with everything that happened, for sound and effects. */
   onEvents: (events: GameEvent[]) => void = () => {};
+  /** Called for sounds that belong to a menu, not to the village. */
+  onSound: (name: SoundName) => void = () => {};
   /** Called when any button goes down; browsers only allow sound after that. */
   onAnyPress: () => void = () => {};
   private readonly halves = new Map<Slot, Half>();
@@ -421,6 +426,7 @@ export class App {
         const help = HELP_ICONS[event.villager][HELP_HEARTS.findIndex((hearts) => hearts === event.hearts)];
         if (help) this.halves.forEach((half) => half.hud.showCard(['heart', help], 'helpsNow'));
       }
+      if (event.type === 'flowersMixed') this.halves.forEach((half) => half.hud.showCard([...new Set(event.flowers.map((f) => f.kind))], 'newFlower'));
       if (event.type === 'wishGranted') this.halves.get(event.slot)?.hud.showCard([event.present, 'coin'], 'thanks', String(event.coins));
       if (event.type === 'found') {
         const hud = this.halves.get(event.slot)?.hud;
@@ -446,6 +452,8 @@ export class App {
       if (event.menu === 'animal') half?.open(new AnimalCard(world, send, event.slot, event.animal, back));
       if (event.menu === 'bakery') half?.open(new BakeryScreen(world, send, event.slot, back));
       if (event.menu === 'museum') half?.open(new MuseumScreen(world, send, event.slot, back));
+      if (event.menu === 'flowerShop') half?.open(new FlowerShopScreen(world, send, event.slot, back));
+      if (event.menu === 'school') half?.open(new SchoolScreen(world, send, event.slot, back, (name) => this.onSound(name)));
       if (event.menu === 'catalog') half?.open(new CatalogScreen(world, send, event.slot, event.room, back));
       if (event.menu === 'friend') half?.open(new FriendCard(world, send, event.slot, event.villager, this.options.portraits, back));
       if (event.menu === 'ideas') half?.open(new IdeaTreeScreen(world, send, event.slot, back));

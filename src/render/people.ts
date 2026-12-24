@@ -32,6 +32,10 @@ export class People {
   onEvent(event: GameEvent): void {
     const player = (slot: number, pose: Pose, length: number) => this.act(`player${slot}`, pose, length);
     switch (event.type) {
+      case 'flowerPlanted': case 'flowerTaken': return player(event.slot, 'plant', 0.45);
+      case 'flowersWatered': return player(event.slot, 'water', 0.8);
+      case 'flowerPicked': return player(event.slot, 'harvest', 0.7);
+      case 'bouquetTied': case 'lessonDone': return player(event.slot, 'cheer', 0.9);
       case 'planted': return player(event.slot, 'plant', 0.45);
       case 'watered': return player(event.slot, 'water', 0.8);
       case 'harvested': return player(event.slot, 'harvest', 0.7);

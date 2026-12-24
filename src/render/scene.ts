@@ -13,6 +13,7 @@ import { SAND } from '../data/beach';
 import { isBeach } from '../sim/beach';
 import { BeachView } from './beach';
 import { Effects, NEW_HOMES } from './effects';
+import { FlowerView } from './flowers';
 import { FishingView } from './fishing';
 import { HouseView } from './house';
 import { People } from './people';
@@ -53,6 +54,7 @@ export class VillageScene implements DrawTarget {
   private light = { sky: new THREE.Color(), sun: 1, hemisphere: 1, color: new THREE.Color() };
   private readonly beach = new BeachView();
   private readonly fishing = new FishingView();
+  private readonly flowers = new FlowerView();
   /** Whose shadows are drawn now; views of the same place share them. */
   private shadowsOf: Region | null = null;
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.4);
@@ -79,7 +81,7 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', 26, 60);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.fishing.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.house.group, this.beach.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -129,6 +131,7 @@ export class VillageScene implements DrawTarget {
     this.decorations.update(world, this.time, light.lamps);
     this.people.update(world, this.time, seconds);
     this.beach.update(world, this.time);
+    this.flowers.update(world, this.time);
     this.fishing.update(world, (slot) => this.people.rodTip(slot), this.time);
     if (this.celebrating) {
       // The newcomer exists only now, after the characters were updated.
@@ -194,7 +197,7 @@ export class VillageScene implements DrawTarget {
     const inside = region === 'house';
     this.house.group.visible = inside;
     this.beach.group.visible = region === 'beach';
-    this.props.group.visible = this.field.group.visible = region === 'village';
+    this.props.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
     const { sky, color, sun, hemisphere } = this.light;
     const { brightness } = this.house;
     if (inside) this.decorations.keepLightWithin(this.house.span.x0, this.house.span.x1, ROOM_FRONT);

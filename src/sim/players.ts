@@ -1,4 +1,5 @@
 import { DECORATIONS } from '../data/decorations';
+import { FLOWER_IDS } from '../data/flowers';
 import { PLACES, type Point } from '../data/layout';
 import { beachOpen } from './beach';
 import { SHOP_ORDER, stockOf } from './economy';
@@ -71,7 +72,8 @@ const hasDecorations = (world: World): boolean => world.decorations.length > 0 |
 export function heldChoices(world: World): Held[] {
   const stocked: Held[] = SHOP_ORDER.filter((item) => stockOf(world, item) > 0);
   // Without this, the last piece in the grass could never be picked up again.
-  return ['carrot', ...stocked, ...(beachOpen(world) ? (['rod'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
+  const flowers: Held[] = FLOWER_IDS.filter((id) => world.flowerSeeds[id] > 0);
+  return ['carrot', ...stocked, ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) ? (['rod'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
 }
 
 export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {

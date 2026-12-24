@@ -315,6 +315,40 @@ const MODELS: Record<DecoKind, (add: Add) => void> = {
     add(cone(0.16, 0.42, 12), OWN, [0, 0.69, 0]);
     for (const side of [-1, 1]) add(ball(0.018, 6), '#2f2f3a', [side * 0.05, 0.46, 0.12]);
   },
+  chalkboard(add) {
+    for (const x of [-0.46, 0.46]) for (const side of [-1, 1]) add(block(0.07, 1.3, 0.06), DARK_WOOD, [x, 0.63, side * 0.16], [-side * 0.24, 0, 0]);
+    add(block(1.1, 0.8, 0.06), OWN, [0, 0.82, 0.13], [-0.24, 0, 0]);
+    add(block(0.96, 0.66, 0.02), '#2f6b52', [0, 0.83, 0.165], [-0.24, 0, 0]);
+    add(star(0.13), '#ffffff', [-0.24, 0.84, 0.18], [-0.24, 0, 0]);
+    add(ring(0.1, 0.014), '#ffe08a', [0.06, 0.84, 0.18], [-0.24, 0, 0]);
+    for (const x of [0.28, 0.36]) add(block(0.03, 0.2, 0.012), '#ff8fab', [x, 0.84, 0.18], [-0.24, 0, 0]);
+  },
+  globe(add) {
+    add(tube(0.2, 0.25, 0.07, 18), DARK_WOOD, [0, 0.035, 0]);
+    add(tube(0.035, 0.05, 0.3, 10), DARK_WOOD, [0, 0.2, 0]);
+    add(ring(0.33, 0.025, Math.PI * 1.1), OWN, [0, 0.66, 0], [0, 0, -Math.PI / 2 - 0.4]);
+    add(ball(0.29, 20), '#4aa8e0', [0, 0.66, 0]);
+    for (const [a, b, r] of [[0.2, 0.3, 0.15], [0.9, -0.2, 0.13], [-0.7, 0.1, 0.16], [-0.3, -0.5, 0.1], [2.4, 0.2, 0.17], [3.6, -0.2, 0.14]] as const)
+      add(ball(r, 10), LEAF, [Math.sin(a) * Math.cos(b) * 0.2, 0.66 + Math.sin(b) * 0.2, Math.cos(a) * Math.cos(b) * 0.2]);
+  },
+  schoolBell(add) {
+    for (const x of [-0.32, 0.32]) add(block(0.09, 1.25, 0.12), DARK_WOOD, [x, 0.62, 0]);
+    add(block(0.84, 0.1, 0.16), DARK_WOOD, [0, 1.25, 0]);
+    for (const side of [-1, 1]) add(block(0.6, 0.06, 0.44), OWN, [side * 0.25, 1.41, 0], [0, 0, -side * 0.5]);
+    add(tube(0.02, 0.02, 0.14, 6), STONE, [0, 1.15, 0]);
+    add(tube(0.1, 0.2, 0.28, 16), '#f3b21a', [0, 0.95, 0]);
+    add(dome(0.1), '#f3b21a', [0, 1.08, 0]);
+    add(ring(0.2, 0.025), '#d9920f', [0, 0.81, 0], [Math.PI / 2, 0, 0]);
+    add(ball(0.055, 8), DARK_WOOD, [0, 0.79, 0]);
+  },
+  schoolBag(add) {
+    add(ball(0.3, 14), OWN, [0, 0.33, 0], [0, 0, 0], [0.95, 1.1, 0.6]);
+    add(ball(0.2, 12), OWN_DARK, [0, 0.22, 0.13], [0, 0, 0], [1, 0.75, 0.6]);
+    add(ring(0.07, 0.02), OWN_DARK, [0, 0.67, 0]);
+    add(block(0.34, 0.03, 0.02), '#ffe08a', [0, 0.41, 0.175]);
+    add(star(0.07), '#ffe08a', [0, 0.22, 0.25]);
+    for (const x of [-0.14, 0.14]) add(ring(0.17, 0.025, Math.PI), OWN_DARK, [x, 0.33, -0.15], [0, Math.PI / 2, 0]);
+  },
   sandcastle(add) {
     const [sand, dark] = ['#f0cf8a', '#dcb469'];
     add(block(1.1, 0.12, 1.1), dark, [0, 0.06, 0]);

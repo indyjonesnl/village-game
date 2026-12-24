@@ -61,6 +61,7 @@ export function canDecorate(world: World, kind: DecoKind, gx: number, gz: number
   const [w, d] = halfSize({ kind, turn });
   const near = (x: number, z: number, margin: number) => Math.abs(x - gx) < w + margin && Math.abs(z - gz) < d + margin;
   if (world.fences.some((f) => near(f.gx, f.gz, 0.4))) return false;
+  if (world.flowers.some((f) => near(f.gx, f.gz, 0.3))) return false;
   if (DECORATIONS[kind].solid && world.animals.some((a) => a.follow === null && near(a.x, a.z, 0.35))) return false;
   return world.decorations.every((other) => {
     if (layerOf(other.kind) !== layerOf(kind)) return true;

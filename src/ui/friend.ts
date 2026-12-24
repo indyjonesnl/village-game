@@ -1,6 +1,6 @@
 import { VILLAGER_LOOKS } from '../data/avatars';
 import { TEXT } from '../data/en';
-import { FRIENDS, MAX_HEARTS } from '../data/friends';
+import { isFavourite, MAX_HEARTS } from '../data/friends';
 import type { Portraits } from '../render/portraits';
 import { inBasket } from '../sim/bakery';
 import { PRODUCT_IDS } from '../sim/economy';
@@ -76,7 +76,7 @@ export class FriendCard implements Screen {
       icon: item,
       label: TEXT[item],
       enabled: this.canGive(item),
-      extra: el('div', 'facts', el('span', 'stock', String(inBasket(world, item))), world.basket[item].golden ? el('span', 'stock gold', String(world.basket[item].golden)) : null, FRIENDS[this.id].favourites.includes(item) ? picture(icon('heart'), 'icon gives') : null),
+      extra: el('div', 'facts', el('span', 'stock', String(inBasket(world, item))), world.basket[item].golden ? el('span', 'stock gold', String(world.basket[item].golden)) : null, isFavourite(this.id, item) ? picture(icon('heart'), 'icon gives') : null),
     }));
     if (this.wish) {
       const { item, count } = this.wish;

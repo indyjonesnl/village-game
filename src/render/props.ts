@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IDEAS } from '../data/ideas';
-import { ANIMAL_STORE, BAKERY, BOUND, DECO_CART, HOUSES, type HouseId, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, POND, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, BOUND, DECO_CART, FLOWER_SHOP, HOUSES, type HouseId, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, POND, SCHOOL, SHOP, SPOTS, TILE, tileCenter, TREES } from '../data/layout';
 import { beachOpen, museumOpen } from '../sim/beach';
 import { bakeryOpen, somethingReady } from '../sim/bakery';
-import { storeOpen } from '../sim/economy';
+import { flowerShopOpen, storeOpen } from '../sim/economy';
+import { schoolOpen } from '../sim/school';
 import { ideaStatus } from '../sim/ideas';
 import type { IdeaId, World } from '../sim/types';
 import { FIELD_IDEAS, fieldFor } from '../sim/world';
@@ -134,10 +135,12 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   rightRoom: [2.15, 3.0, 0.3],
   beachPath: [-1.75, 3.55, 0.5],
   museum: [1.75, 3.55, 0.5],
+  flowerShop: [-1.4, 4.4, 0.45],
+  school: [1.4, 4.4, 0.45],
 };
 const BLOSSOM_COLORS: Record<IdeaId, string> = {
   sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b', wideField: '#b3743c', hugeField: '#95592b',
-  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a', leftRoom: '#6fb7ff', rightRoom: '#ff8fd0', beachPath: '#3fd0e0', museum: '#e8d6a8',
+  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a', leftRoom: '#6fb7ff', rightRoom: '#ff8fd0', beachPath: '#3fd0e0', museum: '#e8d6a8', flowerShop: '#ff9ecb', school: '#5b7fd0',
 };
 
 function ideaTreeMesh(): THREE.Mesh {
@@ -255,6 +258,78 @@ function museumMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
   return { solid: s.mesh('solid'), windows: s.geometry('windows') };
 }
 
+/** Pots, buckets and a striped awning, under a flower as large as a sign. */
+function flowerShopMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
+  const s = new Shaper<'solid' | 'windows'>();
+  const { w, d } = FLOWER_SHOP;
+  const front = d / 2 - 0.8;
+  const add: AddPart = (shape, color, at, turn) => s.add('solid', shape, color, { at, turn });
+  add(block(w, 2.5, d - 0.8), '#ffe4ec', [0, 1.25, -0.4]);
+  add(block(w + 0.1, 0.25, d - 0.7), '#c9b79c', [0, 0.12, -0.4]);
+  add(roof(w + 0.7, 1.4, d - 0.1), '#5aa845', [0, 2.45, -0.35]);
+  add(block(0.9, 1.6, 0.08), '#2a9d8f', [-1.5, 0.85, front + 0.03]);
+  s.add('windows', block(2.4, 1.05, 0.06), GLASS, { at: [0.75, 1.35, front + 0.03] });
+  add(block(0.06, 1.05, 0.05), CREAM, [0.75, 1.35, front + 0.06]);
+  add(block(2.6, 0.1, 0.6), '#c78a52', [0.75, 0.72, front + 0.3]);
+  add(block(2.4, 0.7, 0.4), WOOD, [0.75, 0.35, front + 0.25]);
+  const colors = ['#e63946', '#ffd02e', '#3f8efc', '#ff8c2e', '#9b5de5'];
+  colors.forEach((color, i) => {
+    const x = -0.25 + i * 0.5;
+    add(tube(0.15, 0.11, 0.24, 10), i % 2 ? '#8d99ae' : '#c96f4a', [x, 0.89, front + 0.34]);
+    for (let j = 0; j < 5; j++) add(ball(0.09, 7), color, [x + Math.sin(j * 1.26) * 0.11, 1.12 + (j % 2) * 0.07, front + 0.34 + Math.cos(j * 1.26) * 0.09]);
+  });
+  for (const x of [-2.25, -0.78]) {
+    add(tube(0.22, 0.16, 0.34, 12), '#c96f4a', [x, 0.17, front + 0.4]);
+    add(ball(0.26, 10), '#5fae4b', [x, 0.5, front + 0.4]);
+    for (let j = 0; j < 6; j++) add(ball(0.07, 6), '#ff8fab', [x + Math.sin(j) * 0.2, 0.52 + (j % 3) * 0.07, front + 0.4 + Math.abs(Math.cos(j)) * 0.2]);
+  }
+  for (let i = 0; i < 8; i++) add(block(w / 8, 0.08, 1), i % 2 ? '#ffffff' : '#ff8fab', [-w / 2 + (i + 0.5) * (w / 8), 2.12, front + 0.42], [0.42, 0, 0]);
+  flowerSign(add, 0, 3.05, d / 2 - 0.35, 1.7);
+  return { solid: s.mesh('solid'), windows: s.geometry('windows') };
+}
+
+function flowerSign(add: AddPart, x: number, y: number, z: number, size = 1): void {
+  for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.13 * size, 0.13 * size, 0.07, 14), '#e63946', [x + Math.sin(i * 1.047) * 0.19 * size, y + Math.cos(i * 1.047) * 0.19 * size, z], [Math.PI / 2, 0, 0]);
+  add(new THREE.CylinderGeometry(0.12 * size, 0.12 * size, 0.12, 14), '#ffd93d', [x, y, z], [Math.PI / 2, 0, 0]);
+}
+
+/** Bricks, a clock and a bell in its little tower. */
+function schoolMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
+  const s = new Shaper<'solid' | 'windows'>();
+  const { w, d } = SCHOOL;
+  const front = d / 2 - 0.4;
+  const add: AddPart = (shape, color, at, turn) => s.add('solid', shape, color, { at, turn });
+  add(block(w, 2.5, d - 0.4), '#e08a5f', [0, 1.25, -0.2]);
+  add(block(w + 0.1, 0.3, d - 0.3), '#c9b79c', [0, 0.15, -0.2]);
+  add(block(w + 0.06, 0.1, d - 0.34), CREAM, [0, 2.42, -0.2]);
+  add(roof(w + 0.8, 1.4, d + 0.1), '#3a6ea5', [0, 2.45, -0.2]);
+  add(block(1.5, 1.4, 0.3), CREAM, [0, 2.6, front + 0.4]);
+  add(roof(1.9, 0.7, 0.9), '#3a6ea5', [0, 3.25, front + 0.2]);
+  add(new THREE.CylinderGeometry(0.4, 0.4, 0.08, 22), '#ffffff', [0, 2.7, front + 0.57], [Math.PI / 2, 0, 0]);
+  add(ring(0.4, 0.04), '#f3a712', [0, 2.7, front + 0.6]);
+  add(block(0.05, 0.26, 0.03), '#5b4636', [0, 2.8, front + 0.63]);
+  add(block(0.2, 0.05, 0.03), '#5b4636', [0.08, 2.7, front + 0.63]);
+  for (const x of [-0.3, 0.3]) add(block(0.08, 0.6, 0.08), CREAM, [x, 4.05, -0.4]);
+  add(cone(0.6, 0.45, 4), '#3a6ea5', [0, 4.55, -0.4], [0, Math.PI / 4, 0]);
+  schoolSign(add, 0, 4.08, -0.4);
+  for (const x of [-0.27, 0.27]) add(block(0.5, 1.45, 0.08), '#2a9d8f', [x, 0.85, front + 0.04]);
+  for (const x of [-0.08, 0.08]) add(ball(0.045, 8), '#ffc93c', [x, 0.9, front + 0.11]);
+  add(block(1.5, 0.12, 0.6), '#d9cdb4', [0, 0.06, front + 0.3]);
+  for (const x of [-1.75, 1.75]) {
+    add(block(1.25, 1.15, 0.08), CREAM, [x, 1.35, front + 0.01]);
+    s.add('windows', block(1.05, 0.95, 0.06), GLASS, { at: [x, 1.35, front + 0.04] });
+    add(block(0.06, 0.95, 0.04), CREAM, [x, 1.35, front + 0.09]);
+    add(block(1.05, 0.06, 0.04), CREAM, [x, 1.35, front + 0.09]);
+  }
+  return { solid: s.mesh('solid'), windows: s.geometry('windows') };
+}
+
+function schoolSign(add: AddPart, x: number, y: number, z: number): void {
+  add(tube(0.09, 0.2, 0.3, 14), '#f3b21a', [x, y, z]);
+  add(ball(0.09, 10), '#f3b21a', [x, y + 0.15, z]);
+  add(ball(0.05, 8), '#5b4636', [x, y - 0.18, z]);
+}
+
 /** A scallop, as large as a sign. */
 function shellSign(add: AddPart, x: number, y: number, z: number): void {
   for (let i = -3; i <= 3; i++) add(pill(0.055, 0.3), i % 2 ? '#ffc2b3' : '#ff9f8a', [x + Math.sin(i * 0.32) * 0.2, y - 0.14 + Math.cos(i * 0.32) * 0.2, z], [0, 0, -i * 0.32]);
@@ -368,7 +443,7 @@ function hedgeAndFlowers(): { hedge: THREE.Mesh; closed: THREE.Mesh } {
     const a = i * 2.399;
     const r = 8 + (i / 130) * 17;
     const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
-    const taken = [...HOUSES, SHOP, ANIMAL_STORE, BAKERY, MUSEUM, DECO_CART].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
+    const taken = [...HOUSES, SHOP, ANIMAL_STORE, BAKERY, MUSEUM, FLOWER_SHOP, SCHOOL, DECO_CART].some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.6);
     if (taken || Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || Math.abs(x) > BOUND - 1 || Math.abs(z) > BOUND - 1) continue;
     if (field.some((c) => Math.abs(x - c.x) < TILE && Math.abs(z - c.z) < TILE) || pathDistance(x, z) < PATH_WIDTH / 2 + 0.2) continue;
     s.add('h', tube(0.015, 0.015, 0.22, 5), '#5aa845', { at: [x, 0.11, z] });
@@ -377,6 +452,13 @@ function hedgeAndFlowers(): { hedge: THREE.Mesh; closed: THREE.Mesh } {
   const [hedge, closed] = [s.mesh('h'), s.mesh('closed')];
   hedge.receiveShadow = closed.receiveShadow = true;
   return { hedge, closed };
+}
+
+/** A building that starts as a building site. */
+interface Workplace {
+  solid: THREE.Mesh;
+  panes: THREE.Mesh;
+  site: THREE.Mesh;
 }
 
 /** The village without people and crops. */
@@ -393,6 +475,8 @@ export class Props {
   private readonly shutter: THREE.Mesh;
   private readonly bakery: { solid: THREE.Mesh; panes: THREE.Mesh; warm: THREE.Mesh; site: THREE.Mesh };
   private readonly museum: { solid: THREE.Mesh; panes: THREE.Mesh; site: THREE.Mesh };
+  private readonly flowerShop: Workplace;
+  private readonly school: Workplace;
   private readonly beach = { closed: new THREE.Mesh(), gate: beachGateMesh() };
 
   constructor() {
@@ -422,6 +506,8 @@ export class Props {
     this.museum.site.position.set(MUSEUM.x, 0, MUSEUM.z);
     this.museum.site.receiveShadow = true;
     this.group.add(this.museum.site);
+    this.flowerShop = this.addWorkplace(flowerShopMesh(), FLOWER_SHOP, 4, flowerSign);
+    this.school = this.addWorkplace(schoolMesh(), SCHOOL, 4.8, schoolSign);
     const store = animalStoreMesh();
     this.shutter = store.shutter;
     store.solid.add(store.shutter);
@@ -461,7 +547,7 @@ export class Props {
         ...LAMPS.map(([x, z]) => [x, z, 3.4] as [number, number, number]),
         ...HOUSES.filter((h) => h.id !== 'newcomer').map((h) => [h.x, h.z + h.d / 2 + 0.6, 2.6] as [number, number, number]),
         [BAKERY.x, BAKERY.z + BAKERY.d / 2 + 0.6, 2.6],
-        [MUSEUM.x, MUSEUM.z + MUSEUM.d / 2 + 0.6, 2.6],
+        ...[MUSEUM, FLOWER_SHOP, SCHOOL].map((b) => [b.x, b.z + b.d / 2 + 0.6, 2.6] as [number, number, number]),
       ]),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
@@ -472,6 +558,17 @@ export class Props {
     this.blossoms = new THREE.InstancedMesh(flower.geometry('b'), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), IDEAS.length);
     this.blossoms.position.set(PLACES.ideaTree.x, 0, PLACES.ideaTree.z);
     this.group.add(this.blossoms);
+  }
+
+  private addWorkplace({ solid, windows }: { solid: THREE.Mesh; windows: THREE.BufferGeometry }, place: { x: number; z: number; w: number; d: number }, height: number, sign: Parameters<typeof buildingSite>[1]): Workplace {
+    const panes = new THREE.Mesh(windows, this.unlit);
+    solid.add(panes);
+    this.addOccluder(solid, place.x, place.z, place.w / 2, place.d / 2, height);
+    const site = buildingSite(place, sign);
+    site.position.set(place.x, 0, place.z);
+    site.receiveShadow = true;
+    this.group.add(site);
+    return { solid, panes, site };
   }
 
   private addOccluder(mesh: THREE.Mesh, x: number, z: number, halfWidth: number, halfDepth: number, height: number): void {
@@ -491,6 +588,11 @@ export class Props {
     this.museum.solid.visible = museumOpen(world);
     this.museum.site.visible = !museumOpen(world);
     this.museum.panes.material = lamps ? this.lit : this.unlit;
+    for (const [{ solid, panes, site }, open] of [[this.flowerShop, flowerShopOpen(world)], [this.school, schoolOpen(world)]] as const) {
+      solid.visible = open;
+      site.visible = !open;
+      panes.material = lamps ? this.lit : this.unlit;
+    }
     this.beach.gate.visible = beachOpen(world);
     this.beach.closed.visible = !beachOpen(world);
     this.bakery.panes.material = lamps ? this.lit : this.unlit;

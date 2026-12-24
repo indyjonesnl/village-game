@@ -21,7 +21,42 @@ const pad = path('M14 15h20c7 0 10 8 11 15 1 6-5 8-9 3l-3-4H15l-3 4c-4 5-10 3-9-
 const fishy = (body: string, fin: string, extra = '', ry = 10) =>
   path('M33 24l12-10v20z', fin) + path(`M14 ${25 - ry}l8-7 9 8z`, fin) + `<ellipse cx="21" cy="24" rx="18" ry="${ry}" fill="${body}"/>` + extra + circle(11, 21, 3, '#fff') + circle(10.5, 21, 1.8, INK);
 
+const FLOWER_COLORS = { redFlower: '#e63946', yellowFlower: '#ffd02e', blueFlower: '#3f8efc', orangeFlower: '#ff8c2e', purpleFlower: '#9b5de5', greenFlower: '#38b36b' } as const;
+const bloom = (x: number, y: number, size: number, color: string) => petals(x, y, 9 * size, 6, 6.5 * size, color) + circle(x, y, 5.5 * size, '#fff3b0');
+const stalk = line('M24 24v20M24 38c6-1 9-4 10-8M24 41c-6-1-9-4-10-8', LEAF, 3.500);
+const rainbowBloom = (x: number, y: number, size: number) => ['#e63946', '#ff8c2e', '#ffd02e', '#38b36b', '#3f8efc', '#9b5de5'].map((color, i) => circle(+(x + Math.sin(i * 1.047) * 9 * size).toFixed(1), +(y - Math.cos(i * 1.047) * 9 * size).toFixed(1), 6.5 * size, color)).join('') + circle(x, y, 5.5 * size, '#fff');
+const flower = (color: string) => stalk + bloom(24, 17, 1, color);
+const bunch = (blooms: string) => line('M24 42L14 18M24 42V16M24 42l10-24', LEAF, 3) + blooms + path('M12 27h24l-8 18h-8z', '#fff') + path('M12 27h24l-2 5H14z', '#ff8fab');
+const bell = (color: string) => path('M24 6c10 0 13 8 13 16 0 7 2 10 5 13H6c3-3 5-6 5-13 0-8 3-16 13-16z', color) + circle(24, 39, 4.500, INK) + circle(24, 5, 3, INK);
+const STAR = 'M24 3l6.500 13.500L45 18.500 34.500 28.500 37 43 24 36 11 43l2.500-14.500L3 18.500l14.500-2z';
+
 const ICONS = {
+  redFlower: flower(FLOWER_COLORS.redFlower),
+  yellowFlower: flower(FLOWER_COLORS.yellowFlower),
+  blueFlower: flower(FLOWER_COLORS.blueFlower),
+  orangeFlower: flower(FLOWER_COLORS.orangeFlower),
+  purpleFlower: flower(FLOWER_COLORS.purpleFlower),
+  greenFlower: flower(FLOWER_COLORS.greenFlower),
+  rainbowFlower: stalk + rainbowBloom(24, 17, 1),
+  bouquet: bunch(bloom(13, 17, 0.7, '#e63946') + bloom(35, 17, 0.7, '#e63946') + bloom(24, 12, 0.7, '#e63946')),
+  fineBouquet: bunch(bloom(13, 17, 0.7, '#9b5de5') + bloom(35, 17, 0.7, '#3f8efc') + bloom(24, 12, 0.7, '#ffd02e')) + circle(24, 32, 3.500, GOLD),
+  trowel: line('M8 8l12 12', '#c98a4b', 7) + path('M19 24l6-6c8 0 16 8 18 25-17-2-24-11-24-19z', '#8d99ae') + line('M27 26l9 10', '#dfe6ee', 2.500),
+  flowerShop: path('M7 20h34v23H7z', '#ffe4ec') + path('M4 9h40l2 12H2z', '#5fb548') + path('M12 9h8l-1 12h-9zM28 9h8l2 12h-9z', '#fff') + bloom(24, 33, 0.75, '#e63946'),
+  school: path('M6 20h36v24H6z', '#e08a5f') + path('M3 21L24 8l21 13z', '#3a6ea5') + path('M19 3h10v11H19z', '#fff3dc') + circle(24, 9, 3, GOLD) + path('M19 30h10v14H19z', '#7d4f2b') + path('M9 27h7v7H9zM32 27h7v7h-7z', '#cdefff'),
+  chalkboard: path('M5 5h38v27H5z', '#a86f3f') + path('M8 8h32v21H8z', '#2f6b52') + line('M14 24l4-11 4 11M16 20h5M27 14h8M31 14v10', '#fff', 2.500) + line('M12 33L8 45M36 33l4 12', '#7d4f2b', 4),
+  globe: circle(24, 20, 15, BLUE) + path('M14 12c6-5 10-3 9 2-1 4-6 3-8 8-4-2-4-7-1-10zM27 20c5-3 9 0 9 4-3 6-6 8-8 5-2-3-3-6-1-9z', LEAF) + line('M35 5a19 19 0 0 1-3 32M24 39v4M15 44h18', '#a86f3f', 3.500),
+  schoolBell: bell(GOLD),
+  schoolBag: path('M16 10a8 7 0 0 1 16 0z', '#b3423a') + path('M9 16c0-5 4-7 9-7h12c5 0 9 2 9 7v27H9z', RED) + path('M13 28h22v11H13z', '#b3423a') + line('M13 21h22', '#ffd45e', 3) + circle(24, 31, 2.500, GOLD),
+  counting: path('M4 6h40v36H4z', '#fff') + [[13, 16], [24, 16], [35, 16], [13, 31], [24, 31]].map(([x, y]) => circle(x!, y!, 4.500, RED)).join('') + line('M32 31h7M35.500 27.500v7', LEAF, 3),
+  pairs: `<rect x="3" y="9" width="19" height="30" rx="4" fill="#4cc9f0"/><rect x="26" y="9" width="19" height="30" rx="4" fill="#4cc9f0"/>` + [12.500, 35.500].map((x) => circle(x, 24, 6, GOLD)).join(''),
+  nextGame: circle(8, 24, 6, RED) + circle(21, 24, 6, BLUE) + circle(34, 24, 6, RED) + `<circle cx="44" cy="24" r="5" fill="none" stroke="${INK}" stroke-width="2.500" stroke-dasharray="3 3"/>`,
+  tuneGame: `<g transform="translate(-4 4) scale(.62)">${bell('#e63946')}</g><g transform="translate(20 14) scale(.62)">${bell('#3f8efc')}</g>` + line('M34 14V4l7-2', INK, 2.500) + circle(32, 14, 3, INK),
+  bell0: bell('#e63946'),
+  bell1: bell('#ffd02e'),
+  bell2: bell('#38b36b'),
+  bell3: bell('#3f8efc'),
+  card: `<rect x="7" y="2" width="34" height="44" rx="6" fill="#4cc9f0"/><rect x="11" y="6" width="26" height="36" rx="4" fill="#8fdcf5"/>` + `<g transform="translate(12 12) scale(.5)">${path(STAR, '#fff')}</g>`,
+  star: path(STAR, GOLD),
   goldfish: fishy('#f58220', '#ffb347', line('M20 19a5 5 0 0 1 0 10M27 20a4 4 0 0 1 0 8', '#ffb347', 2.500)),
   perch: fishy('#7fa650', '#e4572e', line('M18 16v14M24 15v16M30 17v12', '#4f7035', 3)),
   catfish: fishy('#7d8794', '#5c6673', line('M5 27l-3 8M9 30l-1 9', '#5c6673', 2.500), 11),
@@ -170,6 +205,10 @@ const ICONS = {
   bin: path('M10 14h28l-3 30H13z', RED) + path('M7 8h34v5H7zM19 4h10v5H19z', '#b3423a') + line('M19 21v15M29 21v15', '#fff', 3),
   present: path('M7 20h34v23H7z', '#ff8fab') + path('M4 12h40v9H4z', '#ff6b8b') + path('M21 12h6v31h-6z', GOLD) + line('M24 12c-10-12-15 0 0 0 15 0 10-12 0 0', GOLD, 4),
 } as const;
+
+/** A young flower in a pot, as the shop sells it. */
+export const potted = (kind: keyof typeof FLOWER_COLORS): string =>
+  `<svg viewBox="0 0 48 48" aria-hidden="true">${line('M24 32V18', LEAF, 3.500) + bloom(24, 14, 0.75, FLOWER_COLORS[kind]) + path('M11 27h26v6H11z', '#b85c3c') + path('M14 33h20l-3 13H17z', '#d0704a')}</svg>`;
 
 export type IconName = keyof typeof ICONS;
 export const icon = (name: IconName): string => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[name]}</svg>`;

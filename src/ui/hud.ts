@@ -1,5 +1,6 @@
 import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
+import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
 import { BEACH_GATE } from '../data/beach';
 import { PLACES, tileCenter } from '../data/layout';
@@ -10,14 +11,14 @@ import { stockOf } from '../sim/economy';
 import { heldChoices, playerAt } from '../sim/players';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
-import type { FindId, Player, Slot, World } from '../sim/types';
+import type { FindId, FlowerId, Player, Slot, World } from '../sim/types';
 import type { Hint } from '../sim/villagers';
 import { animate, el, picture, setText } from './dom';
 import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, museum: 2.5, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
+const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, museum: 2.5, flowerShop: 2.3, school: 2.4, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
 export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -30,6 +31,7 @@ const HINT_SECONDS = 5;
 const CARD_SECONDS = 5;
 const CATCH_SECONDS = 2;
 const WISH_DISTANCE = 7;
+const MAX_CHOICES = 13;
 
 function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): { icon: IconName; x: number; y: number; z: number } {
   switch (target.kind) {
@@ -61,6 +63,11 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       const { x, z } = playerAt(world, slot)!;
       return { icon: 'decoBox', x, y: 2.1, z };
     }
+    case 'flower': {
+      const { gx: x, gz: z, action } = target;
+      const kind = world.flowers.find((f) => f.gx === x && f.gz === z)?.kind;
+      return { icon: { plant: playerAt(world, slot)!.held as FlowerId, take: 'trowel' as const, pick: kind!, water: 'can' as const }[action], x, y: 1.25, z };
+    }
     case 'fence':
       return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
     case 'doormat':
@@ -74,7 +81,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'bakery':
       return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...PLACES.bakery, y: PLACE_HEIGHT.bakery };
     default: {
-      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', museum: 'museum', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
+      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', museum: 'museum', flowerShop: 'flowerShop', school: 'school', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }
@@ -82,8 +89,10 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
 
 function countInHand(world: World, player: Player): string {
   if (player.held === 'carrot') return '∞';
-  if (player.held === 'rod') return '';
-  if (player.held !== 'decoBox') return String(stockOf(world, player.held));
+  if (player.held === 'rod' || player.held === 'trowel') return '';
+  const flower = FLOWER_IDS.find((id) => id === player.held);
+  if (flower) return String(world.flowerSeeds[flower]);
+  if (player.held !== 'decoBox') return String(stockOf(world, player.held as Parameters<typeof stockOf>[1]));
   return String(player.deco ? world.decoBox[player.deco] : Object.values(world.decoBox).reduce((sum, n) => sum + n, 0));
 }
 
@@ -181,7 +190,9 @@ export class Hud {
     const key = `${choices.join()}|${player.held}`;
     if (key !== this.shown.choices) {
       this.shown.choices = key;
-      this.choices.replaceChildren(...(choices.length > 1 ? choices : []).map((c) => picture(icon(c), c === player.held ? 'icon chosen' : 'icon')));
+      // Half a screen has room for so many; the rest comes into view while choosing.
+      const from = Math.max(0, Math.min(choices.indexOf(player.held) - (MAX_CHOICES >> 1), choices.length - MAX_CHOICES));
+      this.choices.replaceChildren(...(choices.length > 1 ? choices.slice(from, from + MAX_CHOICES) : []).map((c) => picture(icon(c), c === player.held ? 'icon chosen' : 'icon')));
     }
 
     const day = world.clock / DAY;

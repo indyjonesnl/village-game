@@ -25,6 +25,8 @@ test('the tree matches the design', () => {
     ['rightRoom', 'leftRoom', 'cosy', 16, 500],
     ['beachPath', 'strawberry', 'harvest', 20, 150],
     ['museum', 'beachPath', 'finds', 6, 400],
+    ['flowerShop', 'strawberry', 'cosy', 5, 200],
+    ['school', 'bakery', 'hearts', 10, 400],
   ]);
 });
 
@@ -46,6 +48,8 @@ test('a new village shows two ideas, their followers as silhouettes, and hides t
     rightRoom: 'hidden',
     beachPath: 'hidden',
     museum: 'hidden',
+    flowerShop: 'hidden',
+    school: 'hidden',
   });
 });
 

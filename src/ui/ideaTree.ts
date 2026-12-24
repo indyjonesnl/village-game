@@ -9,24 +9,26 @@ import { backItem, MenuGrid, type MenuInput, type Screen } from './menu';
 
 /** The tree grows upwards: first ideas at the bottom. */
 const PLACES: Record<IdeaId, { x: number; y: number }> = {
-  tomato: { x: 1, y: 0 },
-  pumpkin: { x: 2, y: 0 },
-  watermelon: { x: 3, y: 0 },
-  hugeField: { x: 4, y: 0 },
-  strawberry: { x: 1, y: 1 },
-  bigField: { x: 2, y: 1 },
-  wideField: { x: 3, y: 1 },
-  seedBag: { x: 4, y: 1 },
-  sprinkler: { x: 5, y: 1 },
-  bakery: { x: 5, y: 0 },
-  leftRoom: { x: 1, y: 2 },
-  sunflower: { x: 2, y: 2 },
-  bigCan: { x: 4, y: 2 },
-  rightRoom: { x: 5, y: 2 },
-  museum: { x: 0, y: 0 },
-  beachPath: { x: 0, y: 1 },
+  watermelon: { x: 2, y: 0 },
+  school: { x: 5, y: 0 },
+  museum: { x: 0, y: 1 },
+  tomato: { x: 1, y: 1 },
+  pumpkin: { x: 2, y: 1 },
+  hugeField: { x: 3, y: 1 },
+  bakery: { x: 5, y: 1 },
+  beachPath: { x: 0, y: 2 },
+  strawberry: { x: 1, y: 2 },
+  bigField: { x: 2, y: 2 },
+  wideField: { x: 3, y: 2 },
+  seedBag: { x: 4, y: 2 },
+  sprinkler: { x: 5, y: 2 },
+  flowerShop: { x: 0, y: 3 },
+  leftRoom: { x: 1, y: 3 },
+  sunflower: { x: 2, y: 3 },
+  bigCan: { x: 4, y: 3 },
+  rightRoom: { x: 5, y: 3 },
 };
-const BACK_PLACE = { x: 3, y: 2 };
+const BACK_PLACE = { x: 3, y: 3 };
 const DEED_ICONS: Record<keyof Deeds, IconName> = { harvest: 'basket', water: 'drop', plant: 'sprout', harvestStrawberry: 'strawberry', harvestPumpkin: 'pumpkin', hearts: 'talk', cosy: 'decoBox', finds: 'scallop' };
 
 export class IdeaTreeScreen implements Screen {

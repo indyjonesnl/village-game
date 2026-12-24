@@ -52,7 +52,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .lost, .card { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 22px 30px; background: var(--cream); border: 6px solid var(--edge); border-radius: 34px; text-align: center; }
 .lost .icon, .card .icon { width: 70px; height: 70px; }
 .lost .label, .card .label { width: 100%; }
-.card { top: 26%; animation: arrive 0.3s ease-out; }
+.card { top: 26%; z-index: 4; animation: arrive 0.3s ease-out; }
 
 /* Menus */
 .cap { display: inline-block; min-width: 26px; box-sizing: border-box; padding: 2px 9px; font-size: 15px; line-height: 22px; text-align: center; white-space: nowrap; color: #fff; background: var(--ink); border-radius: 9px; box-shadow: 0 3px 0 #3d2e23; }
@@ -112,6 +112,28 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .catch.shown { visibility: visible; }
 .catch .icon { width: 74px; height: 74px; padding: 10px; background: #fff; border: 5px solid var(--edge); border-radius: 50%; animation: arrive 0.3s ease-out; }
 .catch.golden .icon { background: #fff3c9; border-color: var(--gold); }
+.flower-shop .detail { flex: 1; justify-content: center; }
+.flower-shop .detail .icon { width: 36px; height: 36px; }
+.school { padding: 20px 12px; }
+.school .class > .grid .item, .school .lesson:not(.compact) .item { box-sizing: border-box; min-width: 0; width: 100px; }
+.school .pairs.crowded .item > .icon { width: 58px; height: min(58px, 8.5vh); }
+.school .cap { white-space: normal; }
+.class, .lesson { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.lesson .show { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 12px; border-radius: 24px; background: #fff; min-height: 46px; }
+.lesson.counting .show { max-width: 250px; }
+.lesson .show .icon { width: 42px; height: 42px; }
+.lesson.next .show { flex-wrap: nowrap; }
+.lesson.next .show .icon { width: 36px; height: 36px; }
+.gap { width: 38px; height: 38px; line-height: 38px; text-align: center; font-size: 24px; border: 3px dashed var(--edge); border-radius: 12px; }
+.digit { font-size: 44px; line-height: 50px; }
+.pips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 72px; }
+.counting .item[data-id^=o] .label { display: none; }
+.lesson .glow { box-shadow: 0 0 0 5px var(--gold); animation: bob 0.8s ease-in-out infinite; }
+.lesson.pairs .label { display: none !important; }
+.lesson.pairs .item[data-id=back] .label { display: block !important; position: static; }
+.listening .item[data-id^=b]:not([data-id=back]) { cursor: default; }
+.lit { animation: lit 0.5s ease-out; }
+@keyframes lit { 0%, 60% { background: #ffe88a; scale: 1.18; } }
 .cosy { display: inline-flex; align-items: center; gap: 8px; }
 .cosy .icon { width: 34px; height: 34px; }
 .deco-card { top: auto; bottom: 14px; transform: translateX(-50%); animation: none; padding: 10px; }

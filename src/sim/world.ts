@@ -1,10 +1,11 @@
 import { DECO_KINDS } from '../data/decorations';
 import { FIND_IDS } from '../data/finds';
+import { FLOWER_IDS } from '../data/flowers';
 import { FRIEND_IDS } from '../data/friends';
 import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { HOUR } from './time';
-import type { FindId, Friend, Home, Tile, World } from './types';
+import type { FindId, FlowerId, Friend, Home, School, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -34,6 +35,9 @@ export const fieldFor = (ideas: readonly unknown[]): Tile[] => [
 export const newHome = (): Home => ({ walls: [0], floors: [0], rooms: ROOMS.map(() => ({ wall: 0, floor: 0 })) });
 export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false, wish: null });
 
+export const noFlowers = () => Object.fromEntries(FLOWER_IDS.map((id) => [id, 0])) as Record<FlowerId, number>;
+export const newSchool = (): School => ({ stars: 0, mornings: 0, pupils: {} });
+
 export function createWorld(seed: number): World {
   return {
     rng: seed >>> 0,
@@ -59,6 +63,8 @@ export function createWorld(seed: number): World {
       pumpkinPie: { normal: 0, golden: 0 },
       egg: { normal: 0, golden: 0 },
       wool: { normal: 0, golden: 0 },
+      bouquet: { normal: 0, golden: 0 },
+      fineBouquet: { normal: 0, golden: 0 },
       ...(Object.fromEntries(FIND_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<FindId, { normal: number; golden: number }>),
     },
     tiles: fieldFor([]),
@@ -93,5 +99,9 @@ export function createWorld(seed: number): World {
     shells: [],
     found: [],
     given: [],
+    flowers: [],
+    flowerSeeds: noFlowers(),
+    picked: noFlowers(),
+    school: newSchool(),
   };
 }

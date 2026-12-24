@@ -1,20 +1,25 @@
 import { DECORATIONS } from '../data/decorations';
 import { BEACH_GATE } from '../data/beach';
+import { CROP_IDS } from '../data/crops';
+import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
-import { ANIMAL_STORE, BAKERY, MUSEUM, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, MUSEUM, PLACES, type Point, SHOP, tileCenter } from '../data/layout';
 import { beachOpen, museumOpen, waterAhead } from './beach';
 import { bakeryOpen, basketCount, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
 import { canDecorate, decoAhead, decoSpot, freeSeat, layerOf } from './decorations';
 import { canFence, cellAhead, fenceAt } from './fences';
+import { canPlantFlower, flowerShopOpen } from './flowers';
+import { flowerAt } from './ground';
 import { roomOpen, wallBetween } from './house';
 import { playerAt } from './players';
+import { schoolOpen } from './school';
 import type { DecoKind, FriendId, Player, Slot, World } from './types';
 
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
   | { kind: 'catalog'; room: number }
   | { kind: 'gate'; to: 'beach' | 'village' }
   /** Water ahead of someone with a rod, and a line that is already in it. */
@@ -24,6 +29,7 @@ export type Target =
   | { kind: 'placeDeco'; deco: DecoKind; gx: number; gz: number; turn: number }
   | { kind: 'decoBox' }
   | { kind: 'fence'; gx: number; gz: number; action: 'place' | 'pick' }
+  | { kind: 'flower'; gx: number; gz: number; action: 'plant' | 'take' | 'pick' | 'water' }
   | { kind: 'animal'; id: number; action: 'pet' | 'card' | 'stay' }
   | { kind: 'villager'; id: FriendId }
   | null;
@@ -41,7 +47,7 @@ const FOLLOWER_REACH = 3.2;
 function tileAction(world: World, player: Player, index: number): TileAction | null {
   const tile = world.tiles[index]!;
   if (tile.sprinkler) return 'pickSprinkler';
-  if (!tile.crop) return player.held === 'fence' || player.held === 'rod' || player.held === 'decoBox' ? null : player.held === 'sprinkler' ? 'placeSprinkler' : 'plant';
+  if (!tile.crop) return player.held === 'sprinkler' ? 'placeSprinkler' : CROP_IDS.some((id) => id === player.held) ? 'plant' : null;
   if (isRipe(tile.crop)) return 'harvest';
   return canWater(world, index) ? 'water' : null;
 }
@@ -76,6 +82,8 @@ export function findTarget(world: World, slot: Slot): Target {
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
   if (bakeryOpen(world)) consider({ kind: 'bakery' }, { x: Math.max(BAKERY.x - 2, Math.min(player.x, BAKERY.x + 2)), z: PLACES.bakery.z });
   if (museumOpen(world)) consider({ kind: 'museum' }, { x: Math.max(MUSEUM.x - 2, Math.min(player.x, MUSEUM.x + 2)), z: PLACES.museum.z });
+  if (flowerShopOpen(world)) consider({ kind: 'flowerShop' }, { x: Math.max(FLOWER_SHOP.x - 2, Math.min(player.x, FLOWER_SHOP.x + 2)), z: PLACES.flowerShop.z });
+  if (schoolOpen(world)) consider({ kind: 'school' }, PLACES.school);
   if (beachOpen(world)) {
     consider({ kind: 'gate', to: 'beach' }, PLACES.beachGate);
     consider({ kind: 'gate', to: 'village' }, BEACH_GATE);
@@ -97,6 +105,13 @@ export function findTarget(world: World, slot: Slot): Target {
     if (fenceAt(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'pick' };
     if (world.fencePieces > 0 && canFence(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'place' };
   }
+  const gardening = FLOWER_IDS.some((id) => id === player.held);
+  if ((gardening || player.held === 'trowel') && !best) {
+    if (follower) return { kind: 'animal', id: follower.id, action: 'stay' };
+    const cell = cellAhead(player);
+    if (gardening && canPlantFlower(world, cell.gx, cell.gz)) return { kind: 'flower', ...cell, action: 'plant' };
+    if (!gardening && flowerAt(world, cell.gx, cell.gz)) return { kind: 'flower', ...cell, action: 'take' };
+  }
   if (player.held === 'decoBox' && !best) {
     if (follower) return { kind: 'animal', id: follower.id, action: 'stay' };
     const piece = decoAhead(world, player);
@@ -113,6 +128,7 @@ export function findTarget(world: World, slot: Slot): Target {
   });
   for (const villager of world.villagers) consider({ kind: 'villager', id: villager.id }, villager, 0.5);
   for (const a of world.animals) if (a.follow === null) consider({ kind: 'animal', id: a.id, action: a.petted ? 'card' : 'pet' }, a, 0.3);
+  for (const { gx, gz, bloom, wet } of world.flowers) if (bloom || !wet) consider({ kind: 'flower', gx, gz, action: bloom ? 'pick' : 'water' }, { x: gx, z: gz }, 0.3);
   for (const d of world.decorations) {
     const { seats, use } = DECORATIONS[d.kind];
     const action = use ? (use === 'sleep' ? 'sleep' : 'use') : seats && freeSeat(world, d, player) ? 'sit' : null;

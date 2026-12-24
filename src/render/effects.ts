@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { DECO_COLORS } from '../data/decorations';
+import { FLOWERS } from '../data/flowers';
 import { PLACES, type Point, tileCenter } from '../data/layout';
 import type { GameEvent } from '../sim/step';
 import type { Slot, World } from '../sim/types';
 
 /** Where everybody looks when somebody new moves in. */
-export const NEW_HOMES = { newcomer: PLACES.emptyHouse, baker: PLACES.bakery, curator: PLACES.museum };
+export const NEW_HOMES = { newcomer: PLACES.emptyHouse, baker: PLACES.bakery, curator: PLACES.museum, florist: PLACES.flowerShop, teacher: PLACES.school };
 const LIMIT = 400;
 const MAX_COINS = 40;
 const PARTY = ['#ff6b8b', '#ffc93c', '#4cc9f0', '#7bc950', '#b79cff'];
@@ -155,6 +156,21 @@ export class Effects {
         break;
       case 'donated':
         above(event.slot, { count: 24, colors: PARTY, speed: 1.6, up: 2.5, size: 0.07, life: 1.1, gravity: 4 });
+        break;
+      case 'flowerPlanted': case 'flowerTaken':
+        this.burst(event.x, 0.15, event.z, { count: 9, colors: ['#8a5a35', '#7bc950'], speed: 0.9, up: 1.8, size: 0.05, life: 0.45 });
+        break;
+      case 'flowerPicked':
+        this.burst(event.x, 0.5, event.z, { count: 16, colors: [FLOWERS[event.kind].color, '#ffffff'], speed: 1.3, up: 2.8, size: 0.06, life: 0.8 });
+        break;
+      case 'flowersWatered':
+        for (const { x, z } of event.at) this.burst(x, 0.8, z, { count: 10, colors: ['#38b6ff', '#9fe0ff'], speed: 0.5, up: 0.6, size: 0.05, life: 0.6, spread: 0.3 });
+        break;
+      case 'flowersMixed':
+        for (const { kind, x, z } of event.flowers) this.burst(x, 0.6, z, { count: 24, colors: [FLOWERS[kind].color, '#ffffff', '#ffe08a'], speed: 0.9, up: 2.4, size: 0.07, life: 1.8, gravity: 1.5, spread: 0.3 });
+        break;
+      case 'bouquetTied': case 'lessonDone':
+        above(event.slot, { count: 30, colors: PARTY, speed: 1.6, up: 3, size: 0.07, life: 1.2, gravity: 4 });
         break;
       case 'gifted': case 'wishGranted': case 'heart': {
         const villager = world.villagers.find((v) => v.id === event.villager);

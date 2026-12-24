@@ -1,24 +1,29 @@
 export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school';
 export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
-export type ProductId = CropId | GoodId | BakeId | FindId;
+export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId;
+/** They grow on the grass, and are used and sold in the flower shop. */
+export type FlowerId = 'redFlower' | 'yellowFlower' | 'blueFlower' | 'orangeFlower' | 'purpleFlower' | 'greenFlower' | 'rainbowFlower';
+export type BouquetId = 'bouquet' | 'fineBouquet';
+export type LessonId = 'counting' | 'pairs' | 'next' | 'tune';
 export type FishId = 'goldfish' | 'perch' | 'catfish' | 'mackerel' | 'clownfish' | 'crab' | 'pufferfish' | 'seahorse' | 'swordfish' | 'squid' | 'anglerfish' | 'moonfish';
 export type ShellId = 'cockle' | 'scallop' | 'spiralShell' | 'starfish' | 'sandDollar' | 'conch';
 /** What the museum collects. */
 export type FindId = FishId | ShellId;
 export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie';
-export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker' | 'curator';
+export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker' | 'curator' | 'florist' | 'teacher';
 export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
 export type DecoKind =
   | 'flowerBed' | 'bush' | 'smallTree' | 'steppingStones' | 'bench' | 'picnicTable' | 'swing' | 'lantern' | 'stringLights'
   | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara'
   | 'chair' | 'sofa' | 'beanbag' | 'cosyBed' | 'table' | 'bookcase' | 'toyChest' | 'floorLamp' | 'fireplace' | 'piano' | 'musicPlayer' | 'fishTank' | 'teddy'
-  | 'painting' | 'clock' | 'roundRug' | 'longRug' | 'moonLamp' | 'sandcastle' | 'goldenFish';
-export type Held = CropId | 'sprinkler' | 'fence' | 'rod' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat';
+  | 'painting' | 'clock' | 'roundRug' | 'longRug' | 'moonLamp' | 'sandcastle' | 'goldenFish'
+  | 'chalkboard' | 'globe' | 'schoolBell' | 'schoolBag';
+export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'fence' | 'rod' | 'decoBox';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap';
 
 export interface Crop {
   id: CropId;
@@ -201,6 +206,33 @@ export interface Shell {
   z: number;
 }
 
+/** A flower on the grass, in the square around whole coordinates. */
+export interface Flower {
+  kind: FlowerId;
+  gx: number;
+  gz: number;
+  /** Whether it can be picked. */
+  bloom: boolean;
+  wet: boolean;
+  /** Mornings on which it could have made a new colour, but did not. */
+  tries: number;
+}
+
+/** How a child does in one game at school; `good` and `hard` count games in a row. */
+export interface Progress {
+  level: number;
+  good: number;
+  hard: number;
+}
+
+export interface School {
+  stars: number;
+  /** Mornings since the class last made something. */
+  mornings: number;
+  /** By character. */
+  pupils: Record<string, Partial<Record<LessonId, Progress>>>;
+}
+
 /** The whole village. Plain data, so it can be saved as JSON. */
 export interface World {
   rng: number;
@@ -238,4 +270,10 @@ export interface World {
   /** Every kind ever found; the first of each is kept for the museum. */
   found: FindId[];
   given: FindId[];
+  flowers: Flower[];
+  /** Not planted yet. */
+  flowerSeeds: Record<FlowerId, number>;
+  /** Picked, for bouquets or to sell. */
+  picked: Record<FlowerId, number>;
+  school: School;
 }

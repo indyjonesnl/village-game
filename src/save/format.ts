@@ -5,6 +5,8 @@ import { CROP_IDS } from '../data/crops';
 import { IDEAS } from '../data/ideas';
 import { FIND_IDS, SHELL_IDS } from '../data/finds';
 import { MAX_SHELLS } from '../data/beach';
+import { BOUQUET_IDS, FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
+import { LESSONS, MAX_LEVEL } from '../data/school';
 import { DECO_COLORS, DECO_KINDS, MAX_DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { FLOORS, ROOMS, WALLPAPERS } from '../data/house';
 import { SPOTS } from '../data/layout';
@@ -16,7 +18,7 @@ import { isIndoors } from '../sim/house';
 import { MAX_AVATARS } from '../sim/players';
 import { DAY } from '../sim/time';
 import type { World } from '../sim/types';
-import { fieldFor, newFriend, newHome } from '../sim/world';
+import { fieldFor, newFriend, newHome, newSchool, noFlowers } from '../sim/world';
 
 export interface SaveFile {
   format: 'village-game';
@@ -34,7 +36,7 @@ export class SaveError extends Error {
 }
 
 type Dict = Record<string, unknown>;
-const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat', 'sailorHat', 'fishHat'];
+const GIFTS = ['goldenCrown', 'sprinklerCap', 'partyHat', 'rainbowHat', 'butterflyHat', 'starHat', 'chefHat', 'nightCap', 'houseHat', 'sailorHat', 'fishHat', 'petalHat', 'gradCap'];
 const LOOKS = ['skin', 'face', 'hair', 'hairColor', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
 
 const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -96,8 +98,8 @@ function checkAvatars(world: Dict) {
 function addNewThings(world: Dict) {
   const [seeds, basket, deeds] = [dict(world.seeds), dict(world.basket), dict(world.deeds)];
   for (const id of ['tomato', 'watermelon', 'wheat']) seeds[id] ??= 0;
-  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', ...BAKE_IDS, ...FIND_IDS]) basket[id] ??= { normal: 0, golden: 0 };
-  for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven', 'shells', 'found', 'given']) world[key] ??= [];
+  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', ...BAKE_IDS, ...FIND_IDS, ...BOUQUET_IDS]) basket[id] ??= { normal: 0, golden: 0 };
+  for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven', 'shells', 'found', 'given', 'flowers']) world[key] ??= [];
   const box = dict((world.decoBox ??= {}));
   for (const kind of DECO_KINDS) box[kind] ??= 0;
   world.fencePieces ??= 0;
@@ -106,6 +108,9 @@ function addNewThings(world: Dict) {
   deeds.cosy = list(world.cosy).length;
   deeds.finds = list(world.found).length;
   world.home ??= newHome();
+  world.flowerSeeds ??= noFlowers();
+  world.picked ??= noFlowers();
+  world.school ??= newSchool();
   const friends = dict((world.friends ??= {}));
   for (const id of FRIEND_IDS) friends[id] ??= newFriend();
 }
@@ -141,6 +146,36 @@ function checkFinds(world: Dict) {
     finite(shell.x);
     finite(shell.z);
   }
+}
+
+function checkFlowers(world: Dict) {
+  const flowers = list(world.flowers).map(dict);
+  check(flowers.length <= MAX_FLOWERS && new Set(flowers.map((f) => `${f.gx},${f.gz}`)).size === flowers.length);
+  for (const flower of flowers) {
+    oneOf(flower.kind, FLOWER_IDS);
+    check(Number.isInteger(flower.gx) && Number.isInteger(flower.gz));
+    flag(flower.bloom);
+    flag(flower.wet);
+    count(flower.tries);
+  }
+  for (const id of FLOWER_IDS) {
+    count(dict(world.flowerSeeds)[id]);
+    count(dict(world.picked)[id]);
+  }
+}
+
+function checkSchool(world: Dict) {
+  const school = dict(world.school);
+  count(school.stars);
+  count(school.mornings);
+  for (const pupil of Object.values(dict(school.pupils)))
+    for (const [game, value] of Object.entries(dict(pupil))) {
+      oneOf(game, LESSONS);
+      const progress = dict(value);
+      count(progress.level, MAX_LEVEL);
+      count(progress.good);
+      count(progress.hard);
+    }
 }
 
 function checkAnimals(world: Dict) {
@@ -201,6 +236,11 @@ function tidyGround(world: World) {
     world.decoBox[d.kind]++;
     return false;
   });
+  world.flowers = world.flowers.filter((flower) => {
+    if (isGrass(flower.gx, flower.gz)) return true;
+    world.flowerSeeds[flower.kind]++;
+    return false;
+  });
   world.goods = world.goods.filter((good) => {
     if (isGrass(Math.round(good.x), Math.round(good.z))) return true;
     world.basket[good.id][good.golden ? 'golden' : 'normal']++;
@@ -232,6 +272,8 @@ function checkWorld(world: Dict) {
   checkDecorations(world);
   checkFriends(world);
   checkFinds(world);
+  checkFlowers(world);
+  checkSchool(world);
   const villagers = list(world.villagers).map(dict);
   uniqueFrom(villagers.map((v) => v.id), FRIEND_IDS);
   for (const villager of villagers) {

@@ -1,7 +1,7 @@
 import type { World } from './types';
 
 /** Mulberry32. The state lives in the world, so a saved village continues identically. */
-export function nextRandom(world: World): number {
+export function nextRandom(world: Pick<World, 'rng'>): number {
   world.rng = (world.rng + 0x6d2b79f5) >>> 0;
   let t = world.rng;
   t = Math.imul(t ^ (t >>> 15), t | 1);

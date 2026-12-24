@@ -306,5 +306,5 @@ test('two wild friends break nothing', { timeout: 60_000 }, () => {
     }
     expect(Math.max(...FRIEND_IDS.map((id) => heartsOf(w, id)))).toBeGreaterThan(1);
   }
-  expect(Object.keys(FRIENDS)).toHaveLength(6);
+  expect(Object.keys(FRIENDS)).toHaveLength(8);
 });

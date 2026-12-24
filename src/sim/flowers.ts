@@ -1,0 +1,153 @@
+import { BASIC_FLOWERS, BOUQUET_SIZE, FLOWER_IDS, FLOWER_PRICE, FLOWERS, MAX_FLOWERS, MIXES, MIXING, RAINBOW_FROM } from '../data/flowers';
+import { isBeach } from './beach';
+import { flowerShopOpen } from './economy';
+import { fenceAt } from './fences';
+import { covers, flowerAt, isGrass } from './ground';
+import { nextRandom } from './rng';
+import type { BouquetId, Flower, FlowerId, Player, World } from './types';
+
+export { flowerShopOpen } from './economy';
+
+interface Cell {
+  gx: number;
+  gz: number;
+}
+
+/** Whether a flower can stand here: free grass in the village. */
+export const canPlantFlower = (world: World, gx: number, gz: number): boolean =>
+  world.flowers.length < MAX_FLOWERS &&
+  !isBeach(gx) &&
+  isGrass(gx, gz) &&
+  !flowerAt(world, gx, gz) &&
+  !fenceAt(world, gx, gz) &&
+  !world.decorations.some((deco) => covers(deco, gx, gz, 0.3));
+
+const seedling = (kind: FlowerId, { gx, gz }: Cell): Flower => ({ kind, gx, gz, bloom: false, wet: false, tries: 0 });
+
+export function plantFlower(world: World, kind: FlowerId, cell: Cell): boolean {
+  if (world.flowerSeeds[kind] < 1 || !canPlantFlower(world, cell.gx, cell.gz)) return false;
+  world.flowerSeeds[kind]--;
+  world.flowers.push(seedling(kind, cell));
+  return true;
+}
+
+/** Out of the ground and into the hand, to stand somewhere else. */
+export function takeFlower(world: World, player: Player, flower: Flower): void {
+  world.flowers = world.flowers.filter((f) => f !== flower);
+  world.flowerSeeds[flower.kind]++;
+  player.held = flower.kind;
+}
+
+export function pickFlower(world: World, flower: Flower): void {
+  flower.bloom = false;
+  world.picked[flower.kind]++;
+}
+
+const touching = (a: Cell, b: Cell): boolean => Math.max(Math.abs(a.gx - b.gx), Math.abs(a.gz - b.gz)) <= 1;
+
+/** Waters a flower, and with the big can those around it. Returns the ones that were thirsty. */
+export function waterFlowers(world: World, flower: Flower): Flower[] {
+  const wide = world.ideas.includes('bigCan');
+  const thirsty = world.flowers.filter((f) => !f.wet && (f === flower || (wide && touching(f, flower))));
+  for (const f of thirsty) f.wet = true;
+  world.deeds.water += thirsty.length;
+  return thirsty;
+}
+
+// --- Mixing colours --------------------------------------------------------
+
+const around = ({ gx, gz }: Cell): Cell[] => [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => ({ gx: gx + x, gz: gz + z })));
+
+/** Tries to grow a new colour in one of these places; parents that were let down before become surer. */
+function sprout(world: World, kind: FlowerId, parents: Flower[], cells: Cell[]): Flower | null {
+  if (cells.length === 0) return null;
+  const sure = parents.some((p) => p.tries >= MIXING.patience);
+  const lucky = nextRandom(world) < (parents.every((p) => p.wet) ? MIXING.wet : MIXING.dry);
+  if (!sure && !lucky) {
+    for (const parent of parents) parent.tries++;
+    return null;
+  }
+  const flower = seedling(kind, cells[Math.floor(nextRandom(world) * cells.length)]!);
+  world.flowers.push(flower);
+  return flower;
+}
+
+function mix(world: World): Flower[] {
+  const old = [...world.flowers];
+  const born: (Flower | null)[] = [];
+  const free = (cell: Cell) => canPlantFlower(world, cell.gx, cell.gz);
+  // A pair rests while it has its colour beside it, so a garden never fills itself.
+  const has = (kind: FlowerId, cells: Cell[]) => world.flowers.some((f) => f.kind === kind && cells.some((cell) => touching(f, cell)));
+  for (const { from: [one, two], to } of MIXES)
+    for (const a of old) {
+      if (a.kind !== one) continue;
+      for (const b of old) {
+        if (b.kind !== two || !touching(a, b) || has(to, [a, b])) continue;
+        const beside = [...around(a), ...around(b)].filter(free);
+        const both = beside.filter((cell) => touching(cell, a) && touching(cell, b));
+        born.push(sprout(world, to, [a, b], both.length > 0 ? both : beside));
+      }
+    }
+  const [first, ...others] = RAINBOW_FROM;
+  for (const a of old) {
+    if (a.kind !== first) continue;
+    for (const cell of around(a)) {
+      const parents = [a, ...others.flatMap((kind) => old.find((f) => f.kind === kind && touching(f, cell)) ?? [])];
+      if (parents.length === RAINBOW_FROM.length && free(cell) && !has('rainbowFlower', [cell])) born.push(sprout(world, 'rainbowFlower', parents, [cell]));
+    }
+  }
+  return born.filter((flower) => flower !== null);
+}
+
+/** A new day: colours mix, and everything that was planted or picked is in bloom again. */
+export function flowersMorning(world: World): Flower[] {
+  const born = mix(world);
+  for (const flower of world.flowers) {
+    flower.bloom = true;
+    flower.wet = false;
+  }
+  return born;
+}
+
+// --- The flower shop -------------------------------------------------------
+
+export function buyFlower(world: World, player: Player, kind: FlowerId): boolean {
+  if (!flowerShopOpen(world) || !BASIC_FLOWERS.includes(kind) || world.coins < FLOWER_PRICE) return false;
+  world.coins -= FLOWER_PRICE;
+  world.flowerSeeds[kind]++;
+  player.held = kind;
+  return true;
+}
+
+export function returnFlower(world: World, kind: FlowerId): boolean {
+  if (!BASIC_FLOWERS.includes(kind) || world.flowerSeeds[kind] < 1) return false;
+  world.flowerSeeds[kind]--;
+  world.coins += FLOWER_PRICE;
+  return true;
+}
+
+/** Sells one flower of a kind, or all of them. Returns the coins earned. */
+export function sellFlowers(world: World, kind: FlowerId | 'all'): number {
+  let earned = 0;
+  for (const id of FLOWER_IDS) {
+    const count = kind === 'all' ? world.picked[id] : kind === id ? Math.min(1, world.picked[id]) : 0;
+    world.picked[id] -= count;
+    earned += count * FLOWERS[id].sellPrice;
+  }
+  world.coins += earned;
+  return earned;
+}
+
+/** The plainest flowers that make this bouquet, or null when there are too few. */
+export function bouquetFlowers(world: World, id: BouquetId): FlowerId[] | null {
+  const flowers = FLOWER_IDS.flatMap((kind) => Array.from({ length: id === 'fineBouquet' ? Math.min(1, world.picked[kind]) : Math.min(BOUQUET_SIZE, world.picked[kind]) }, () => kind));
+  return flowers.length < BOUQUET_SIZE ? null : flowers.slice(0, BOUQUET_SIZE);
+}
+
+export function tieBouquet(world: World, id: BouquetId): boolean {
+  const flowers = flowerShopOpen(world) ? bouquetFlowers(world, id) : null;
+  if (!flowers) return false;
+  for (const kind of flowers) world.picked[kind]--;
+  world.basket[id].normal++;
+  return true;
+}

@@ -21,7 +21,10 @@ import { AnimalCard } from './animalCard';
 import { AnimalStoreScreen } from './animalStore';
 import { FIND_IDS } from '../data/finds';
 import { PRODUCT_IDS } from '../sim/economy';
+import { FlowerShopScreen } from './flowerShop';
+import { PairsGame } from './lessons';
 import { MuseumScreen } from './museum';
+import { SchoolScreen } from './school';
 import { SellScreen } from './sell';
 import { ShopScreen } from './shop';
 import { TitleScreen } from './title';
@@ -284,6 +287,176 @@ test('museum: silhouettes for what is missing, and new finds can be given once',
   expect(choose(screen, 'back')).toBe('close');
 });
 
+function flowerShop() {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.villagers.push({ ...world.villagers[0]!, id: 'florist' });
+  Object.assign(world, { coins: 15 });
+  Object.assign(world.picked, { redFlower: 2, orangeFlower: 1 });
+  return { world, screen: new FlowerShopScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space') };
+}
+
+test('flower shop: seeds, bouquets and picked flowers, with unknown colours in the dark', () => {
+  const { world, screen } = flowerShop();
+  expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(3);
+  expect(choose(screen, 'seed-redFlower')).toBe('stay');
+  expect([world.coins, world.flowerSeeds.redFlower]).toEqual([5, 1]);
+  choose(screen, 'seed-blueFlower');
+  expect(world.flowerSeeds.blueFlower, 'too dear').toBe(0);
+  choose(screen, 'fineBouquet');
+  expect(world.basket.fineBouquet.normal, 'needs three colours').toBe(0);
+  choose(screen, 'bouquet');
+  expect([world.basket.bouquet.normal, world.picked.redFlower, world.picked.orangeFlower]).toEqual([1, 0, 0]);
+  world.picked.greenFlower = 2;
+  screen.refresh();
+  choose(screen, 'greenFlower');
+  expect([world.coins, world.picked.greenFlower]).toEqual([13, 1]);
+  choose(screen, 'sellAll');
+  expect([world.coins, world.picked.greenFlower]).toEqual([21, 0]);
+  choose(screen, 'giveBack');
+  choose(screen, 'seed-redFlower');
+  expect([world.coins, world.flowerSeeds.redFlower]).toEqual([31, 0]);
+  expect(choose(screen, 'back')).toBe('close');
+});
+
+test('flower shop: a mixed colour shows what makes it', () => {
+  const { screen } = flowerShop();
+  choose(screen, 'purpleFlower');
+  expect(screen.el.querySelectorAll('.detail .icon')).toHaveLength(2);
+  choose(screen, 'rainbowFlower');
+  expect(screen.el.querySelectorAll('.detail .icon')).toHaveLength(3);
+});
+
+function school(level = 0) {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.villagers.push({ ...world.villagers[0]!, id: 'teacher' });
+  const progress = () => ({ level, good: 0, hard: 0 });
+  world.school.pupils.a = { counting: progress(), pairs: progress(), next: progress(), tune: progress() };
+  const sounds: string[] = [];
+  const screen = new SchoolScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space', (name) => sounds.push(name), { rng: 5 });
+  const wait = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.05) screen.refresh(0.05);
+  };
+  return { world, screen, sounds, wait };
+}
+const ids = (screen: { el: HTMLElement }) => buttons(screen.el).map((b) => b.dataset.id);
+
+test('school: four games; leaving one early goes back to the list without a star', () => {
+  const { world, screen } = school();
+  expect(ids(screen)).toEqual(['counting', 'pairs', 'next', 'tune', 'back']);
+  for (const game of ['counting', 'pairs', 'next', 'tune']) {
+    expect(choose(screen, game)).toBe('stay');
+    expect(ids(screen)).not.toContain('counting');
+    expect(choose(screen, 'back')).toBe('stay');
+    choose(screen, game);
+    expect(screen.handle(input({ press: 'hop' }))).toBe('stay');
+  }
+  expect(world.school.stars).toBe(0);
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+});
+
+test('counting: wrong answers only wiggle, after two the right one glows, and the end gives a star', () => {
+  const { world, screen, wait } = school();
+  choose(screen, 'counting');
+  for (let question = 0; question < 4; question++) {
+    const count = screen.el.querySelectorAll('.show .icon').length;
+    const answers = buttons(screen.el).filter((b) => b.dataset.id !== 'back');
+    const right = answers.find((b) => b.querySelector('.digit')!.textContent === String(count))!.dataset.id!;
+    if (question === 0) {
+      const wrong = answers.map((b) => b.dataset.id!).filter((id) => id !== right);
+      choose(screen, wrong[0]!);
+      expect(screen.el.querySelector('.glow')).toBeNull();
+      choose(screen, wrong[1]!);
+      expect(screen.el.querySelector<HTMLElement>('.glow')!.dataset.id).toBe(right);
+    }
+    choose(screen, right);
+    choose(screen, right);
+    wait(1.2);
+  }
+  expect(world.school.stars).toBe(1);
+  expect(world.school.pupils.a!.counting).toEqual({ level: 0, good: 0, hard: 0 });
+  expect(chosen(screen), 'ready for another go').toBe('counting');
+});
+
+test('what comes next: a row, a gap and answers', () => {
+  const { world, screen, wait } = school(3);
+  choose(screen, 'next');
+  expect(screen.el.querySelectorAll('.show .icon').length).toBeGreaterThan(4);
+  expect(screen.el.querySelectorAll('.show .gap')).toHaveLength(1);
+  for (let question = 0; question < 4; question++) {
+    for (const id of ['o0', 'o1', 'o2', 'o3']) choose(screen, id);
+    wait(1.2);
+  }
+  expect(world.school.stars).toBe(1);
+});
+
+test('pairs: two alike stay open, others turn back, and a partner glows after two misses', () => {
+  const { world, screen, wait } = school(1);
+  choose(screen, 'pairs');
+  const cards = ids(screen).filter((id) => id !== 'back') as string[];
+  const label = (id: string) => screen.el.querySelector(`[data-id=${id}]`)!.getAttribute('aria-label')!;
+  expect(cards.map(label)).toEqual(Array(6).fill('?'));
+  const known = new Map<string, string>();
+  const turn = (id: string) => {
+    choose(screen, id);
+    known.set(id, label(id));
+  };
+  for (const id of cards) {
+    turn(id);
+    if (known.size % 2 === 0) wait(1.6);
+  }
+  const partner = (id: string) => cards.find((other) => other !== id && known.get(other) === known.get(id))!;
+  for (const id of cards) {
+    if (ids(screen).includes('counting')) break;
+    if (label(id) !== '?') continue;
+    choose(screen, id);
+    choose(screen, partner(id));
+    wait(1.6);
+  }
+  expect(world.school.stars).toBe(1);
+});
+
+test('pairs: after two misses in a row the partner of an open card glows', () => {
+  const game = new PairsGame(['egg', 'carrot', 'egg', 'carrot'], () => {}, items(1)[0]!);
+  const glowing = () => game.el.querySelector<HTMLElement>('.glow')?.dataset.id;
+  game.choose('c0');
+  game.choose('c1');
+  game.tick(2);
+  game.choose('c0');
+  expect(glowing()).toBeUndefined();
+  game.choose('c3');
+  game.tick(2);
+  game.choose('c1');
+  expect(glowing()).toBe('c3');
+  game.choose('c3');
+  expect([glowing(), game.mistakes]).toEqual([undefined, 0]);
+});
+
+test('tune: listen, then ring the same bells; a mistake only plays it again', () => {
+  const { world, screen, sounds, wait } = school(0);
+  choose(screen, 'tune');
+  for (let round = 0; round < 3; round++) {
+    sounds.length = 0;
+    wait(4);
+    const heard = sounds.filter((s) => s.startsWith('bell')).map((s) => s.slice(4));
+    expect(heard).toHaveLength(2);
+    if (round === 0) {
+      const wrong = heard[0] === '0' ? '1' : '0';
+      choose(screen, `b${wrong}`);
+      sounds.length = 0;
+      wait(4);
+      expect(sounds.filter((s) => s.startsWith('bell')).map((s) => s.slice(4))).toEqual(heard);
+      choose(screen, `b${wrong}`);
+      wait(4);
+      expect(screen.el.querySelector<HTMLElement>('.glow')!.dataset.id).toBe(`b${heard[0]}`);
+    }
+    for (const bell of heard) choose(screen, `b${bell}`);
+    wait(1);
+  }
+  expect(world.school.stars).toBe(1);
+});
+
 test('a very full basket still fits: more columns for selling and giving', () => {
   const { world, screen } = friend();
   for (const id of PRODUCT_IDS) world.basket[id].normal = 1;
@@ -473,7 +646,7 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
 
 test('idea tree: every idea can be reached with the stick', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag', 'leftRoom'];
+  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag', 'leftRoom', 'bakery'];
   const tree = new IdeaTreeScreen(() => world, () => {}, 0);
   const seen = new Set<string>();
   // A child who wanders around long enough finds everything.

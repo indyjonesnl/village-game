@@ -64,6 +64,10 @@ export const DECORATIONS: Record<DecoKind, DecoInfo> = {
   goldenCapybara: { price: 0, half: [0.45, 0.6], solid: true },
   sandcastle: { price: 0, half: [0.6, 0.6], solid: true },
   goldenFish: { price: 0, half: [0.45, 0.45], solid: true },
+  chalkboard: { price: 0, half: [0.6, 0.35], solid: true, home: true },
+  globe: { price: 0, half: [0.35, 0.35], solid: true, home: true },
+  schoolBell: { price: 0, half: [0.4, 0.3], solid: true },
+  schoolBag: { price: 0, half: [0.35, 0.3], solid: true, home: true },
 };
 export const DECO_KINDS = Object.keys(DECORATIONS) as DecoKind[];
 /** The rest are presents. */

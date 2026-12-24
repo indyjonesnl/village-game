@@ -1,8 +1,8 @@
 import { DECORATIONS } from '../data/decorations';
-import { ANIMAL_STORE, BAKERY, BOUND, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SHOP, TILE, tileCenter } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, BOUND, FLOWER_SHOP, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SCHOOL, SHOP, TILE, tileCenter } from '../data/layout';
 import { isBeach, isSand } from './beach';
 import { isFree } from './movement';
-import type { Decoration, World } from './types';
+import type { Decoration, Flower, World } from './types';
 import { FIELD_IDEAS, fieldFor } from './world';
 
 const LARGEST_FIELD = fieldFor(FIELD_IDEAS).map(tileCenter);
@@ -10,7 +10,7 @@ const LARGEST_FIELD = fieldFor(FIELD_IDEAS).map(tileCenter);
 const KEEP_CLEAR: Point[] = [
   ...Object.values(PLACES),
   ...HOUSES.map(({ x, z, d }) => ({ x, z: z + d / 2 + 0.8 })),
-  ...[SHOP, ANIMAL_STORE, BAKERY, MUSEUM].flatMap(({ x, z, w, d }) => [-w / 3, w / 3].map((side) => ({ x: x + side, z: z + d / 2 + 0.8 }))),
+  ...[SHOP, ANIMAL_STORE, BAKERY, MUSEUM, FLOWER_SHOP, SCHOOL].flatMap(({ x, z, w, d }) => [-w / 3, w / 3].map((side) => ({ x: x + side, z: z + d / 2 + 0.8 }))),
 ];
 
 const grass = new Map<string, boolean>();
@@ -31,6 +31,8 @@ export function isGrass(gx: number, gz: number): boolean {
   }
   return answer;
 }
+
+export const flowerAt = (world: World, gx: number, gz: number): Flower | undefined => world.flowers.find((f) => f.gx === gx && f.gz === gz);
 
 /** Half the width and depth of a piece as it stands. */
 export function halfSize({ kind, turn }: Pick<Decoration, 'kind' | 'turn'>): [number, number] {

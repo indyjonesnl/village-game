@@ -1,5 +1,5 @@
 import { MAX_FENCES } from '../data/animals';
-import { covers, isGrass } from './ground';
+import { covers, flowerAt, isGrass } from './ground';
 import type { Player, World } from './types';
 
 export const fenceAt = (world: World, gx: number, gz: number): boolean => world.fences.some((f) => f.gx === gx && f.gz === gz);
@@ -11,6 +11,7 @@ export const canFence = (world: World, gx: number, gz: number): boolean =>
   Number.isInteger(gz) &&
   isGrass(gx, gz) &&
   !fenceAt(world, gx, gz) &&
+  !flowerAt(world, gx, gz) &&
   !world.decorations.some((deco) => covers(deco, gx, gz, 0.4)) &&
   world.animals.every((a) => a.follow !== null || Math.max(Math.abs(a.x - gx), Math.abs(a.z - gz)) > 0.8);
 

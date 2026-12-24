@@ -1,16 +1,18 @@
 import { BAKE_IDS, RECIPES } from '../data/bakery';
 import { CROP_IDS, GOLDEN_FACTOR } from '../data/crops';
 import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
-import { FRIEND_IDS, FRIENDS, HEART_POINTS, HELP_HEARTS, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
+import { FRIEND_IDS, HEART_POINTS, HELP_HEARTS, isFavourite, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
 import { addFind, randomShell } from './beach';
 import { inBasket } from './bakery';
+import { flowerShopOpen } from './economy';
+import { craftDay } from './school';
 import { bakeryOpen, sellPrice, shopItems } from './economy';
 import { water } from './farming';
 import { nextRandom } from './rng';
 import type { DecoKind, FriendId, PaidSeed, ProductId, ShellId, World } from './types';
 
 /** Pictures of what friends did this morning. */
-export type Help = PaidSeed | 'can' | 'basket' | 'coin' | 'chicken' | 'bread' | ShellId;
+export type Help = PaidSeed | 'can' | 'basket' | 'coin' | 'chicken' | 'bread' | 'redFlower' | ShellId | DecoKind;
 
 export const heartsOf = (world: World, id: FriendId): number => Math.floor(world.friends[id].points / HEART_POINTS);
 
@@ -44,7 +46,7 @@ export function giveGift(world: World, id: FriendId, item: ProductId): number {
   const golden = friend.gifted ? null : take(world, item, 1);
   if (golden === null) return 0;
   friend.gifted = true;
-  return POINTS.gift + (item in RECIPES ? POINTS.baked : 0) + (FRIENDS[id].favourites.includes(item) ? POINTS.favourite : 0) + (golden ? POINTS.golden : 0);
+  return POINTS.gift + (item in RECIPES ? POINTS.baked : 0) + (isFavourite(id, item) ? POINTS.favourite : 0) + (golden ? POINTS.golden : 0);
 }
 
 const pick = <T>(world: World, list: readonly T[]): T => list[Math.floor(nextRandom(world) * list.length)]!;
@@ -58,6 +60,12 @@ function giveSeeds(world: World): PaidSeed | null {
   return seed;
 }
 
+function givePiece(world: World): DecoKind {
+  const piece = pick(world, SHOP_DECOS.filter((kind) => DECORATIONS[kind].price <= PRESENT_PRICE));
+  world.decoBox[piece]++;
+  return piece;
+}
+
 /** Hands over what was wished for: worth its price at the crate, and a present on top. */
 export function grantWish(world: World, id: FriendId): { coins: number; present: PaidSeed | DecoKind } | null {
   const { wish } = world.friends[id];
@@ -68,9 +76,7 @@ export function grantWish(world: World, id: FriendId): { coins: number; present:
   world.coins += coins;
   const seed = nextRandom(world) < 0.5 ? giveSeeds(world) : null;
   if (seed) return { coins, present: seed };
-  const piece = pick(world, SHOP_DECOS.filter((kind) => DECORATIONS[kind].price <= PRESENT_PRICE));
-  world.decoBox[piece]++;
-  return { coins, present: piece };
+  return { coins, present: givePiece(world) };
 }
 
 /** What the children can grow, find or have baked by now. */
@@ -79,6 +85,7 @@ function possible(world: World, id: FriendId): ProductId[] {
   const raw: ProductId[] = CROP_IDS.filter((crop) => crop === 'carrot' || seeds.includes(crop));
   if (world.animals.some((a) => a.kind === 'chicken')) raw.push('egg');
   if (world.animals.some((a) => a.kind === 'bunny')) raw.push('wool');
+  if (flowerShopOpen(world) && id !== 'florist') raw.push('bouquet');
   if (!bakeryOpen(world) || id === 'baker') return raw;
   return [...raw, ...BAKE_IDS.filter((bake) => Object.keys(RECIPES[bake].needs).every((part) => raw.includes(part as ProductId)))];
 }
@@ -123,6 +130,11 @@ export function friendsMorning(world: World): Help[] {
     done.push('bread');
   }
   if (helps(world, 'curator', 0)) done.push(addFind(world, randomShell(world), false).id as ShellId);
+  if (helps(world, 'florist', 0) && world.flowers.length > 0) {
+    for (const flower of world.flowers) flower.wet = true;
+    done.push('redFlower');
+  }
+  if (helps(world, 'teacher', 0) && craftDay(world)) done.push(givePiece(world));
   for (const id of FRIEND_IDS) {
     const friend = world.friends[id];
     friend.hello = friend.gifted = false;

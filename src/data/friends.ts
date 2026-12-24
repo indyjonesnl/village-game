@@ -1,3 +1,4 @@
+import { BOUQUETS } from './flowers';
 import type { FriendId, GiftHat, ProductId } from '../sim/types';
 
 export const MAX_HEARTS = 5;
@@ -14,7 +15,11 @@ export const FRIENDS: Record<FriendId, { favourites: ProductId[]; hat?: GiftHat 
   newcomer: { favourites: ['carrot', 'pumpkin', 'pumpkinPie'] },
   baker: { favourites: ['wheat', 'egg', 'strawberry'], hat: 'chefHat' },
   curator: { favourites: ['starfish', 'conch', 'seahorse', 'cookies'] },
+  florist: { favourites: ['tomato', 'carrotCake', 'spiralShell'], hat: 'petalHat' },
+  teacher: { favourites: ['bread', 'strawberryTart', 'starfish'], hat: 'gradCap' },
 };
+/** Everybody loves a bouquet. */
+export const isFavourite = (id: FriendId, item: ProductId): boolean => item in BOUQUETS || FRIENDS[id].favourites.includes(item);
 export const FRIEND_IDS = Object.keys(FRIENDS) as FriendId[];
 /** Every morning the gardener waters this many plants, as a friend and as a best friend. */
 export const WATERED = [6, 12] as const;

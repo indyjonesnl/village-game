@@ -186,6 +186,22 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
       for (const side of [-1, 1]) put(block(0.06, 0.06, 0.02), '#9fe0ff', [side * 0.11, y + 0.27, 0.155]);
       put(block(0.06, 0.14, 0.06), '#c96f4a', [0.13, y + 0.52, -0.04]);
       break;
+    case 'petalHat':
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        put(ball(0.17, 10), i % 2 ? '#ff8fab' : '#ffb3c6', [Math.sin(a) * 0.3, y + 0.06, Math.cos(a) * 0.3], [0, a, 0], [0.75, 0.3, 1.1]);
+      }
+      put(dome(0.26), '#ffd02e', [0, y + 0.06, 0], [0, 0, 0], [1, 0.8, 1]);
+      put(pill(0.022, 0.12), '#5aa845', [0, y + 0.31, 0]);
+      put(ball(0.07, 8), '#5aa845', [0.07, y + 0.37, 0], [0, 0, 0.5], [1.2, 0.4, 0.8]);
+      break;
+    case 'gradCap':
+      put(dome(HEAD_R + 0.03), '#3a4a7a', [0, y - 0.02, -0.01], [0, 0, 0], [1, 0.75, 1]);
+      put(block(0.72, 0.045, 0.72), '#3a4a7a', [0, y + 0.27, 0], [0.08, 0.5, 0]);
+      put(ball(0.035, 8), GOLD, [0, y + 0.31, 0]);
+      put(pill(0.013, 0.3), GOLD, [0.16, y + 0.3, 0.12], [0, 0.9, Math.PI / 2]);
+      put(pill(0.028, 0.12), GOLD, [0.3, y + 0.19, 0.24]);
+      break;
     case 'partyHat':
       put(cone(0.2, 0.42), '#ff8fab', [0, y + 0.36, 0]);
       for (const [r, up] of [[0.16, 0.25], [0.1, 0.38]] as const) put(ring(r, 0.018), GOLD, [0, y + up, 0], [Math.PI / 2, 0, 0]);

@@ -1,22 +1,26 @@
 import { RAINBOW } from '../data/animals';
 import { BEACH_ENTRANCE } from '../data/beach';
-import { FRIENDS, MAX_HEARTS, POINTS } from '../data/friends';
+import { FRIENDS, isFavourite, MAX_HEARTS, POINTS } from '../data/friends';
 import { DECO_COLORS, DECORATIONS } from '../data/decorations';
+import { CROP_IDS } from '../data/crops';
 import { PLACES } from '../data/layout';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
-import { castLine, collectShells, donate, fish, type Found, museumOpen, pull, washShells } from './beach';
+import { castLine, collectShells, donate, fish, type Found, pull, washShells } from './beach';
 import { bake, bakeryOpen, runOven, somethingReady, takeBakes } from './bakery';
+import { buyFlower, flowersMorning, pickFlower, plantFlower, returnFlower, sellFlowers, takeFlower, tieBouquet, waterFlowers } from './flowers';
 import { addPoints, friendsMorning, giveGift, grantWish, type Help, helps } from './friends';
 import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
 import { growTiles, harvest, plant, water } from './farming';
 import { buyDeco, decoById, growCosy, placeDeco, returnDeco, seatPlace, sitDown, takeDeco } from './decorations';
 import { cellAhead, pickFence, placeFence } from './fences';
+import { flowerAt } from './ground';
 import { ENTRANCE, restyle } from './house';
 import { buyIdea } from './ideas';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
+import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { AnimalKind, Avatar, BakeId, CropId, Decoration, DecoKind, FindId, FriendId, GiftHat, GoodId, IdeaId, PaidSeed, Player, ProductId, Slot, World } from './types';
+import type { AnimalKind, Avatar, BakeId, BouquetId, CropId, Decoration, DecoKind, FindId, FlowerId, FriendId, GiftHat, GoodId, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
 export type Command =
@@ -40,6 +44,11 @@ export type Command =
   | { type: 'grantWish'; slot: Slot; villager: FriendId }
   | { type: 'bake'; slot: Slot; id: BakeId }
   | { type: 'donate'; slot: Slot; id: FindId }
+  | { type: 'buyFlower' | 'returnFlower'; slot: Slot; kind: FlowerId }
+  | { type: 'sellFlowers'; slot: Slot; kind: FlowerId | 'all' }
+  | { type: 'tieBouquet'; slot: Slot; id: BouquetId }
+  /** A finished game at school. */
+  | { type: 'lesson'; slot: Slot; game: LessonId; mistakes: number }
   | { type: 'restyle'; slot: Slot; room: number; part: 'wall' | 'floor'; style: number }
   | { type: 'rename'; slot: Slot; animal: number; name: string }
   | { type: 'buyIdea'; slot: Slot; id: IdeaId }
@@ -52,7 +61,7 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'decoBox' | 'ideas' | 'wardrobe' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'decoBox' | 'ideas' | 'wardrobe' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
@@ -61,6 +70,12 @@ export type GameEvent =
   | { type: 'cast' | 'fishBites' | 'fishAway'; slot: Slot; x: number; z: number }
   | ({ type: 'found'; slot: Slot; x: number; z: number } & Found)
   | { type: 'donated'; slot: Slot; id: FindId; count: number }
+  | { type: 'flowerBought' | 'flowerReturned'; slot: Slot; kind: FlowerId }
+  | { type: 'flowerPlanted' | 'flowerPicked' | 'flowerTaken'; slot: Slot; kind: FlowerId; x: number; z: number }
+  | { type: 'flowersWatered'; slot: Slot; at: { x: number; z: number }[] }
+  | { type: 'flowersMixed'; flowers: { kind: FlowerId; x: number; z: number }[] }
+  | { type: 'bouquetTied'; slot: Slot; id: BouquetId }
+  | { type: 'lessonDone'; slot: Slot; game: LessonId; stars: number }
   | { type: 'switched'; slot: Slot; deco: number; kind: DecoKind; on: boolean }
   | { type: 'played'; slot: Slot; x: number; z: number; tune: number }
   | { type: 'hugged'; slot: Slot; x: number; z: number }
@@ -89,7 +104,15 @@ export type GameEvent =
   | { type: 'waved' | 'hopped' | 'wentToBed'; slot: Slot }
   | { type: 'morning' }
   | { type: 'gift'; hat: GiftHat }
-  | { type: 'villagerArrived'; id: 'newcomer' | 'baker' | 'curator' };
+  | { type: 'villagerArrived'; id: 'newcomer' | (typeof ARRIVALS)[number]['friend'] };
+
+/** Who comes to live here on the morning after an idea. */
+const ARRIVALS = [
+  { idea: 'bakery', friend: 'baker' },
+  { idea: 'museum', friend: 'curator' },
+  { idea: 'flowerShop', friend: 'florist' },
+  { idea: 'school', friend: 'teacher' },
+] as const;
 
 /** How many little tunes the piano knows. */
 export const TUNES = 3;
@@ -121,8 +144,8 @@ function workTile(world: World, player: Player, target: Extract<Target, { kind: 
   const { index: tile, action } = target;
   switch (action) {
     case 'plant': {
-      if (player.held === 'sprinkler' || player.held === 'fence' || player.held === 'rod' || player.held === 'decoBox') return [];
-      const crop = player.held;
+      const crop = CROP_IDS.find((id) => id === player.held);
+      if (!crop) return [];
       // The tile in front goes first, so a last seed lands where the child is looking.
       const order = [tile, ...row(world, tile, world.ideas.includes('seedBag')).filter((i) => i !== tile)];
       const tiles = order.filter((i) => plant(world, i, crop)).sort((a, b) => a - b);
@@ -163,6 +186,20 @@ const unwrap = (world: World, present: { hat?: GiftHat; piece?: DecoKind } | und
   ...(present?.hat ? gift(world, present.hat) : []),
   ...(present?.piece ? [{ type: 'giftPiece' as const, kind: present.piece }] : []),
 ];
+
+function tend(world: World, player: Player, { gx, gz, action }: Extract<Target, { kind: 'flower' }>): GameEvent[] {
+  const { slot } = player;
+  const at = { x: gx, z: gz };
+  if (action === 'plant') {
+    const kind = player.held as FlowerId;
+    return plantFlower(world, kind, { gx, gz }) ? [{ type: 'flowerPlanted', slot, kind, ...at }] : [];
+  }
+  const flower = flowerAt(world, gx, gz)!;
+  if (action === 'water') return [{ type: 'flowersWatered', slot, at: waterFlowers(world, flower).map((f) => ({ x: f.gx, z: f.gz })) }];
+  if (action === 'pick') pickFlower(world, flower);
+  else takeFlower(world, player, flower);
+  return [{ type: action === 'pick' ? 'flowerPicked' : 'flowerTaken', slot, kind: flower.kind, ...at }];
+}
 
 /** What a lamp, piano, teddy or bed does. */
 function enjoy(player: Player, deco: Decoration): GameEvent[] {
@@ -205,8 +242,10 @@ function act(world: World, player: Player): GameEvent[] {
       return [{ type: 'openMenu', slot, menu: 'sell' }];
     case 'shop':
       return [{ type: 'openMenu', slot, menu: 'shop' }];
-    case 'animalStore': case 'decoCart': case 'decoBox': case 'museum':
+    case 'animalStore': case 'decoCart': case 'decoBox': case 'museum': case 'flowerShop': case 'school':
       return [{ type: 'openMenu', slot, menu: target.kind }];
+    case 'flower':
+      return tend(world, player, target);
     case 'placeDeco':
       return decorate(world, player, target.deco);
     case 'deco':
@@ -359,7 +398,7 @@ function run(world: World, command: Command): GameEvent[] {
     case 'giveGift': {
       const points = giveGift(world, command.villager, command.item);
       if (!points) return [];
-      return [{ type: 'gifted', slot, villager: command.villager, favourite: FRIENDS[command.villager].favourites.includes(command.item) }, ...befriend(world, command.villager, points)];
+      return [{ type: 'gifted', slot, villager: command.villager, favourite: isFavourite(command.villager, command.item) }, ...befriend(world, command.villager, points)];
     }
     case 'grantWish': {
       const thanks = grantWish(world, command.villager);
@@ -370,6 +409,21 @@ function run(world: World, command: Command): GameEvent[] {
     case 'donate': {
       const thanks = donate(world, command.id);
       return thanks ? [{ type: 'donated', slot, id: command.id, count: thanks.count }, ...unwrap(world, thanks.present)] : [];
+    }
+    case 'buyFlower':
+      return buyFlower(world, player, command.kind) ? [{ type: 'flowerBought', slot, kind: command.kind }] : [];
+    case 'returnFlower':
+      return returnFlower(world, command.kind) ? [{ type: 'flowerReturned', slot, kind: command.kind }] : [];
+    case 'sellFlowers': {
+      const coins = sellFlowers(world, command.kind);
+      return coins > 0 ? [{ type: 'sold', slot, coins }] : [];
+    }
+    case 'tieBouquet':
+      return tieBouquet(world, command.id) ? [{ type: 'bouquetTied', slot, id: command.id }] : [];
+    case 'lesson': {
+      if (!schoolOpen(world)) return [];
+      const { stars, present } = finishLesson(world, player.avatarId, command.game, command.mistakes);
+      return [{ type: 'lessonDone', slot, game: command.game, stars }, ...unwrap(world, present)];
     }
     case 'restyle': {
       const { room, part } = command;
@@ -394,19 +448,18 @@ function tick(world: World): GameEvent[] {
   animalMorning(world);
   washShells(world);
   events.push({ type: 'morning' });
+  const mixed = flowersMorning(world);
+  if (mixed.length > 0) events.push({ type: 'flowersMixed', flowers: mixed.map(({ kind, gx, gz }) => ({ kind, x: gx, z: gz })) });
   const helped = friendsMorning(world);
   if (world.arrival === 'pending') {
     world.arrival = 'done';
     welcome(world, 'newcomer');
     events.push({ type: 'villagerArrived', id: 'newcomer' }, ...gift(world, 'partyHat'));
   }
-  if (world.ideas.includes('bakery') && !bakeryOpen(world)) {
-    welcome(world, 'baker');
-    events.push({ type: 'villagerArrived', id: 'baker' });
-  }
-  if (world.ideas.includes('museum') && !museumOpen(world)) {
-    welcome(world, 'curator');
-    events.push({ type: 'villagerArrived', id: 'curator' });
+  for (const { idea, friend } of ARRIVALS) {
+    if (!world.ideas.includes(idea) || world.villagers.some((v) => v.id === friend)) continue;
+    welcome(world, friend);
+    events.push({ type: 'villagerArrived', id: friend });
   }
   if (helped.length > 0) events.push({ type: 'friendsHelped', helps: helped });
   return events;

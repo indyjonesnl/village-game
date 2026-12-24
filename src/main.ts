@@ -46,6 +46,7 @@ async function start() {
 
   app.onAnyPress = () => audio.unlock();
   window.addEventListener('pointerdown', () => audio.unlock());
+  app.onSound = (name) => audio.play(name);
   app.onEvents = (events) => {
     for (const event of events) {
       audio.play(soundFor(event));
