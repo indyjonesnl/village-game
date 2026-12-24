@@ -15,6 +15,7 @@ export const CROPS: Record<CropId, CropInfo> = {
   tomato: { seedPrice: 15, sellPrice: 40, dryHours: 32 },
   pumpkin: { seedPrice: 20, sellPrice: 60, dryHours: 48 },
   watermelon: { seedPrice: 30, sellPrice: 90, dryHours: 60 },
+  pineapple: { seedPrice: 40, sellPrice: 125, dryHours: 72 },
 };
 
 export const CROP_IDS = Object.keys(CROPS) as CropId[];

@@ -4,6 +4,7 @@ import { INSECTS } from '../data/finds';
 import { PLACES } from '../data/layout';
 import { HOP_TICKS } from '../sim/players';
 import type { GameEvent } from '../sim/step';
+import { regionOf } from '../sim/regions';
 import { inSpring } from '../sim/snow';
 import { STEPS_PER_SECOND } from '../sim/time';
 import { decoById, seatPlace } from '../sim/decorations';
@@ -172,6 +173,7 @@ export class People {
       root.rotation.y = (bed.turn * Math.PI) / 2;
       person.model.setPose('sleep', this.time);
     } else if (player && player.hopTicks > 0) person.model.setPose('hop', (HOP_TICKS - player.hopTicks) / STEPS_PER_SECOND);
+    else if (regionOf(person.x) === 'reef' && !person.action) person.model.setPose(moving ? 'swim' : 'float', this.time);
     else if (moving) person.model.setPose('walk', this.time);
     else if (player?.line) person.model.setPose('fish', player.line.age / STEPS_PER_SECOND);
     else if (bathing) person.model.setPose('sit', this.time);

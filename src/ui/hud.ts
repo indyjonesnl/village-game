@@ -2,7 +2,9 @@ import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
-import { WILD, SLEDGE_STAND, SNOW_GATE, TRUST } from '../data/snow';
+import { BEACH_BOAT, CHESTS, ISLAND_GATE, ISLAND_PALMS, LIGHT } from '../data/island';
+import { SLEDGE_STAND, SNOW_GATE } from '../data/snow';
+import { TRUST, WILD } from '../data/wild';
 import { CABLE_BASE, CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
 import { FOREST_GATE, LOG_TREES } from '../data/forest';
 import { BEACH_GATE } from '../data/beach';
@@ -81,7 +83,8 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       const home = from === 'forest' ? FOREST_GATE : from === 'mountains' ? MOUNTAIN_GATE : BEACH_GATE;
       const gates = {
         village: { icon: 'home', ...home },
-        beach: { icon: 'beachPath', ...PLACES.beachGate },
+        beach: { icon: 'beachPath', ...(from === 'island' ? ISLAND_GATE : PLACES.beachGate) },
+        island: from === 'reef' ? { icon: 'up' as const, ...LIGHT } : { icon: 'boat' as const, ...BEACH_BOAT },
         forest: { icon: 'forestPath', ...PLACES.forestGate },
         mountains: { icon: 'mountainPath', ...(from === 'cave' ? CAVE_EXIT : from === 'snow' ? SNOW_GATE : PLACES.mountainGate) },
         cave: { icon: 'cave', ...CAVE_MOUTH },
@@ -97,6 +100,10 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     }
     case 'rock':
       return { icon: 'pickaxe', ...ORES[target.index]!, y: 1.7 };
+    case 'chest':
+      return { icon: CHESTS[target.index]!.kind === 'clam' ? 'pearl' : 'chest', ...CHESTS[target.index]!, y: 1.5 };
+    case 'palm':
+      return { icon: ISLAND_PALMS[target.index]!.fruit, ...ISLAND_PALMS[target.index]!, y: 2.1 };
     case 'mineCart':
       return { icon: 'mineCart', ...CARTS[target.hall]!, y: 1.8 };
     case 'tree':

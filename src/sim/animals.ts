@@ -1,8 +1,10 @@
 import { ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } from '../data/animals';
 import { CROP_IDS } from '../data/crops';
+import { isWild } from '../data/wild';
+import { ISLAND_ENTRANCE, LAGOON_SIDE } from '../data/island';
 import { SLEDGE_STAND, SNOW_ENTRANCE } from '../data/snow';
 import { BEACH_ENTRANCE } from '../data/beach';
-import { FISH } from '../data/finds';
+import { FISH, SHELLS } from '../data/finds';
 import { FOREST_ENTRANCE } from '../data/forest';
 import { CAVE_ENTRANCE, MOUNTAIN_ENTRANCE } from '../data/mountains';
 import { type Point, TILE, tileCenter } from '../data/layout';
@@ -12,12 +14,14 @@ import { ENTRANCE, free, move } from './house';
 import { playerAt } from './players';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
-import { backToTheWild, newAnimal } from './snow';
+import { isFlower, stash } from './goods';
+import { inLagoon } from './island';
+import { backToTheWild, newAnimal } from './wild';
 import { HOUR, MORNING, STEPS_PER_SECOND } from './time';
 import type { Animal, AnimalKind, Good, Player, ProductId, Slot, World } from './types';
 
 const RADIUS = 0.3;
-const SPEED: Record<AnimalKind, number> = { chicken: 0.9, bunny: 1.3, capybara: 0.6, penguin: 0.6, fox: 1.2 };
+const SPEED: Record<AnimalKind, number> = { chicken: 0.9, bunny: 1.3, capybara: 0.6, penguin: 0.6, fox: 1.2, parrot: 1, turtle: 0.4 };
 const FENCE_REACH = 0.5 + RADIUS - 0.05;
 const FIELD_REACH = TILE / 2 + 0.15;
 const SHY_DISTANCE = 1.6;
@@ -31,12 +35,19 @@ export const animalById = (world: World, id: number): Animal | undefined => worl
 /** Whether an animal can stand here by itself: not in a fence, on the field or in a building. */
 export const animalFree = (world: World, x: number, z: number): boolean =>
   free(world, x, z, RADIUS) &&
+  !inLagoon(x, z) &&
   !solidAt(world, x, z, RADIUS - 0.05) &&
   !world.fences.some((f) => Math.abs(f.gx - x) < FENCE_REACH && Math.abs(f.gz - z) < FENCE_REACH) &&
   !world.tiles.some((tile) => {
     const c = tileCenter(tile);
     return Math.abs(c.x - x) < FIELD_REACH && Math.abs(c.z - z) < FIELD_REACH;
   });
+
+/** Nobody stays behind on the sledge run or under water: this is where they wait instead. */
+function refuge(x: number): Point | null {
+  const region = regionOf(x);
+  return region === 'sledge' ? { x: SLEDGE_STAND.x, z: SLEDGE_STAND.z + 3 } : region === 'reef' ? LAGOON_SIDE : null;
+}
 
 /** The nearest free place around a point. */
 function freeNear(world: World, x: number, z: number): Point {
@@ -45,13 +56,13 @@ function freeNear(world: World, x: number, z: number): Point {
       const at = { x: x + Math.sin((i * Math.PI) / 8) * r, z: z + Math.cos((i * Math.PI) / 8) * r };
       if (animalFree(world, at.x, at.z)) return at;
     }
-  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, mountains: MOUNTAIN_ENTRANCE, cave: CAVE_ENTRANCE, snow: SNOW_ENTRANCE, sledge: SNOW_ENTRANCE, village: { x: 0, z: 20 } }[regionOf(x)];
+  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, mountains: MOUNTAIN_ENTRANCE, cave: CAVE_ENTRANCE, snow: SNOW_ENTRANCE, sledge: SNOW_ENTRANCE, island: ISLAND_ENTRANCE, reef: ISLAND_ENTRANCE, village: { x: 0, z: 20 } }[regionOf(x)];
 }
 
 function settle(world: World, a: Animal, near: Point): void {
   a.follow = null;
-  // Nobody stays behind on the sledge run.
-  if (regionOf(a.x) === 'sledge') Object.assign(a, (near = { x: SLEDGE_STAND.x, z: SLEDGE_STAND.z + 3 }));
+  const safe = refuge(a.x);
+  if (safe) Object.assign(a, (near = safe));
   if (!animalFree(world, a.x, a.z)) Object.assign(a, freeNear(world, near.x, near.z));
   Object.assign(a, { goalX: a.x, goalZ: a.z, waitTicks: 2 * STEPS_PER_SECOND });
 }
@@ -69,7 +80,7 @@ export function buyAnimal(world: World, player: Player, kind: AnimalKind): Anima
 export function returnAnimal(world: World, a: Animal): void {
   world.animals = world.animals.filter((other) => other !== a);
   world.coins += ANIMALS[a.kind].price;
-  if (a.kind === 'penguin' || a.kind === 'fox') backToTheWild(world, a.kind);
+  if (isWild(a.kind)) backToTheWild(world, a.kind);
 }
 
 /** Any crop, and whatever else it loves. */
@@ -153,7 +164,7 @@ export function moveAnimals(world: World): void {
   for (const a of world.animals) {
     const friend = a.follow === null ? undefined : playerAt(world, a.follow);
     if (friend) walkAlong(world, a, friend);
-    else if (a.follow !== null || regionOf(a.x) === 'sledge') settle(world, a, a);
+    else if (a.follow !== null || refuge(a.x)) settle(world, a, a);
     else stroll(world, a);
   }
 }
@@ -165,10 +176,10 @@ function luck(world: World, a: Animal): number {
   return LUCK.always + (a.petted ? LUCK.petted : 0) + [0, LUCK.fed, LUCK.favourite][a.fed]! + company;
 }
 
-/** What it brings today: of fish only kinds that the children know. */
-function bring(world: World, ids: ProductId[]): ProductId {
+/** What it brings today: of fish and shells only kinds that the children know. */
+function bring(world: World, ids: Good['id'][]): Good['id'] {
   if (ids.length === 1) return ids[0]!;
-  const known = ids.filter((id) => !(id in FISH) || (world.found as ProductId[]).includes(id));
+  const known = ids.filter((id) => !(id in FISH || id in SHELLS) || (world.found as Good['id'][]).includes(id));
   return known[Math.floor(nextRandom(world) * known.length)] ?? ids[0]!;
 }
 
@@ -180,12 +191,12 @@ export function animalMorning(world: World): void {
     a.days++;
     const chance = luck(world, a);
     // Whatever finds no place on the grass waits inside the animal.
-    for (let i = 0; a.days >= good.mornings && world.goods.length < MAX_GOODS && regionOf(a.x) !== 'sledge'; i++) {
+    for (let i = 0; a.days >= good.mornings && world.goods.length < MAX_GOODS && !refuge(a.x); i++) {
       const angle = a.facing + Math.PI + i * 1.3;
       const spot = { x: a.x + Math.sin(angle) * 0.5, z: a.z + Math.cos(angle) * 0.5 };
       const { x, z } = animalFree(world, spot.x, spot.z) ? spot : a;
       const id = bring(world, good.ids);
-      world.goods.push({ id, golden: nextRandom(world) < chance && id !== 'wood', x, z });
+      world.goods.push({ id, golden: nextRandom(world) < chance && id !== 'wood' && !isFlower(id), x, z });
       a.days -= good.mornings;
     }
   }
@@ -199,7 +210,7 @@ export function collectGoods(world: World): (Good & { slot: Slot })[] {
   world.goods = world.goods.filter((good) => {
     const player = world.players.find((p) => !p.inBed && Math.hypot(p.x - good.x, p.z - good.z) < PICK_UP);
     if (!player) return true;
-    world.basket[good.id][good.golden ? 'golden' : 'normal']++;
+    stash(world, good);
     found.push({ ...good, slot: player.slot });
     return false;
   });

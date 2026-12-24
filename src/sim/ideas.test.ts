@@ -33,6 +33,7 @@ test('the tree matches the design', () => {
     ['crystalHall', 'mountainPath', 'materials', 25, 400],
     ['ancientHall', 'crystalHall', 'materials', 50, 600],
     ['cableCar', 'mountainPath', 'materials', 30, 500],
+    ['boat', 'museum', 'finds', 15, 500],
   ]);
 });
 
@@ -60,6 +61,7 @@ test('a new village shows two ideas, their followers as silhouettes, and hides t
     mountainPath: 'hidden',
     workshop: 'hidden',
     cableCar: 'hidden',
+    boat: 'hidden',
     crystalHall: 'hidden',
     ancientHall: 'hidden',
   });

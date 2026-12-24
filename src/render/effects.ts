@@ -160,6 +160,12 @@ export class Effects {
       case 'knocked':
         this.burst(event.x, 2.2, event.z + 0.6, { count: event.log ? 26 : 9, colors: ['#5fae4b', '#8ad678', '#c98a4b'], speed: 0.9, up: 0.8, size: 0.08, life: 1.4, gravity: 3, spread: 0.9 });
         break;
+      case 'shaken':
+        this.burst(event.x, 2.6, event.z, { count: event.fruit ? 24 : 9, colors: ['#66b552', '#4f9a40', event.fruit === 'banana' ? '#ffd93d' : '#a8794b'], speed: 1, up: 0.8, size: 0.09, life: 1.2, gravity: 3, spread: 0.9 });
+        break;
+      case 'opened':
+        this.burst(event.x, 0.6, event.z, { count: 26, colors: ['#ffffff', '#bdeafc', '#fff3b0'], speed: 0.9, up: 1.8, size: 0.08, life: 1.6, gravity: -0.6, spread: 0.4 });
+        break;
       case 'mined':
         this.burst(event.x, 0.8, event.z, { count: event.stone ? 26 : 9, colors: event.stone ? ['#a4afb9', '#c0c9d1', '#ffe08a'] : ['#c0c9d1', '#ffffff'], speed: 1.5, up: 2.6, size: event.stone ? 0.08 : 0.05, life: 0.7, spread: 0.5 });
         break;

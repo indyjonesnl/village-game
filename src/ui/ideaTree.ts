@@ -9,7 +9,7 @@ import { backItem, MenuGrid, type MenuInput, type Screen } from './menu';
 
 /** The tree grows upwards: first ideas at the bottom. */
 const PLACES: Record<IdeaId, { x: number; y: number }> = {
-  ancientHall: { x: 0, y: 0 },
+  boat: { x: 0, y: 0 },
   crystalHall: { x: 1, y: 0 },
   watermelon: { x: 2, y: 0 },
   workshop: { x: 3, y: 0 },
@@ -21,6 +21,7 @@ const PLACES: Record<IdeaId, { x: number; y: number }> = {
   pumpkin: { x: 2, y: 1 },
   hugeField: { x: 3, y: 1 },
   forestPath: { x: 4, y: 1 },
+  ancientHall: { x: 5, y: 1 },
   bakery: { x: 6, y: 1 },
   beachPath: { x: 0, y: 2 },
   strawberry: { x: 1, y: 2 },

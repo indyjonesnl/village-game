@@ -4,7 +4,10 @@ import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { FRIEND_IDS, HEART_POINTS, HELP_HEARTS, isFavourite, MATERIALS_GIVEN, MAX_HEARTS, POINTS, PRESENT_PRICE, SEEDS_GIVEN, SURPRISE_COINS, WATERED } from '../data/friends';
 import { addFind, randomShell } from './beach';
 import { FORAGE_IDS } from '../data/forest';
+import { FRUIT_IDS } from '../data/island';
 import { forestOpen } from './forest';
+import { stash } from './goods';
+import { islandOpen } from './island';
 import { inBasket } from './bakery';
 import { flowerShopOpen } from './economy';
 import { craftDay } from './school';
@@ -88,6 +91,7 @@ function possible(world: World, id: FriendId): ProductId[] {
   if (world.animals.some((a) => a.kind === 'chicken')) raw.push('egg');
   if (world.animals.some((a) => a.kind === 'bunny')) raw.push('wool');
   if (forestOpen(world)) raw.push(...FORAGE_IDS);
+  if (islandOpen(world)) raw.push(...FRUIT_IDS);
   if (flowerShopOpen(world) && id !== 'florist') raw.push('bouquet');
   if (!bakeryOpen(world) || id === 'baker') return raw;
   return [...raw, ...BAKE_IDS.filter((bake) => Object.keys(RECIPES[bake].needs).every((part) => raw.includes(part as ProductId)))];
@@ -116,7 +120,7 @@ export function friendsMorning(world: World): Help[] {
     world.deeds.water = before;
   }
   if (helps(world, 'child', 0) && world.goods.length > 0) {
-    for (const good of world.goods) world.basket[good.id][good.golden ? 'golden' : 'normal']++;
+    for (const good of world.goods) stash(world, good);
     world.goods = [];
     done.push('basket');
   }

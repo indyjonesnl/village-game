@@ -191,7 +191,7 @@ test('every bake is worth clearly more than what goes in', () => {
     w.coins = 0;
     step(w, []);
     const { sellPrice } = RECIPES[id];
-    const raw = parts.reduce((sum, [part, count]) => sum + count * ({ wheat: 18, sunflower: 12, carrot: 5, strawberry: 25, tomato: 40, pumpkin: 60, egg: 30, mushroom: 14, berries: 10 } as Record<string, number>)[part]!, 0);
+    const raw = parts.reduce((sum, [part, count]) => sum + count * ({ wheat: 18, sunflower: 12, carrot: 5, strawberry: 25, tomato: 40, pumpkin: 60, egg: 30, mushroom: 14, berries: 10, pineapple: 125, coconut: 20, banana: 16 } as Record<string, number>)[part]!, 0);
     expect(sellPrice, id).toBeGreaterThan(raw * 1.3);
   }
 });

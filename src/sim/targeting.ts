@@ -2,7 +2,9 @@ import { DECORATIONS } from '../data/decorations';
 import { BEACH_GATE } from '../data/beach';
 import { FOREST_GATE, LOG_TREES } from '../data/forest';
 import { CABLE_BASE, CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
-import { SLEDGE_STAND, SNOW_GATE, type WildKind } from '../data/snow';
+import { BEACH_BOAT, CHESTS, ISLAND_GATE, ISLAND_PALMS, LIGHT } from '../data/island';
+import { SLEDGE_STAND, SNOW_GATE } from '../data/snow';
+import type { WildKind } from '../data/wild';
 import { CROP_IDS } from '../data/crops';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
@@ -16,6 +18,7 @@ import { forestOpen } from './forest';
 import { canPlantFlower, flowerShopOpen } from './flowers';
 import { flowerAt } from './ground';
 import { roomOpen, wallBetween } from './house';
+import { islandOpen } from './island';
 import { cartRuns, hallOpen, mountainOpen } from './mountains';
 import { playerAt } from './players';
 import { schoolOpen } from './school';
@@ -28,12 +31,14 @@ export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
   | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
   | { kind: 'catalog'; room: number }
-  | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'village' }
+  | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'village' }
   | { kind: 'sledge' }
   | { kind: 'wild'; id: WildKind }
   /** A rock that still glitters, and the mine cart in a hall. */
   | { kind: 'rock'; index: number }
   | { kind: 'mineCart'; hall: number }
+  /** A clam or chest with something in it, and a palm with fruit. */
+  | { kind: 'chest' | 'palm'; index: number }
   /** A tree with a log in it, and an insect for whoever holds the net. */
   | { kind: 'tree'; index: number }
   | { kind: 'insect'; id: number }
@@ -119,6 +124,14 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'gate', to: 'mountains' }, SNOW_GATE);
     consider({ kind: 'sledge' }, SLEDGE_STAND);
   }
+  if (islandOpen(world)) {
+    // Beside the jetty, so whoever walks along it may look any way.
+    consider({ kind: 'gate', to: 'island' }, { x: BEACH_BOAT.x - 1.2, z: Math.max(BEACH_BOAT.z - 1.2, Math.min(player.z, BEACH_BOAT.z + 1.2)) });
+    consider({ kind: 'gate', to: 'beach' }, ISLAND_GATE);
+    consider({ kind: 'gate', to: 'island' }, LIGHT);
+  }
+  world.chests.forEach((full, index) => full && consider({ kind: 'chest', index }, CHESTS[index]!, 0, 0.5));
+  world.palms.forEach((shakes, index) => shakes > 0 && consider({ kind: 'palm', index }, ISLAND_PALMS[index]!, 0, 0.4));
   for (const wild of world.wild) consider({ kind: 'wild', id: wild.kind }, wild);
   if (cartRuns(world)) CARTS.forEach((cart, hall) => hallOpen(world, hall) && consider({ kind: 'mineCart', hall }, cart, 0, 0.3));
   world.rocks.forEach((taps, index) => taps > 0 && consider({ kind: 'rock', index }, ORES[index]!, 0, 0.5));

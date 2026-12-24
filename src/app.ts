@@ -1,4 +1,4 @@
-import { TRUST, WILD } from './data/snow';
+import { TRUST, WILD } from './data/wild';
 import { randomAvatar } from './data/avatars';
 import { HELP_HEARTS } from './data/friends';
 import { TEXT } from './data/en';
@@ -440,6 +440,7 @@ export class App {
       if (event.type === 'wildFed') this.halves.get(event.slot)?.hud.showCard([event.kind, 'heart'], 'likesYou', `${event.trust}/${TRUST}`);
       if (event.type === 'villageFull') this.halves.get(event.slot)?.hud.showCardOnce(['home', 'sad'], 'villageFull');
       if (event.type === 'foraged') this.halves.get(event.slot)?.hud.showCatch(event.id);
+      if (event.type === 'shaken' && event.fruit) this.halves.get(event.slot)?.hud.showCatch(event.fruit);
       if (event.type === 'knocked' && event.log) this.halves.get(event.slot)?.hud.showCatch('wood');
       if (event.type === 'mined' && event.stone) this.halves.get(event.slot)?.hud.showCatch('stone');
       if (event.type === 'cartCame') this.halves.get(event.slot)?.hud.showCard(event.crops > 0 ? ['collectCart', 'basket'] : ['collectCart', 'sprout'], event.crops > 0 ? 'cartBrought' : 'nothingRipe', event.crops > 0 ? `+${event.crops}` : '');

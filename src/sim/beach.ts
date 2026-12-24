@@ -3,6 +3,7 @@ import { FISH, FISH_IDS, type FishInfo, GOLDEN_FIND, INSECTS, MUSEUM_PRESENTS, S
 import { type Point, POND } from '../data/layout';
 import { inBrook } from './forest';
 import { solidAt } from './ground';
+import { aroundIsland } from './island';
 import { type Area, freeIn } from './movement';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
@@ -92,6 +93,7 @@ function waterAt(x: number, z: number): FishInfo['water'] | null {
   const region = regionOf(x);
   if (region === 'beach') return z < SHORE - 1 && !onJetty(x, z, 0.25) ? 'sea' : null;
   if (region === 'snow') return inHole(x, z) ? 'ice' : null;
+  if (region === 'island') return aroundIsland(x, z) ? 'sea' : null;
   // The brook has the same fish as the pond.
   if (region === 'forest') return inBrook(x, z) ? 'pond' : null;
   return Math.hypot(x - POND.x, z - POND.z) < POND.r - 0.35 ? 'pond' : null;

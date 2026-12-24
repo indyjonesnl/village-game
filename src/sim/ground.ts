@@ -2,6 +2,7 @@ import { DECORATIONS } from '../data/decorations';
 import { ANIMAL_STORE, BAKERY, BOUND, FLOWER_SHOP, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SCHOOL, SHOP, TILE, tileCenter, WORKSHOP } from '../data/layout';
 import { isSand } from './beach';
 import { isClearing } from './forest';
+import { isIsle } from './island';
 import { isFree } from './movement';
 import { isSlope } from './mountains';
 import { isBeach, isForest, regionOf } from './regions';
@@ -24,8 +25,9 @@ export function isGrass(gx: number, gz: number): boolean {
   if (isForest(gx)) return isClearing(gx, gz);
   if (regionOf(gx) === 'mountains') return isSlope(gx, gz);
   if (regionOf(gx) === 'snow') return isValley(gx, gz);
-  // The floor of the cave is rock, and the hill is for sledges.
-  if (regionOf(gx) === 'cave' || regionOf(gx) === 'sledge') return false;
+  if (regionOf(gx) === 'island') return isIsle(gx, gz);
+  // The floor of the cave is rock, the hill is for sledges, and nothing stands under water.
+  if (['cave', 'sledge', 'reef'].includes(regionOf(gx))) return false;
   const key = `${gx},${gz}`;
   let answer = grass.get(key);
   if (answer === undefined) {

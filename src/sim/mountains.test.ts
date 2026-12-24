@@ -107,7 +107,7 @@ test('gems and fossils turn up at least once in every four rocks, and all ten ca
   expect(worst).toBeLessThanOrEqual(3);
   expect(worst).toBeGreaterThan(0);
   for (const id of [...GEM_IDS, ...FOSSIL_IDS]) expect(w.found, id).toContain(id);
-  expect([GEM_IDS.length, FOSSIL_IDS.length, FIND_IDS.length]).toEqual([6, 4, 48]);
+  expect([GEM_IDS.length, FOSSIL_IDS.length, FIND_IDS.length]).toEqual([6, 4, 56]);
 });
 
 test('the deeper halls open with ideas, and the mine cart rides around all open halls', () => {
@@ -279,7 +279,7 @@ test('a good friend, the smith brings wood and stone', () => {
 });
 
 test('the museum has presents at 32 and at 40', () => {
-  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24, 32, 40, 48]);
+  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24, 32, 40, 48, 56]);
   const { w } = village();
   w.villagers.push({ ...w.villagers[0]!, id: 'curator' });
   w.found = [...FIND_IDS];

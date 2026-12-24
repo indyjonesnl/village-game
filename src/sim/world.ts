@@ -3,12 +3,13 @@ import { FIND_IDS } from '../data/finds';
 import { FLOWER_IDS } from '../data/flowers';
 import { FRIEND_IDS } from '../data/friends';
 import { FORAGE_IDS, LOG_TREES } from '../data/forest';
+import { CHESTS, FRUIT_IDS, ISLAND_PALMS } from '../data/island';
 import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { BALL, BALL_STARTS, SNOWMAN_SPOTS } from '../data/snow';
 import { ORES } from '../data/mountains';
 import { HOUR } from './time';
-import type { FindId, FlowerId, ForageId, Friend, Home, School, Snowball, Snowman, Tile, World } from './types';
+import type { FindId, FlowerId, ForageId, Friend, FruitId, Home, School, Snowball, Snowman, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -40,6 +41,8 @@ export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false
 
 export const noFlowers = () => Object.fromEntries(FLOWER_IDS.map((id) => [id, 0])) as Record<FlowerId, number>;
 export const noLogs = (): number[] => LOG_TREES.map(() => 0);
+export const noChests = (): boolean[] => CHESTS.map(() => false);
+export const noPalms = (): number[] => ISLAND_PALMS.map(() => 0);
 export const newBalls = (): Snowball[] => BALL_STARTS.map((at) => ({ ...at, r: BALL.start }));
 export const newSnowmen = (): Snowman[] => SNOWMAN_SPOTS.map(() => ({ balls: [], hat: null }));
 export const newSchool = (): School => ({ stars: 0, mornings: 0, pupils: {} });
@@ -51,7 +54,7 @@ export function createWorld(seed: number): World {
     clock: 8 * HOUR,
     day: 1,
     coins: 0,
-    seeds: { sunflower: 0, wheat: 0, strawberry: 0, tomato: 0, pumpkin: 0, watermelon: 0 },
+    seeds: { sunflower: 0, wheat: 0, strawberry: 0, tomato: 0, pumpkin: 0, watermelon: 0, pineapple: 0 },
     sprinklers: 0,
     basket: {
       carrot: { normal: 0, golden: 0 },
@@ -60,6 +63,7 @@ export function createWorld(seed: number): World {
       tomato: { normal: 0, golden: 0 },
       pumpkin: { normal: 0, golden: 0 },
       watermelon: { normal: 0, golden: 0 },
+      pineapple: { normal: 0, golden: 0 },
       wheat: { normal: 0, golden: 0 },
       bread: { normal: 0, golden: 0 },
       cookies: { normal: 0, golden: 0 },
@@ -68,6 +72,8 @@ export function createWorld(seed: number): World {
       pizza: { normal: 0, golden: 0 },
       pumpkinPie: { normal: 0, golden: 0 },
       forestPie: { normal: 0, golden: 0 },
+      tropicalCake: { normal: 0, golden: 0 },
+      ...(Object.fromEntries(FRUIT_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<FruitId, { normal: number; golden: number }>),
       wood: { normal: 0, golden: 0 },
       stone: { normal: 0, golden: 0 },
       ...(Object.fromEntries(FORAGE_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<ForageId, { normal: number; golden: number }>),
@@ -124,5 +130,8 @@ export function createWorld(seed: number): World {
     snowballs: newBalls(),
     snowmen: newSnowmen(),
     snowmanDay: 0,
+    corals: [],
+    chests: noChests(),
+    palms: noPalms(),
   };
 }

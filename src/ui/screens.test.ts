@@ -257,7 +257,7 @@ test('friend card: a new wish in the morning never hides behind the old one', ()
 
 test('bakery: shows what each bake needs and what is in the oven', () => {
   const { world, screen } = oven();
-  expect(buttons(screen.el)).toHaveLength(8);
+  expect(buttons(screen.el)).toHaveLength(9);
   expect(screen.el.querySelectorAll('[data-id=carrotCake] .missing')).toHaveLength(2);
   expect(choose(screen, 'pizza')).toBe('stay');
   expect(world.oven).toHaveLength(0);
@@ -276,7 +276,7 @@ function museum() {
 
 test('museum: silhouettes for what is missing, and new finds can be given once', () => {
   const { world, screen } = museum();
-  expect(buttons(screen.el), 'fish and shells, four pages and back').toHaveLength(18 + 4 + 1);
+  expect(buttons(screen.el), 'fish and shells, five pages and back').toHaveLength(18 + 5 + 1);
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(15);
   expect(chosen(screen), 'starts at something to give').toBe('goldfish');
   expect(choose(screen, 'squid')).toBe('stay');
@@ -291,7 +291,7 @@ test('museum: silhouettes for what is missing, and new finds can be given once',
 test('museum: insects have a page of their own, and the album opens where something can be given', () => {
   const { world, screen } = museum();
   expect(choose(screen, 'page1')).toBe('stay');
-  expect(buttons(screen.el)).toHaveLength(12 + 4 + 1);
+  expect(buttons(screen.el)).toHaveLength(12 + 5 + 1);
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(12);
   expect(chosen(screen), 'the selection stays on the page button').toBe('page1');
   expect(choose(screen, 'page0')).toBe('stay');
@@ -299,20 +299,22 @@ test('museum: insects have a page of their own, and the album opens where someth
   Object.assign(world, { found: ['crab', 'moth'], given: ['crab'] });
   const again = new MuseumScreen(() => world, (c) => void step(world, [c]), 0);
   expect(chosen(again)).toBe('moth');
-  expect(FIND_IDS).toHaveLength(48);
+  expect(FIND_IDS).toHaveLength(56);
 });
 
 test('museum: gems and fossils have the third page, and the page keys go round both ways', () => {
   const { screen } = museum();
   expect(choose(screen, 'page2')).toBe('stay');
-  expect(buttons(screen.el)).toHaveLength(10 + 4 + 1);
+  expect(buttons(screen.el)).toHaveLength(10 + 5 + 1);
   screen.handle(input({ press: 'next' }));
   expect(screen.el.querySelector('[data-id=starFlake]')).not.toBeNull();
-  expect(buttons(screen.el)).toHaveLength(8 + 4 + 1);
+  expect(buttons(screen.el)).toHaveLength(8 + 5 + 1);
+  screen.handle(input({ press: 'next' }));
+  expect(screen.el.querySelector('[data-id=pearl]')).not.toBeNull();
+  expect(buttons(screen.el)).toHaveLength(8 + 5 + 1);
   screen.handle(input({ press: 'next' }));
   expect(screen.el.querySelector('[data-id=crab]')).not.toBeNull();
-  screen.handle(input({ press: 'prev' }));
-  screen.handle(input({ press: 'prev' }));
+  for (let i = 0; i < 3; i++) screen.handle(input({ press: 'prev' }));
   expect(screen.el.querySelector('[data-id=ruby]')).not.toBeNull();
 });
 
@@ -777,7 +779,7 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
 
 test('idea tree: every idea can be reached with the stick', () => {
   const world = createWorld(1);
-  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag', 'leftRoom', 'bakery', 'forestPath', 'mountainPath', 'crystalHall'];
+  world.ideas = ['sunflower', 'bigCan', 'strawberry', 'bigField', 'seedBag', 'leftRoom', 'bakery', 'forestPath', 'mountainPath', 'crystalHall', 'beachPath', 'museum'];
   const tree = new IdeaTreeScreen(() => world, () => {}, 0);
   const seen = new Set<string>();
   // A child who wanders around long enough finds everything.

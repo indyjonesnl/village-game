@@ -3,7 +3,7 @@ import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, SHOES, SKINS, TOPS } from 
 import type { Avatar } from '../sim/types';
 import { ball, block, cone, dome, jewel, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
-export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit', 'fish', 'swing'] as const;
+export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit', 'fish', 'swing', 'swim', 'float'] as const;
 export type Pose = (typeof POSES)[number];
 export const JOINTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR'] as const;
 type Joint = (typeof JOINTS)[number] | 'can' | 'rod';
@@ -229,6 +229,18 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
         put(ball(0.13, 8), '#34425a', [side * 0.38, y - 0.06, 0], [0, 0, side * 0.6], [0.35, 1.1, 0.8]);
       }
       put(cone(0.07, 0.18, 8), '#f58220', [0, y + 0.18, 0.4], [Math.PI / 2, 0, 0]);
+      break;
+    case 'parrotHat':
+      put(dome(HEAD_R + 0.05), '#e8402f', [0, y + 0.04, -0.03], [-0.12, 0, 0]);
+      for (const side of [-1, 1]) {
+        put(ball(0.09, 10), WHITE, [side * 0.15, y + 0.25, 0.24], [0, 0, 0], [1, 1, 0.6]);
+        put(ball(0.036, 8), DARK, [side * 0.145, y + 0.255, 0.3]);
+        put(ball(0.17, 8), '#3a7fe0', [side * 0.37, y - 0.02, -0.06], [0, 0, side * 0.5], [0.3, 1, 0.8]);
+        put(ball(0.1, 8), '#ffd93d', [side * 0.39, y + 0.08, -0.02], [0, 0, side * 0.5], [0.3, 0.8, 0.9]);
+      }
+      put(cone(0.08, 0.2, 10), GOLD, [0, y + 0.13, 0.4], [Math.PI / 2 + 0.7, 0, 0]);
+      put(ball(0.075, 8), GOLD, [0, y + 0.18, 0.34]);
+      for (const [i, color] of [[-1, '#ffd93d'], [0, '#3a7fe0'], [1, '#7bc950']] as const) put(pill(0.035, 0.2), color, [i * 0.09, y + 0.44, -0.06], [-0.35, 0, -i * 0.4]);
       break;
     case 'gradCap':
       put(dome(HEAD_R + 0.03), '#3a4a7a', [0, y - 0.02, -0.01], [0, 0, 0], [1, 0.75, 1]);
@@ -484,6 +496,20 @@ export function buildAvatar(look: Avatar): AvatarModel {
           armR.rotation.z = -0.5 + sweep * 0.7;
           torso.rotation.y = 0.45 - sweep * 0.8 + back * 0.3;
           torso.rotation.x = sweep * 0.15;
+          break;
+        }
+        case 'swim': case 'float': {
+          // Flat through the water, or upright while looking around.
+          const quick = pose === 'swim' ? 1 : 0.35;
+          const kick = Math.sin(t * 9 * quick);
+          const stroke = Math.sin(t * 4.5 * quick);
+          body.rotation.x = pose === 'swim' ? 1.05 : 0.3;
+          body.position.set(0, 0.35 + Math.sin(t * 1.7) * 0.07, pose === 'swim' ? -0.35 : 0);
+          head.rotation.x = pose === 'swim' ? -0.75 : -0.2;
+          legL.rotation.x = kick * 0.45;
+          legR.rotation.x = -kick * 0.45;
+          armL.rotation.z = 1.3 + stroke * 0.9;
+          armR.rotation.z = -1.3 - stroke * 0.9;
           break;
         }
         case 'cheer':

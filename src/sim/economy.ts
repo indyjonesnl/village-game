@@ -4,15 +4,16 @@ import { CROP_IDS, CROPS, GOLDEN_FACTOR } from '../data/crops';
 import { FIND_IDS, FISH, GEM_IDS, INSECTS, SHELLS, TREASURES } from '../data/finds';
 import { BOUQUET_IDS, BOUQUETS } from '../data/flowers';
 import { FORAGE, FORAGE_IDS, WOOD_PRICE } from '../data/forest';
+import { FRUIT, FRUIT_IDS, SEA } from '../data/island';
 import { SPRINKLER_PRICE } from '../data/ideas';
 import { CRYSTALS } from '../data/snow';
 import { STONE_PRICE } from '../data/mountains';
-import type { BakeId, BouquetId, CropId, CrystalId, FishId, ForageId, FossilId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, ShellId, World } from './types';
+import type { BakeId, BouquetId, CropId, CrystalId, FishId, ForageId, FossilId, FruitId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, SeaId, ShellId, World } from './types';
 
 /** Fences come from the animal store, the rest from the shop. */
 export type ShopItem = PaidSeed | 'sprinkler' | 'fence';
 
-export const PRODUCT_IDS: ProductId[] = [...CROP_IDS, ...GOOD_IDS, ...BAKE_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, 'wood', 'stone', ...FIND_IDS];
+export const PRODUCT_IDS: ProductId[] = [...CROP_IDS, ...GOOD_IDS, ...BAKE_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, ...FRUIT_IDS, 'wood', 'stone', ...FIND_IDS];
 /** What children save up to make things from: only sold when they choose it. */
 const SAVED: ProductId[] = ['wood', 'stone', ...GEM_IDS];
 const HARVEST = PRODUCT_IDS.filter((id) => !SAVED.includes(id));
@@ -22,6 +23,8 @@ export function sellPrice(id: ProductId): number {
   if (id in FISH) return FISH[id as FishId].sellPrice;
   if (id in INSECTS) return INSECTS[id as InsectId].sellPrice;
   if (id in FORAGE) return FORAGE[id as ForageId].sellPrice;
+  if (id in FRUIT) return FRUIT[id as FruitId].sellPrice;
+  if (id in SEA) return SEA[id as SeaId].sellPrice;
   if (id === 'wood') return WOOD_PRICE;
   if (id === 'stone') return STONE_PRICE;
   if (id in TREASURES) return TREASURES[id as GemId | FossilId].sellPrice;
@@ -32,7 +35,7 @@ export function sellPrice(id: ProductId): number {
 
 /** The bakery opens when the baker lives here, and brings wheat to the shop. */
 export const bakeryOpen = (world: World): boolean => world.villagers.some((v) => v.id === 'baker');
-const unlocked = (world: World, item: ShopItem): boolean => (item === 'wheat' ? bakeryOpen(world) : world.ideas.includes(item as IdeaId));
+const unlocked = (world: World, item: ShopItem): boolean => (item === 'wheat' ? bakeryOpen(world) : item === 'pineapple' ? world.ideas.includes('boat') : world.ideas.includes(item as IdeaId));
 
 export const flowerShopOpen = (world: World): boolean => world.villagers.some((v) => v.id === 'florist');
 

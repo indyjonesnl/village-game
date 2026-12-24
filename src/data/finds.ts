@@ -1,4 +1,5 @@
-import type { CrystalId, DecoKind, FindId, FishId, FlowerId, FossilId, GemId, GiftHat, InsectId, ShellId } from '../sim/types';
+import type { CrystalId, DecoKind, FindId, FishId, FlowerId, FossilId, GemId, GiftHat, InsectId, SeaId, ShellId } from '../sim/types';
+import { SEA } from './island';
 
 export interface FishInfo {
   sellPrice: number;
@@ -79,11 +80,12 @@ export const TREASURES: Record<GemId | FossilId, TreasureInfo> = { ...GEMS, ...F
 export const GEM_IDS = Object.keys(GEMS) as GemId[];
 export const FOSSIL_IDS = Object.keys(FOSSILS) as FossilId[];
 export const CRYSTAL_IDS: CrystalId[] = ['starFlake', 'fernFlake', 'needleFlake', 'rainbowFlake'];
+export const SEA_IDS = Object.keys(SEA) as SeaId[];
 export const FISH_IDS = Object.keys(FISH) as FishId[];
 export const SHELL_IDS = Object.keys(SHELLS) as ShellId[];
 export const INSECT_IDS = Object.keys(INSECTS) as InsectId[];
 /** Everything the museum would like to have. */
-export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS, ...INSECT_IDS, ...GEM_IDS, ...FOSSIL_IDS, ...CRYSTAL_IDS];
+export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS, ...INSECT_IDS, ...GEM_IDS, ...FOSSIL_IDS, ...CRYSTAL_IDS, ...SEA_IDS];
 
 /** Presents for giving this many different finds. */
 export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }[] = [
@@ -95,6 +97,7 @@ export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }
   { count: 32, piece: 'dinoStatue' },
   { count: 40, hat: 'gemCrown' },
   { count: 48, hat: 'penguinHat' },
+  { count: 56, hat: 'parrotHat' },
 ];
 
 /** Chances for a golden find. Only kinds that are already known can be golden: the first is for the museum. */

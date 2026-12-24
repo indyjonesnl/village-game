@@ -157,10 +157,11 @@ export const BLOSSOMS: Record<IdeaId, Triple> = {
   crystalHall: [-0.95, 4.85, 0.1],
   ancientHall: [0.95, 4.85, 0.1],
   cableCar: [0, 4.95, 0.35],
+  boat: [2.05, 3.6, 0.1],
 };
 const BLOSSOM_COLORS: Record<IdeaId, string> = {
   sunflower: '#ffd02e', bigCan: '#4cc9f0', strawberry: '#e63946', bigField: '#c98a4b', wideField: '#b3743c', hugeField: '#95592b',
-  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a', leftRoom: '#6fb7ff', rightRoom: '#ff8fd0', beachPath: '#3fd0e0', museum: '#e8d6a8', flowerShop: '#ff9ecb', school: '#5b7fd0', forestPath: '#4aa35a', mountainPath: '#9fb0c4', workshop: '#e07a3f', crystalHall: '#a06ee0', ancientHall: '#d9c39a', cableCar: '#d8f3ff',
+  seedBag: '#ff8fab', sprinkler: '#5ad1c8', tomato: '#e23b2e', pumpkin: '#f7821b', watermelon: '#3f8f3a', bakery: '#d9924a', leftRoom: '#6fb7ff', rightRoom: '#ff8fd0', beachPath: '#3fd0e0', museum: '#e8d6a8', flowerShop: '#ff9ecb', school: '#5b7fd0', forestPath: '#4aa35a', mountainPath: '#9fb0c4', workshop: '#e07a3f', crystalHall: '#a06ee0', ancientHall: '#d9c39a', cableCar: '#d8f3ff', boat: '#ff6f61',
 };
 
 function ideaTreeMesh(): THREE.Mesh {

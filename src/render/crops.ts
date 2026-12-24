@@ -97,6 +97,27 @@ export function cropShape(id: CropId, stage: number): THREE.BufferGeometry {
         s.add('crop', tube(0.02, 0.03, 0.14, 6), DEEP, { at: [-r * 1.36, r * 1.1, 0], turn: [0, 0, 0.9] });
       }
       break;
+    case 'pineapple': {
+      const spikes = (count: number, length: number, lean: number, y: number, color: string) => {
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + y * 5;
+          s.add('crop', cone(0.055, length, 5), color, { at: [Math.sin(a) * Math.sin(lean) * length * 0.5, y + Math.cos(lean) * length * 0.5, Math.cos(a) * Math.sin(lean) * length * 0.5], turn: [Math.cos(a) * lean, 0, -Math.sin(a) * lean], size: [1, 1, 0.6] });
+        }
+      };
+      spikes(9, 0.45 + big * 0.3, 1.05, 0, DEEP);
+      spikes(6, 0.4 + big * 0.25, 0.55, 0, LEAF);
+      if (stage >= 2) {
+        const r = stage === 3 ? 0.21 : 0.1;
+        s.add('crop', ball(r, 14), stage === 3 ? '#f3b22c' : '#a8b84a', { at: [0, 0.3 + r * 1.2, 0], size: [1, 1.45, 1] });
+        for (let i = 0; i < 26; i++) {
+          const y = 1 - ((i + 0.5) / 26) * 2;
+          const wide = Math.sqrt(1 - y * y);
+          s.add('crop', cone(r * 0.17, r * 0.22, 4), stage === 3 ? '#d98e1c' : '#7f9438', { at: [Math.sin(i * 2.4) * wide * r, 0.3 + r * 1.2 + y * r * 1.45, Math.cos(i * 2.4) * wide * r], turn: [Math.PI / 2, i * 2.4, 0] });
+        }
+        spikes(7, r * 1.5, 0.45, 0.3 + r * 2.5, LEAF);
+      }
+      break;
+    }
     case 'pumpkin':
       leaves(5, 0.4 + big * 0.15, 1.2, 0, DEEP, 0.7);
       if (stage >= 2) {

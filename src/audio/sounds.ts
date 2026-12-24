@@ -34,6 +34,10 @@ export const SOUNDS = {
   hum: [{ wave: 'triangle', from: 240, to: 330, at: 0, length: 0.22, gain: 0.4 }, { wave: 'triangle', from: 330, to: 260, at: 0.24, length: 0.3, gain: 0.35 }],
   honk: [{ wave: 'square', from: 420, to: 340, at: 0, length: 0.12, gain: 0.13 }, { wave: 'square', from: 460, to: 330, at: 0.17, length: 0.18, gain: 0.13 }],
   yip: [{ wave: 'triangle', from: 700, to: 1050, at: 0, length: 0.08, gain: 0.35 }, { wave: 'triangle', from: 950, to: 620, at: 0.1, length: 0.12, gain: 0.3 }],
+  squawk: [{ wave: 'square', from: 900, to: 1500, at: 0, length: 0.09, gain: 0.13 }, { wave: 'square', from: 1400, to: 760, at: 0.11, length: 0.16, gain: 0.13 }],
+  coo: [{ wave: 'triangle', from: 190, to: 240, at: 0, length: 0.2, gain: 0.45 }],
+  dive: [{ wave: 'noise', from: 1600, to: 300, at: 0, length: 0.45, gain: 0.35 }, ...tune('sine', [300, 420, 560, 720], 0.12, 0.09, 0.22).map((note) => ({ ...note, at: note.at + 0.3 }))],
+  rustle: [{ wave: 'noise', from: 3200, to: 1900, at: 0, length: 0.22, gain: 0.2 }],
   puff: [{ wave: 'noise', from: 900, to: 300, at: 0, length: 0.22, gain: 0.35 }],
   door: [{ wave: 'sine', from: 240, to: 160, at: 0, length: 0.1, gain: 0.5 }, { wave: 'triangle', from: 660, at: 0.12, length: 0.2, gain: 0.25 }],
   click: [{ wave: 'square', from: 900, to: 600, at: 0, length: 0.05, gain: 0.15 }],
@@ -62,7 +66,7 @@ export const SOUNDS = {
   arrival: tune('triangle', [392, 523, 659, 784, 659, 784, 1047, 1319], 0.15, 0.5, 0.4),
 } satisfies Record<string, Note[]>;
 
-const VOICES = { chicken: 'cluck', bunny: 'squeak', capybara: 'hum', penguin: 'honk', fox: 'yip' } as const;
+const VOICES = { chicken: 'cluck', bunny: 'squeak', capybara: 'hum', penguin: 'honk', fox: 'yip', parrot: 'squawk', turtle: 'coo' } as const;
 
 const PIANO = ['piano0', 'piano1', 'piano2'] as const;
 
@@ -97,7 +101,9 @@ export function soundFor(event: GameEvent): SoundName {
     case 'hugged': return 'hum';
     case 'restyled': return event.bought ? 'buy' : 'open';
     case 'giftPiece': return 'gift';
-    case 'travelled': return 'door';
+    case 'travelled': return event.to === 'reef' ? 'dive' : 'door';
+    case 'opened': return 'pick';
+    case 'shaken': return event.fruit ? 'log' : 'rustle';
     case 'cast': return 'plop';
     case 'fishBites': return 'splash';
     case 'fishAway': return 'bubble';

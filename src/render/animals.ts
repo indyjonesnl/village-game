@@ -3,6 +3,8 @@ import { ANIMAL_KINDS, MAX_ANIMALS, MAX_FENCES, MAX_GOODS, RAINBOW } from '../da
 import { canFence, cellAhead, fenceAt } from '../sim/fences';
 import type { GameEvent } from '../sim/step';
 import { findTarget } from '../sim/targeting';
+import { inLagoon } from '../sim/island';
+import { regionOf } from '../sim/regions';
 import { inSpring } from '../sim/snow';
 import type { Animal, AnimalKind, GoodId, World } from '../sim/types';
 import { instanced } from './crops';
@@ -15,6 +17,8 @@ const TINTS: Record<AnimalKind, string[]> = {
   capybara: ['#ffffff', '#ffe0b8', '#dcb7a0'],
   penguin: ['#ffffff', '#c9e2ff', '#ffe2d0'],
   fox: ['#ffffff', '#ffd9b0', '#c9d3e6'],
+  parrot: ['#ffffff', '#ffe28a', '#b9e6ff'],
+  turtle: ['#ffffff', '#ffe0b0', '#c4dcff'],
 };
 const FOLLOW = 14;
 const JUMP_DISTANCE = 3;
@@ -106,6 +110,43 @@ const MODELS: Record<AnimalKind, () => THREE.BufferGeometry> = {
     eyes(s, 0.085, 0.64, 0.485, 0.028);
     return s.geometry('a');
   },
+  parrot() {
+    const s = new Shaper<'a'>();
+    s.add('a', ball(0.19), '#e8402f', { at: [0, 0.4, 0], turn: [-0.25, 0, 0], size: [0.9, 1.3, 0.95] });
+    s.add('a', ball(0.165), '#e8402f', { at: [0, 0.7, 0.06] });
+    s.add('a', cone(0.075, 0.17, 10), '#ffc93c', { at: [0, 0.66, 0.24], turn: [Math.PI / 2 + 0.75, 0, 0] });
+    s.add('a', ball(0.07, 8), '#ffc93c', { at: [0, 0.71, 0.21] });
+    for (const side of [-1, 1]) {
+      s.add('a', ball(0.065, 10), '#ffffff', { at: [side * 0.105, 0.735, 0.145], size: [0.6, 1, 1] });
+      s.add('a', ball(0.19, 10), '#3a7fe0', { at: [side * 0.18, 0.38, -0.05], turn: [-0.3, 0, side * 0.12], size: [0.28, 1.2, 0.75] });
+      s.add('a', ball(0.12, 8), '#ffd93d', { at: [side * 0.2, 0.5, 0], turn: [-0.3, 0, side * 0.12], size: [0.28, 0.8, 0.9] });
+      s.add('a', tube(0.022, 0.022, 0.14, 6), '#7d6a5a', { at: [side * 0.07, 0.08, 0.02] });
+      s.add('a', block(0.08, 0.025, 0.13), '#7d6a5a', { at: [side * 0.07, 0.013, 0.05] });
+    }
+    for (const [x, color] of [[-0.05, '#3a7fe0'], [0, '#ffd93d'], [0.05, '#e8402f']] as const) s.add('a', block(0.05, 0.4, 0.03), color, { at: [x, 0.17, -0.27], turn: [0.7, 0, 0] });
+    for (const i of [0, 1, 2]) s.add('a', pill(0.022, 0.1), '#ffd93d', { at: [0, 0.87 - i * 0.02, 0.04 - i * 0.06], turn: [-0.3 - i * 0.35, 0, 0] });
+    eyes(s, 0.135, 0.74, 0.17, 0.026);
+    return s.geometry('a');
+  },
+  turtle() {
+    const s = new Shaper<'a'>();
+    s.add('a', new THREE.SphereGeometry(0.36, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#3f9a5f', { at: [0, 0.15, -0.04], size: [1, 0.85, 1.15] });
+    s.add('a', ring(0.35, 0.045), '#e0c98a', { at: [0, 0.16, -0.04], turn: [Math.PI / 2, 0, 0], size: [1, 1.15, 1] });
+    s.add('a', tube(0.12, 0.15, 0.03, 6), '#7bcf93', { at: [0, 0.45, -0.04] });
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047 + 0.52;
+      s.add('a', tube(0.075, 0.09, 0.03, 6), '#6fc487', { at: [Math.sin(a) * 0.235, 0.355, -0.04 + Math.cos(a) * 0.27], turn: [Math.cos(a) * 0.75, 0, -Math.sin(a) * 0.75] });
+    }
+    s.add('a', ball(0.14), '#a4dc8f', { at: [0, 0.27, 0.47], size: [1, 0.95, 1.1] });
+    s.add('a', ring(0.045, 0.01, Math.PI), '#3a5a34', { at: [0, 0.25, 0.612], turn: [0, 0, Math.PI] });
+    for (const side of [-1, 1]) {
+      for (const z of [-0.3, 0.22]) s.add('a', ball(0.11, 8), '#8fcf7a', { at: [side * 0.28, 0.08, z], turn: [0, side * 0.6, 0], size: [1.2, 0.7, 0.9] });
+      s.add('a', ball(0.03, 6), '#ffb3a1', { at: [side * 0.09, 0.23, 0.58], size: [1, 0.7, 0.5] });
+    }
+    s.add('a', cone(0.05, 0.14, 6), '#8fcf7a', { at: [0, 0.12, -0.5], turn: [-Math.PI / 2, 0, 0] });
+    eyes(s, 0.07, 0.32, 0.585, 0.028);
+    return s.geometry('a');
+  },
 };
 
 /** Whatever else an animal brings is wrapped up. */
@@ -117,7 +158,7 @@ const parcel = () =>
     .add('g', ball(0.06, 8), '#ff6b8b', { at: [0.06, 0.29, 0], size: [1.3, 0.7, 0.8] })
     .geometry('g');
 /** Those in the snow are drawn like the others, with numbers that no tame animal has. */
-const WILD_NUMBERS = { penguin: -1, fox: -2 };
+const WILD_NUMBERS = { penguin: -1, fox: -2, parrot: -3, turtle: -4 };
 
 const GOOD_MODELS: Record<GoodId, () => THREE.BufferGeometry> = {
   egg: () => new Shaper<'g'>().add('g', ball(0.13, 12), '#fff6e4', { at: [0, 0.16, 0], size: [1, 1.3, 1] }).geometry('g'),
@@ -241,12 +282,15 @@ export class AnimalView {
       const own = time + a.id * 1.7;
       let [lift, nod, sway] = [0, 0, 0];
       if (gap > 0.012) {
-        lift = Math.abs(Math.sin(own * (a.kind === 'bunny' ? 8 : 11))) * { chicken: 0.04, bunny: 0.24, capybara: 0.03, penguin: 0.03, fox: 0.08 }[a.kind];
-        sway = a.kind === 'bunny' ? 0 : Math.sin(own * 11) * ({ chicken: 0.14, penguin: 0.2, capybara: 0.04, fox: 0.03 }[a.kind]);
+        lift = Math.abs(Math.sin(own * (a.kind === 'bunny' ? 8 : 11))) * { chicken: 0.04, bunny: 0.24, capybara: 0.03, penguin: 0.03, fox: 0.08, parrot: 0.22, turtle: 0.01 }[a.kind];
+        sway = a.kind === 'bunny' ? 0 : Math.sin(own * 11) * ({ chicken: 0.14, penguin: 0.2, capybara: 0.04, fox: 0.03, parrot: 0.1, turtle: 0.05 }[a.kind]);
       } else if (a.kind === 'chicken') nod = Math.max(0, Math.sin(own * 0.9) - 0.75) * (2 + Math.sin(own * 14));
       else if (a.kind === 'bunny') nod = Math.sin(own * 1.3) * 0.05;
       if (s.happy > 0) lift += Math.abs(Math.sin((s.happy / HAPPY_SECONDS) * Math.PI * 2)) * (a.kind === 'capybara' ? 0.15 : 0.35);
       if (inSpring(s.x, s.z)) lift -= a.kind === 'capybara' ? 0.3 : 0.18;
+      if (inLagoon(s.x, s.z)) lift -= 0.2;
+      // Under water everybody swims.
+      if (regionOf(s.x) === 'reef') lift += 0.35 + Math.sin(own * 1.6) * 0.1;
       const breathe = 1 + Math.sin(own * 2.2) * 0.015;
       this.put(mesh, s.x, s.y + lift, s.z, [nod, s.facing, sway], [1, breathe, 1]);
     }

@@ -1,5 +1,4 @@
-import type { AnimalKind, CrystalId, FishId, ProductId } from '../sim/types';
-import { FISH, FISH_IDS } from './finds';
+import type { CrystalId } from '../sim/types';
 import type { Obstacle, Point } from './layout';
 import { CABLE_STATION } from './mountains';
 
@@ -63,13 +62,3 @@ export const CRYSTALS: Record<CrystalId, { sellPrice: number; color: string }> =
   rainbowFlake: { sellPrice: 50, color: '#ffc4ec' },
 };
 export const MAX_CRYSTALS = 5;
-
-/** Days of feeding until a wild animal comes along. */
-export const TRUST = 3;
-export type WildKind = Extract<AnimalKind, 'penguin' | 'fox'>;
-/** Where they live, what they eat (cheapest first), and what they show when there is none. */
-export const WILD: Record<WildKind, { home: Point; food: ProductId[]; wish: ProductId }> = {
-  penguin: { home: { x: -535, z: 1 }, food: [...FISH_IDS].sort((a: FishId, b: FishId) => FISH[a].sellPrice - FISH[b].sellPrice), wish: 'perch' },
-  fox: { home: { x: -527.5, z: -7 }, food: ['berries'], wish: 'berries' },
-};
-export const WILD_KINDS = Object.keys(WILD) as WildKind[];

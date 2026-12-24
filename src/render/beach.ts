@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BEACH_GATE, JETTY, MAX_SHELLS, PALMS, ROCKS, SAND, SHORE } from '../data/beach';
+import { BEACH_BOAT } from '../data/island';
 import { SHELL_IDS } from '../data/finds';
 import type { ShellId, World } from '../sim/types';
 import { instanced } from './crops';
@@ -45,7 +46,17 @@ const SHELL_MODELS: Record<ShellId, (add: Add) => void> = {
   },
 };
 
-function palm(lean: number): THREE.BufferGeometry {
+/** Where the crown of a leaning palm is, measured from its foot. */
+export function palmTop(lean: number): [number, number] {
+  let [x, y] = [0, 0];
+  for (let i = 0; i < 7; i++) {
+    x += Math.sin(lean * i * 0.07) * 0.44;
+    y += Math.cos(lean * i * 0.07) * 0.44;
+  }
+  return [x, y];
+}
+
+export function palm(lean: number, nuts = true): THREE.BufferGeometry {
   const s = new Shaper<'p'>();
   let [x, y] = [0, 0];
   for (let i = 0; i < 7; i++) {
@@ -61,7 +72,7 @@ function palm(lean: number): THREE.BufferGeometry {
     s.add('p', ball(0.5, 9), green, { at: [x + sin * 0.55, y + 0.16, cos * 0.55], turn: [0.12, a, 0], size: [0.42, 0.1, 1.2] });
     s.add('p', ball(0.42, 9), green, { at: [x + sin * 1.2, y - 0.1, cos * 1.2], turn: [0.75, a, 0], size: [0.36, 0.1, 1.1] });
   }
-  for (let i = 0; i < 3; i++) s.add('p', ball(0.13, 9), '#7d4f2b', { at: [x + Math.sin(i * 2.1) * 0.18, y - 0.1, Math.cos(i * 2.1) * 0.18] });
+  if (nuts) for (let i = 0; i < 3; i++) s.add('p', ball(0.13, 9), '#7d4f2b', { at: [x + Math.sin(i * 2.1) * 0.18, y - 0.1, Math.cos(i * 2.1) * 0.18] });
   return s.geometry('p');
 }
 
@@ -75,6 +86,22 @@ export function beachArch(add: Add): void {
   add(ring(0.27, 0.09), '#ffffff', [0, 2.1, 0.14]);
   for (let i = 0; i < 4; i++) add(ring(0.27, 0.095, 0.7), '#e4572e', [0, 2.1, 0.142], [0, 0, i * (Math.PI / 2)]);
   for (const [x, color] of [[-0.85, '#ff9f8a'], [0.85, '#ffd93d']] as const) add(star(0.17), color, [x, 2.1, 0.09]);
+}
+
+/** A little sailing boat; its bow points away from the camera. */
+export function sailingBoat(): THREE.Mesh {
+  const s = new Shaper<'b'>();
+  const add: Add = (shape, color, at, turn, size) => void s.add('b', shape, color, { at, turn, size });
+  add(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), '#c96f4a', [0, 0.35, 0], [0, 0, 0], [0.72, 0.6, 1.6]);
+  add(new THREE.CircleGeometry(0.96, 24).rotateX(-Math.PI / 2), '#e5bd86', [0, 0.27, 0], [0, 0, 0], [0.7, 1, 1.56]);
+  add(new THREE.TorusGeometry(1, 0.06, 7, 28).rotateX(Math.PI / 2), '#fff3dc', [0, 0.36, 0], [0, 0, 0], [0.72, 1, 1.6]);
+  for (const z of [-0.5, 0.65]) add(block(1.2, 0.07, 0.3), WOOD, [0, 0.38, z]);
+  add(tube(0.045, 0.06, 2.5, 8), DARK_WOOD, [0, 1.5, 0]);
+  const sail = (w: number, h: number) => new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(w, 0), new THREE.Vector2(0, h)]));
+  add(sail(1.05, 1.85), '#ffffff', [0.05, 0.75, 0], [0, -0.35, 0]);
+  add(sail(-0.8, 1.5), '#e4572e', [-0.05, 0.75, 0], [0, 0.35, 0]);
+  add(block(0.3, 0.16, 0.02), '#ffc93c', [0.16, 2.68, 0]);
+  return s.mesh('b');
 }
 
 /** Everything that stays where it is. */
@@ -146,6 +173,7 @@ export class BeachView {
   private readonly shells = new Map<ShellId, THREE.InstancedMesh>();
   private readonly foam: THREE.Mesh;
   private readonly glitter: THREE.Mesh;
+  private readonly boat = sailingBoat();
   private readonly at = new THREE.Object3D();
 
   constructor() {
@@ -159,7 +187,7 @@ export class BeachView {
       return { z: SHORE - 2.5 - i * 1.1, width: 0.09, from, to: from + 2 + (i % 3) };
     });
     this.glitter = new THREE.Mesh(waves(strips), white(0.4));
-    this.group.add(scenery(), sea, this.foam, this.glitter);
+    this.group.add(scenery(), sea, this.foam, this.glitter, this.boat);
     PALMS.forEach(({ x, z }, i) => {
       const mesh = new THREE.Mesh(palm(i % 2 ? -1 : 1), paint);
       mesh.position.set(x, 0, z);
@@ -179,6 +207,9 @@ export class BeachView {
   update(world: World, time: number): void {
     this.foam.position.set(0, SEA_LEVEL + 0.09, Math.sin(time * 0.9) * 0.22);
     this.glitter.position.set(Math.sin(time * 0.35) * 0.8, SEA_LEVEL + 0.02, 0);
+    this.boat.visible = world.ideas.includes('boat');
+    this.boat.position.set(BEACH_BOAT.x, SEA_LEVEL + Math.sin(time * 1.3) * 0.04, BEACH_BOAT.z);
+    this.boat.rotation.z = Math.sin(time * 0.9) * 0.04;
     for (const mesh of this.shells.values()) mesh.count = 0;
     world.shells.forEach(({ id, golden, x, z }, i) => {
       const mesh = this.shells.get(id)!;

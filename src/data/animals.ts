@@ -1,11 +1,13 @@
-import type { AnimalKind, GoodId, ProductId } from '../sim/types';
-import { WILD } from './snow';
+import type { AnimalKind, FlowerId, GoodId, ProductId } from '../sim/types';
+import { SHELL_IDS } from './finds';
+import { BASIC_FLOWERS } from './flowers';
+import { WILD } from './wild';
 
 export interface AnimalInfo {
   /** 0 for animals that cannot be bought, only won over. */
   price: number;
   /** What it gives, one of these after so many mornings. */
-  good: { ids: ProductId[]; mornings: number } | null;
+  good: { ids: (ProductId | FlowerId)[]; mornings: number } | null;
   favourites: ProductId[];
 }
 
@@ -15,6 +17,8 @@ export const ANIMALS: Record<AnimalKind, AnimalInfo> = {
   capybara: { price: 600, good: null, favourites: ['watermelon'] },
   penguin: { price: 0, good: { ids: WILD.penguin.food, mornings: 2 }, favourites: WILD.penguin.food },
   fox: { price: 0, good: { ids: ['berries', 'wood'], mornings: 2 }, favourites: WILD.fox.food },
+  parrot: { price: 0, good: { ids: [...BASIC_FLOWERS], mornings: 2 }, favourites: WILD.parrot.food },
+  turtle: { price: 0, good: { ids: SHELL_IDS, mornings: 2 }, favourites: WILD.turtle.food },
 };
 export const ANIMAL_KINDS = Object.keys(ANIMALS) as AnimalKind[];
 export const STORE_KINDS = ANIMAL_KINDS.filter((kind) => ANIMALS[kind].price > 0);

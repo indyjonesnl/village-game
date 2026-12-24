@@ -251,9 +251,9 @@ test('one of each kind goes to the museum, with presents on the way to all of th
   const events = FIND_IDS.flatMap((id) => [...give(id), ...give(id)]);
   expect(events.filter((e) => e.type === 'donated')).toHaveLength(FIND_IDS.length);
   expect(events.filter((e) => e.type === 'gift' || e.type === 'giftPiece')).toEqual([
-    { type: 'gift', hat: 'sailorHat' }, { type: 'giftPiece', kind: 'sandcastle' }, { type: 'gift', hat: 'fishHat' }, { type: 'giftPiece', kind: 'goldenFish' }, { type: 'gift', hat: 'ladybirdHat' }, { type: 'giftPiece', kind: 'dinoStatue' }, { type: 'gift', hat: 'gemCrown' }, { type: 'gift', hat: 'penguinHat' },
+    { type: 'gift', hat: 'sailorHat' }, { type: 'giftPiece', kind: 'sandcastle' }, { type: 'gift', hat: 'fishHat' }, { type: 'giftPiece', kind: 'goldenFish' }, { type: 'gift', hat: 'ladybirdHat' }, { type: 'giftPiece', kind: 'dinoStatue' }, { type: 'gift', hat: 'gemCrown' }, { type: 'gift', hat: 'penguinHat' }, { type: 'gift', hat: 'parrotHat' },
   ]);
-  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24, 32, 40, 48]);
+  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24, 32, 40, 48, 56]);
   expect([w.given.length, w.decoBox.sandcastle, w.decoBox.goldenFish]).toEqual([FIND_IDS.length, 1, 1]);
 });
 

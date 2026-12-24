@@ -1,5 +1,5 @@
 import { TEXT, type TextKey } from '../data/en';
-import { CRYSTAL_IDS, FIND_IDS, FISH, FISH_IDS, FOSSIL_IDS, GEM_IDS, INSECT_IDS, INSECTS, MUSEUM_PRESENTS, SHELL_IDS } from '../data/finds';
+import { CRYSTAL_IDS, FIND_IDS, FISH, FISH_IDS, FOSSIL_IDS, GEM_IDS, INSECT_IDS, INSECTS, MUSEUM_PRESENTS, SEA_IDS, SHELL_IDS } from '../data/finds';
 import type { Command } from '../sim/step';
 import type { FindId, FishId, InsectId, Slot, World } from '../sim/types';
 import { animate, el, picture } from './dom';
@@ -12,6 +12,7 @@ const PAGES: { ids: FindId[]; icon: IconName; label: TextKey }[] = [
   { ids: INSECT_IDS, icon: 'monarch', label: 'insectFinds' },
   { ids: [...GEM_IDS, ...FOSSIL_IDS], icon: 'amethyst', label: 'rockFinds' },
   { ids: [...FISH_IDS.filter((id) => FISH[id].water === 'ice'), ...CRYSTAL_IDS], icon: 'starFlake', label: 'snowFinds' },
+  { ids: SEA_IDS, icon: 'pearl', label: 'islandFinds' },
 ];
 
 /** The album of the museum: what is still missing, what can be given, and what is on show. */

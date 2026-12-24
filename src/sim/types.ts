@@ -1,28 +1,30 @@
 export type Slot = 0 | 1;
-export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
+export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon' | 'pineapple';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath' | 'mountainPath' | 'crystalHall' | 'ancientHall' | 'workshop' | 'cableCar';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath' | 'mountainPath' | 'crystalHall' | 'ancientHall' | 'workshop' | 'cableCar' | 'boat';
 export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
-export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId | ForageId | 'wood' | 'stone';
+export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId | ForageId | FruitId | 'wood' | 'stone';
 export type ForageId = 'mushroom' | 'berries';
+export type FruitId = 'coconut' | 'banana';
 /** They grow on the grass, and are used and sold in the flower shop. */
 export type FlowerId = 'redFlower' | 'yellowFlower' | 'blueFlower' | 'orangeFlower' | 'purpleFlower' | 'greenFlower' | 'rainbowFlower';
 export type BouquetId = 'bouquet' | 'fineBouquet';
 export type LessonId = 'counting' | 'pairs' | 'next' | 'tune';
 export type FishId = 'goldfish' | 'perch' | 'catfish' | 'mackerel' | 'clownfish' | 'crab' | 'pufferfish' | 'seahorse' | 'swordfish' | 'squid' | 'anglerfish' | 'moonfish' | 'arcticChar' | 'snowCrab' | 'icefish' | 'seaAngel';
 export type CrystalId = 'starFlake' | 'fernFlake' | 'needleFlake' | 'rainbowFlake';
+export type SeaId = 'branchCoral' | 'fanCoral' | 'brainCoral' | 'pearl' | 'blackPearl' | 'oldCoin' | 'compass' | 'seaCrown';
 export type ShellId = 'cockle' | 'scallop' | 'spiralShell' | 'starfish' | 'sandDollar' | 'conch';
 export type InsectId = 'caterpillar' | 'grasshopper' | 'bumblebee' | 'dragonfly' | 'moth' | 'firefly' | 'stagBeetle' | 'ladybird' | 'monarch' | 'peacock' | 'mantis' | 'rainbowButterfly';
 export type GemId = 'quartz' | 'amethyst' | 'topaz' | 'emerald' | 'ruby' | 'diamond';
 export type FossilId = 'fern' | 'ammonite' | 'trilobite' | 'dinoTooth';
 /** What the museum collects. */
-export type FindId = FishId | ShellId | InsectId | GemId | FossilId | CrystalId;
+export type FindId = FishId | ShellId | InsectId | GemId | FossilId | CrystalId | SeaId;
 /** What the smith makes. */
 export type CraftId = 'bigSprinkler' | 'feeder' | 'collectCart' | 'birdhouse' | 'logBench' | 'gemLamp' | 'windmill' | 'well' | 'playhouse';
-export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie' | 'forestPie';
+export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie' | 'forestPie' | 'tropicalCake';
 export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker' | 'curator' | 'florist' | 'teacher' | 'smith';
-export type AnimalKind = 'chicken' | 'bunny' | 'capybara' | 'penguin' | 'fox';
+export type AnimalKind = 'chicken' | 'bunny' | 'capybara' | 'penguin' | 'fox' | 'parrot' | 'turtle';
 export type DecoKind =
   | 'flowerBed' | 'bush' | 'smallTree' | 'steppingStones' | 'bench' | 'picnicTable' | 'swing' | 'lantern' | 'stringLights'
   | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara'
@@ -31,7 +33,7 @@ export type DecoKind =
   | 'chalkboard' | 'globe' | 'schoolBell' | 'schoolBag' | 'dinoStatue'
   | Exclude<CraftId, 'bigSprinkler'>;
 export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'bigSprinkler' | 'fence' | 'rod' | 'net' | 'pickaxe' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown' | 'penguinHat';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown' | 'penguinHat' | 'parrotHat';
 
 export interface Crop {
   id: CropId;
@@ -224,7 +226,8 @@ export interface Animal {
 
 /** An egg, some wool or a present from an animal, waiting on the grass. */
 export interface Good {
-  id: ProductId;
+  /** Flowers are there to plant. */
+  id: ProductId | FlowerId;
   golden: boolean;
   x: number;
   z: number;
@@ -246,9 +249,17 @@ export interface Crystal {
   z: number;
 }
 
-/** An animal of the snow that does not live in the village (yet). */
+/** A coral on the bottom of the reef. */
+export interface Coral {
+  id: SeaId;
+  golden: boolean;
+  x: number;
+  z: number;
+}
+
+/** An animal of the snow or the island that does not live in the village (yet). */
 export interface Wild {
-  kind: 'penguin' | 'fox';
+  kind: 'penguin' | 'fox' | 'parrot' | 'turtle';
   x: number;
   z: number;
   facing: number;
@@ -380,4 +391,9 @@ export interface World {
   snowmen: Snowman[];
   /** The last day on which a snowman gave a crystal. */
   snowmanDay: number;
+  corals: Coral[];
+  /** Whether each clam and chest in the reef still holds something today. */
+  chests: boolean[];
+  /** Shakes left before the fruit of each palm on the island falls; 0 when it has none today. */
+  palms: number[];
 }
