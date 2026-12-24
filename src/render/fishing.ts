@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FISH } from '../data/finds';
+import { LAGOON } from '../data/island';
 import { regionOf } from '../sim/regions';
 import type { Slot, World } from '../sim/types';
 import { SEA_LEVEL } from './beach';
@@ -36,7 +37,8 @@ class Tackle {
     const line = world.players.find((p) => p.slot === slot)?.line ?? null;
     this.group.visible = line !== null && tip !== null;
     if (!line || !tip) return;
-    const level = ['beach', 'island'].includes(regionOf(line.x)) ? SEA_LEVEL : POND_LEVEL;
+    const sea = ['beach', 'island'].includes(regionOf(line.x)) && Math.hypot(line.x - LAGOON.x, line.z - LAGOON.z) > LAGOON.r + 0.3;
+    const level = sea ? SEA_LEVEL : POND_LEVEL + 0.02;
     const bites = line.bite > 0;
     // The float flies out with the cast, bobs, and dives when a fish bites.
     const flight = Math.min(1, line.age / 9);

@@ -197,7 +197,7 @@ export class SnowView {
   readonly hill = hill();
   readonly occluders: Occluder[] = [];
   private readonly crystals = instanced(flakeShape(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, emissive: '#5f7f9f', emissiveIntensity: 0.35 }), MAX_CRYSTALS);
-  private readonly balls = instanced(ball(1, 16), new THREE.MeshStandardMaterial({ color: '#f6fafe', roughness: 0.9 }), 2 + SNOWMAN_SPOTS.length * 3);
+  private readonly balls = instanced(ball(1, 16), new THREE.MeshStandardMaterial({ color: '#f6fafe', roughness: 0.9 }), 2 + SNOWMAN_SPOTS.length * 5);
   private readonly steam = instanced(ball(0.3, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.32, depthWrite: false }), 9);
   private readonly lights: THREE.Mesh[] = [];
   private readonly sledges: THREE.Mesh;
@@ -293,8 +293,9 @@ export class SnowView {
   }
 
   /** The balls from large to small, and with three of them a face and a hat. */
-  private build(index: number, { balls, hat }: World['snowmen'][number], { x, z }: { x: number; z: number }): void {
+  private build(index: number, { balls, hat, next = [] }: World['snowmen'][number], { x, z }: { x: number; z: number }): void {
     const sizes = [...balls].sort((a, b) => b - a);
+    next.forEach((r, i) => this.put(this.balls, x - 0.75 + i * 1.5, r * 0.88, z + 0.85, 0, r));
     let y = 0.1;
     let head = 0;
     for (const r of sizes) {

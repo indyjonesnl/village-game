@@ -170,6 +170,10 @@ export function pushSnowballs(world: World, player: Player): SnowEvent[] {
     const gap = ball.r + 0.35 - distance;
     if (gap <= 0 || distance < 0.05) return [];
     const to = move(world, ball.x, ball.z, (dx / distance) * gap, (dz / distance) * gap, 0.3);
+    // There is always room for a child behind it.
+    const room = ball.r + 0.9;
+    to.x = clamp(to.x, Math.min(ball.x, VALLEY.x0 + room), Math.max(ball.x, VALLEY.x1 - room));
+    to.z = clamp(to.z, Math.min(ball.z, VALLEY.z0 + room), Math.max(ball.z, VALLEY.z1 - room));
     if (solidAt(world, to.x, to.z, 0.2)) return [];
     ball.r = Math.min(BALL.max, ball.r + Math.hypot(to.x - ball.x, to.z - ball.z) * BALL.growth);
     Object.assign(ball, to);
@@ -182,10 +186,16 @@ function stack(world: World, player: Player, index: number, spot: number): SnowE
   const { slot } = player;
   const { r } = world.snowballs[index]!;
   world.snowballs[index] = { ...BALL_STARTS[index]!, r: BALL.start };
-  // A finished snowman stays until somebody starts a new one there.
-  if (world.snowmen[spot]!.balls.length >= 3) world.snowmen[spot] = { balls: [], hat: null };
   const snowman = world.snowmen[spot]!;
-  snowman.balls.push(r);
+  // A finished snowman stays until there are three new balls beside it.
+  if (snowman.balls.length < 3) snowman.balls.push(r);
+  else if ((snowman.next?.length ?? 0) < 2) {
+    snowman.next = [...(snowman.next ?? []), r];
+    return [{ type: 'snowballStuck', slot, spot, ...SNOWMAN_SPOTS[spot]! }];
+  } else {
+    snowman.balls = [...snowman.next!, r];
+    delete snowman.next;
+  }
   const at = SNOWMAN_SPOTS[spot]!;
   if (snowman.balls.length < 3) return [{ type: 'snowballStuck', slot, spot, ...at }];
   // Bare heads lend it a woolly hat.

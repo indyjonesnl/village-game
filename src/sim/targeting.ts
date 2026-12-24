@@ -125,8 +125,8 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'sledge' }, SLEDGE_STAND);
   }
   if (islandOpen(world)) {
-    // Beside the jetty, so whoever walks along it may look any way.
-    consider({ kind: 'gate', to: 'island' }, { x: BEACH_BOAT.x - 1.2, z: Math.max(BEACH_BOAT.z - 1.2, Math.min(player.z, BEACH_BOAT.z + 1.2)) });
+    // Beside the jetty, so whoever walks along it may look any way. With a rod in hand it has to be straight ahead.
+    consider({ kind: 'gate', to: 'island' }, player.held === 'rod' ? BEACH_BOAT : { x: BEACH_BOAT.x - 1.2, z: Math.max(BEACH_BOAT.z - 1.2, Math.min(player.z, BEACH_BOAT.z + 1.2)) });
     consider({ kind: 'gate', to: 'beach' }, ISLAND_GATE);
     consider({ kind: 'gate', to: 'island' }, LIGHT);
   }
@@ -146,7 +146,7 @@ export function findTarget(world: World, slot: Slot): Target {
     if ((best as Target)?.kind === 'insect') return best;
   }
   world.logs.forEach((knocks, index) => knocks > 0 && consider({ kind: 'tree', index }, LOG_TREES[index]!, 0, 0.5));
-  const follower = world.animals.find((a) => a.follow === slot && Math.hypot(a.x - player.x, a.z - player.z) < FOLLOWER_REACH);
+  const follower = player.busy > 0 ? undefined : world.animals.find((a) => a.follow === slot && Math.hypot(a.x - player.x, a.z - player.z) < FOLLOWER_REACH);
   if (player.held === 'rod' && !best) {
     const water = waterAhead(player);
     if (water) return { kind: 'water', ...water };

@@ -60,6 +60,7 @@ export function meetWild(world: World, player: Player, wild: Wild): Meeting {
   const { slot } = player;
   const { kind, x, z } = wild;
   const room = world.animals.length < MAX_ANIMALS;
+  if (wild.known?.length) return room ? comeBack(world, player, wild) : { type: 'villageFull', slot };
   if (wild.trust >= TRUST) return room ? join(world, player, wild) : { type: 'villageFull', slot };
   if (wild.fed) return { type: 'wildPetted', slot, kind, x, z };
   const food = WILD[kind].food.find((id) => world.basket[id].normal > 0);
@@ -78,6 +79,16 @@ function join(world: World, player: Player, wild: Wild): Meeting {
   return { type: 'animalJoined', slot: player.slot, animal: animal.id, kind };
 }
 
+/** An old friend returns, just as it was; the wild one stays where it is. */
+function comeBack(world: World, player: Player, wild: Wild): Meeting {
+  const animal = newAnimal(world, player, wild.kind, wild);
+  const [old, ...others] = wild.known!;
+  Object.assign(animal, old, { facing: wild.facing });
+  if (others.length > 0) wild.known = others;
+  else delete wild.known;
+  return { type: 'animalJoined', slot: player.slot, animal: animal.id, kind: wild.kind };
+}
+
 /** Somebody new for the village, who follows this player. */
 export function newAnimal(world: World, player: Player, kind: Animal['kind'], { x, z }: Point): Animal {
   const names = ANIMAL_NAMES.filter((name) => !world.animals.some((a) => a.name === name));
@@ -94,8 +105,8 @@ export function newAnimal(world: World, player: Player, kind: Animal['kind'], { 
 }
 
 /** Back where it came from, it still knows the children. */
-export function backToTheWild(world: World, kind: WildKind): void {
+export function backToTheWild(world: World, kind: WildKind, { name, color }: Animal): void {
   let wild = world.wild.find((a) => a.kind === kind);
   if (!wild) world.wild.push((wild = newWild(kind)));
-  wild.trust = TRUST;
+  wild.known = [...(wild.known ?? []), { name, color }];
 }

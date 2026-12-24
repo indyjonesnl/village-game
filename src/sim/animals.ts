@@ -80,7 +80,7 @@ export function buyAnimal(world: World, player: Player, kind: AnimalKind): Anima
 export function returnAnimal(world: World, a: Animal): void {
   world.animals = world.animals.filter((other) => other !== a);
   world.coins += ANIMALS[a.kind].price;
-  if (isWild(a.kind)) backToTheWild(world, a.kind);
+  if (isWild(a.kind)) backToTheWild(world, a.kind, a);
 }
 
 /** Any crop, and whatever else it loves. */

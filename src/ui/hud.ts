@@ -95,8 +95,8 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'sledge':
       return { icon: 'sledge', ...SLEDGE_STAND, y: 1.9 };
     case 'wild': {
-      const { x, z, trust, fed } = world.wild.find((a) => a.kind === target.id)!;
-      return { icon: trust >= TRUST ? 'come' : fed ? 'heart' : (WILD[target.id].food.find((id) => world.basket[id].normal > 0) ?? WILD[target.id].wish), x, y: 1.5, z };
+      const { x, z, trust, fed, known } = world.wild.find((a) => a.kind === target.id)!;
+      return { icon: trust >= TRUST || known ? 'come' : fed ? 'heart' : (WILD[target.id].food.find((id) => world.basket[id].normal > 0) ?? WILD[target.id].wish), x, y: 1.5, z };
     }
     case 'rock':
       return { icon: 'pickaxe', ...ORES[target.index]!, y: 1.7 };

@@ -30,7 +30,7 @@ import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, wal
 import { bathe, collectCrystals, glide, pushSnowballs, ride, snowMorning, startRide } from './snow';
 import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
-import { advanceClock, stepsUntilMorning } from './time';
+import { advanceClock, stepsUntilMorning, STEPS_PER_SECOND } from './time';
 import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, FruitId, GiftHat, Good, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
@@ -563,6 +563,10 @@ function tick(world: World): GameEvent[] {
   return events;
 }
 
+/** After these, eager pressing must not tell an animal to stay behind. */
+const EXCITING: GameEvent['type'][] = ['animalJoined', 'slid', 'opened', 'shaken', 'knocked', 'mined', 'found'];
+const BUSY = 2 * STEPS_PER_SECOND;
+
 /** Runs the commands in order, then one step of time, or a whole night when everyone is in bed. */
 export function step(world: World, commands: Command[]): GameEvent[] {
   for (const player of world.players) player.moving = false;
@@ -574,6 +578,7 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   for (const player of world.players) {
     player.still = player.moving ? 0 : player.still + 1;
     if (player.hopTicks > 0) player.hopTicks--;
+    if (player.busy > 0) player.busy--;
     if (player.seat && !seatPlace(world, player.seat)) player.seat = null;
     events.push(...fish(world, player), ...ride(world, player));
     glide(world, player);
@@ -590,5 +595,6 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   for (const found of collectCorals(world)) events.push({ type: 'found', ...found });
   for (const forage of collectForage(world)) events.push({ type: 'foraged', ...forage });
   if (asleep) for (const player of world.players) player.inBed = false;
+  for (const event of events) if (EXCITING.includes(event.type) && 'slot' in event) Object.assign(playerAt(world, event.slot) ?? {}, { busy: BUSY });
   return events;
 }

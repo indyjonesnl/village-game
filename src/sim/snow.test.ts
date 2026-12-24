@@ -186,19 +186,107 @@ test('a snowball grows while it rolls; three make a snowman with the hat of whoe
   expect(readSave(file(w)).world.snowmen).toEqual(w.snowmen);
 });
 
-test('a fourth ball starts a new snowman, and lost balls are back in the morning', () => {
+test('a finished snowman stays until three new balls stand beside it, and lost balls are back in the morning', () => {
   const { w, p } = village();
   const spot = SNOWMAN_SPOTS[1]!;
-  w.snowmen[1] = { balls: [0.6, 0.5, 0.4], hat: 1 };
-  Object.assign(w.snowballs[0]!, { x: spot.x + 1.45, z: spot.z, r: 0.5 });
-  Object.assign(p, { x: spot.x + 2.4, z: spot.z });
-  for (let i = 0; i < 10; i++) step(w, [{ type: 'move', slot: 0, x: -1, z: 0 }]);
-  expect(w.snowmen[1]).toMatchObject({ hat: null });
-  expect(w.snowmen[1]!.balls).toHaveLength(1);
+  const old = { balls: [0.6, 0.5, 0.4], hat: 1 as const };
+  w.snowmen[1] = structuredClone(old);
+  const push = () => {
+    Object.assign(w.snowballs[0]!, { x: spot.x + 1.45, z: spot.z, r: 0.5 });
+    Object.assign(p, { x: spot.x + 2.4, z: spot.z });
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 10; i++) events.push(...step(w, [{ type: 'move', slot: 0, x: -1, z: 0 }]));
+    return events;
+  };
+  for (const count of [1, 2]) {
+    expect(push()).toContainEqual(expect.objectContaining({ type: 'snowballStuck', spot: 1 }));
+    expect(w.snowmen[1]).toMatchObject(old);
+    expect(w.snowmen[1]!.next).toHaveLength(count);
+    expect(readSave(file(w)).world.snowmen).toEqual(w.snowmen);
+  }
+  expect(push()).toContainEqual(expect.objectContaining({ type: 'snowmanMade', spot: 1 }));
+  expect(w.snowmen[1]!.balls).not.toEqual(old.balls);
+  expect(w.snowmen[1]!.balls).toHaveLength(3);
+  expect(w.snowmen[1]!.next).toBeUndefined();
   Object.assign(w.snowballs[1]!, { x: -544, z: 9 });
   Object.assign(p, { x: 0, z: 0 });
   toMorning(w);
   expect(w.snowballs.map(({ x, z }) => ({ x, z }))).toEqual(BALL_STARTS);
+});
+
+test('a snowball never gets so close to the edge that nobody can come behind it', () => {
+  const { w, p } = village();
+  w.wild = [];
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, -1], [1, -1]] as const) {
+    w.snowballs[0] = { ...BALL_STARTS[0]!, r: 0.5 };
+    const ball = w.snowballs[0];
+    const d = Math.hypot(dx, dz);
+    for (let i = 0; i < 400; i++) {
+      Object.assign(p, { x: ball.x - (dx / d) * (ball.r + 0.35), z: ball.z - (dz / d) * (ball.r + 0.35) });
+      step(w, [{ type: 'move', slot: 0, x: dx / d, z: dz / d }]);
+    }
+    const behind = { x: ball.x + (dx / d) * (ball.r + 0.36), z: ball.z + (dz / d) * (ball.r + 0.36) };
+    const at = move(w, behind.x, behind.z, 0, 0, 0.4);
+    expect(Math.hypot(at.x - behind.x, at.z - behind.z), `${dx}, ${dz}`).toBeLessThan(0.05);
+  }
+});
+
+test('mashing the button never leaves a new friend or a pet behind', () => {
+  const { w, p } = village();
+  w.basket.berries.normal = 3;
+  meet(w, 'fox').trust = 2;
+  expect(act(w)).toContainEqual(expect.objectContaining({ type: 'animalJoined' }));
+  for (let i = 0; i < 4; i++) {
+    wait(w, 6);
+    act(w);
+  }
+  expect(w.animals[0]!.follow).toBe(0);
+  wait(w, 60);
+  Object.assign(p, { x: SLEDGE_STAND.x, z: SLEDGE_STAND.z + 1.2, facing: Math.PI });
+  act(w);
+  let end = false;
+  for (let i = 0; i < 1500 && !end; i++) end = step(w, [{ type: 'do', slot: 0 }]).some((e) => e.type === 'slid');
+  wait(w, 3);
+  act(w);
+  expect(w.animals[0]!.follow, 'after a ride').toBe(0);
+  wait(w, 60);
+  p.facing = 0;
+  expect(act(w), 'but it can still be told to stay').toContainEqual(expect.objectContaining({ type: 'animalStays' }));
+});
+
+test('an animal that went back is the same one when it returns, also when there are two', () => {
+  const { w } = village();
+  w.animals = [{ ...animal(1, 'fox'), name: 'Zelda', color: 3 }, { ...animal(2, 'fox'), name: 'Max', color: 1 }];
+  meet(w, 'fox').trust = 1;
+  for (const id of [1, 2]) step(w, [{ type: 'returnAnimal', slot: 0, animal: id }]);
+  expect(w.animals).toHaveLength(0);
+  expect(readSave(file(w)).world.wild).toEqual(w.wild);
+  for (const _ of [1, 2]) {
+    meet(w, 'fox');
+    expect(act(w)).toContainEqual(expect.objectContaining({ type: 'animalJoined' }));
+  }
+  expect(w.animals.map(({ name, color }) => [name, color])).toEqual([['Zelda', 3], ['Max', 1]]);
+  expect(w.wild.find((a) => a.kind === 'fox'), 'the one that was already half a friend is still there').toMatchObject({ trust: 1 });
+});
+
+test('the first fish from the ice is for the museum and for the penguin', () => {
+  const { w, p } = village();
+  w.wild = w.wild.filter((a) => a.kind === 'penguin');
+  Object.assign(p, { x: HOLE.x, z: HOLE.z + 1.3, facing: Math.PI, held: 'rod' });
+  act(w);
+  const { fish } = p.line!;
+  for (let i = 0; i < 4000 && p.line; i++) step(w, []);
+  expect(w.found).toContain(fish);
+  expect(w.basket[fish].normal).toBe(1);
+});
+
+test('strange snow or a strange sea never costs a village', () => {
+  const { w } = village();
+  const broken = structuredClone(file(w)) as unknown as { world: Record<string, unknown> };
+  Object.assign(broken.world, { snowmen: [], crystals: [{ id: 'gold' }], snowballs: [{ x: null }], corals: [{ id: 'x' }], palms: [9], chests: [] });
+  const { world } = readSave(broken);
+  expect(world.coins).toBe(w.coins);
+  expect([world.snowmen.length, world.snowballs.length, world.crystals.length]).toEqual([SNOWMAN_SPOTS.length, 2, 0]);
 });
 
 test('a ball in a corner never holds anybody', () => {
@@ -345,7 +433,7 @@ test('given back, a wild animal goes home for nothing and still knows the childr
   expect(ANIMALS.penguin.price).toBe(0);
   step(w, [{ type: 'returnAnimal', slot: 0, animal: 1 }]);
   expect([w.animals, w.coins]).toEqual([[], coins]);
-  expect(w.wild.find((a) => a.kind === 'penguin')).toMatchObject({ trust: 3 });
+  expect(w.wild.find((a) => a.kind === 'penguin')).toMatchObject({ known: [{ name: 'N1', color: 0 }] });
   meet(w, 'penguin');
   expect(act(w)).toContainEqual(expect.objectContaining({ type: 'animalJoined', kind: 'penguin' }));
 });
@@ -383,7 +471,7 @@ test('48 finds bring one more hat', () => {
   expect(MUSEUM_PRESENTS).toContainEqual({ count: 48, hat: 'penguinHat' });
 });
 
-test('older villages open with closed snow, and nonsense is refused', () => {
+test('older villages open with closed snow, and nonsense makes way', () => {
   const old = JSON.parse(JSON.stringify(createWorld(1)));
   for (const key of ['crystals', 'wild', 'snowmen', 'snowballs', 'snowmanDay']) delete old[key];
   for (const id of [...CRYSTAL_IDS, ...FISH_IDS.filter((f) => FISH[f].water === 'ice')]) delete old.basket[id];
@@ -395,7 +483,10 @@ test('older villages open with closed snow, and nonsense is refused', () => {
   for (const spoil of [(b: any) => (b.wild[0].kind = 'wolf'), (b: any) => (b.crystals[0].id = 'gold'), (b: any) => (b.snowmen[0].balls = [1, 1, 1, 1]), (b: any) => b.wild.push({ ...b.wild[0] })]) {
     const bad = JSON.parse(JSON.stringify(w));
     spoil(bad);
-    expect(() => readSave(file(bad))).toThrow();
+    const mended = readSave(file(bad)).world;
+    expect(() => readSave(file(mended)), 'and can be saved again').not.toThrow();
+    expect(mended.wild.every((a) => a.kind !== ('wolf' as string))).toBe(true);
+    expect(mended.coins).toBe(w.coins);
   }
 });
 

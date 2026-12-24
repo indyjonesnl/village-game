@@ -160,7 +160,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .bakery .item { box-sizing: border-box; min-width: 0; width: 130px; padding-left: 6px; padding-right: 6px; }
 .workshop .grid { gap: 8px; }
 .workshop .item { box-sizing: border-box; min-width: 0; width: 134px; padding: 8px 4px; }
-.workshop .needs { flex-wrap: wrap; justify-content: center; gap: 3px; }
+.bakery .needs, .workshop .needs { flex-wrap: wrap; justify-content: center; gap: 3px; }
 .recipe { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .needs { display: flex; gap: 5px; }
 .need { display: flex; align-items: center; font-size: 15px; padding: 1px 4px; border-radius: 9px; background: #d5f2c5; }

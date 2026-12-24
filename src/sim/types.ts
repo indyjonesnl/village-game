@@ -147,6 +147,8 @@ export interface Player {
   moving: boolean;
   /** Steps since the last one in which this player walked. */
   still: number;
+  /** Steps in which another press does not send an animal away: small hands press more than once. */
+  busy: number;
 }
 
 export interface Villager {
@@ -269,6 +271,8 @@ export interface Wild {
   /** On how many days it was fed, and whether today is one of them. */
   trust: number;
   fed: boolean;
+  /** Animals that lived in the village before and wait beside it to come back. */
+  known?: { name: string; color: number }[];
 }
 
 export interface Snowball {
@@ -281,6 +285,8 @@ export interface Snowball {
 export interface Snowman {
   balls: number[];
   hat: Avatar['hat'];
+  /** New balls beside a finished one; with three they take its place. */
+  next?: number[];
 }
 
 /** An insect that sits somewhere (when it is where it wants to be) or flies there. */

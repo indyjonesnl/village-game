@@ -64,7 +64,11 @@ test('the boat can be boarded all along its side, whichever way a child looks', 
       Object.assign(p, { x: -95.6, z, facing });
       expect(findTarget(w, 0), `${z}, ${facing}`).toEqual({ kind: 'gate', to: 'island' });
     }
-  Object.assign(p, { x: -96.2, z: 0, facing: Math.PI });
+  Object.assign(p, { x: -95.8, z: -8, facing: Math.PI, held: 'rod' });
+  expect(findTarget(w, 0), 'with a rod in hand, the water comes first').not.toEqual({ kind: 'gate', to: 'island' });
+  Object.assign(p, { facing: Math.PI / 2 });
+  expect(findTarget(w, 0), 'unless the boat is straight ahead').toEqual({ kind: 'gate', to: 'island' });
+  Object.assign(p, { x: -96.2, z: 0, facing: Math.PI, held: 'carrot' });
   expect(findTarget(w, 0), 'but not from the start of the jetty').toBeNull();
 });
 
@@ -207,7 +211,7 @@ test('the parrot and the turtle are won over on three days', () => {
     expect(w.animals).toMatchObject([{ kind }]);
     expect(w.basket[food].normal).toBe(0);
     step(w, [{ type: 'returnAnimal', slot: 0, animal: 1 }]);
-    expect(w.wild.find((a) => a.kind === kind)).toMatchObject({ trust: 3 });
+    expect(w.wild.find((a) => a.kind === kind)).toMatchObject({ known: [{}] });
   }
 });
 
@@ -257,7 +261,7 @@ test('nobody gets stuck on the island or in the reef', () => {
   }
 });
 
-test('older villages open with a closed island, everything of an open one is kept, and nonsense is refused', () => {
+test('older villages open with a closed island, everything of an open one is kept, and nonsense makes way', () => {
   const old = structuredClone(createWorld(1)) as unknown as Record<string, any>;
   for (const key of ['corals', 'chests', 'palms']) delete old[key];
   delete old.seeds.pineapple;
@@ -267,7 +271,12 @@ test('older villages open with a closed island, everything of an open one is kep
   const { w } = village();
   w.players = [];
   expect(readSave(file(w)).world).toEqual({ ...w, insects: [], deeds: { ...w.deeds, finds: 0 } });
-  for (const bad of [{ corals: [{ id: 'perch', golden: false, x: 0, z: 0 }] }, { chests: [1, 2] }, { palms: [99] }]) expect(() => readSave(file({ ...structuredClone(w), ...bad } as unknown as World))).toThrow();
+  for (const bad of [{ corals: [{ id: 'perch', golden: false, x: 0, z: 0 }] }, { chests: [1, 2] }, { palms: [99] }]) {
+    const [key, value] = Object.entries(bad)[0]!;
+    const mended = readSave(file({ ...structuredClone(w), ...bad } as unknown as World)).world;
+    expect(mended[key as 'corals']).not.toEqual(value);
+    expect(mended.coins).toBe(w.coins);
+  }
 });
 
 test('two wild children on the island break nothing', { timeout: 60_000 }, () => {

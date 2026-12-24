@@ -183,43 +183,67 @@ function checkFinds(world: Dict) {
   }
 }
 
+/** What comes back every morning anyway is made anew when it is damaged, instead of refusing the village. */
+function mend(world: Dict, key: string, fresh: () => unknown, inspect: (items: unknown[]) => void) {
+  try {
+    inspect(list(world[key]));
+  } catch {
+    world[key] = fresh();
+  }
+}
+const lying = (ids: readonly string[], max: number) => (items: unknown[]) => {
+  check(items.length <= max);
+  for (const item of items.map(dict)) {
+    oneOf(item.id, ids);
+    flag(item.golden);
+    finite(item.x);
+    finite(item.z);
+  }
+};
+
 function checkSnow(world: Dict) {
-  const [crystals, wild, balls, snowmen] = [list(world.crystals).map(dict), list(world.wild).map(dict), list(world.snowballs).map(dict), list(world.snowmen).map(dict)];
-  check(crystals.length <= MAX_CRYSTALS && balls.length === BALL_STARTS.length && snowmen.length === SNOWMAN_SPOTS.length);
-  for (const crystal of crystals) {
-    oneOf(crystal.id, CRYSTAL_IDS);
-    flag(crystal.golden);
-    finite(crystal.x);
-    finite(crystal.z);
-  }
-  uniqueFrom(wild.map((a) => a.kind), WILD_KINDS);
-  for (const animal of wild) {
-    for (const key of ['x', 'z', 'facing', 'goalX', 'goalZ']) finite(animal[key]);
-    count(animal.waitTicks);
-    count(animal.trust, TRUST);
-    flag(animal.fed);
-  }
-  for (const ball of balls) for (const key of ['x', 'z', 'r']) finite(ball[key]);
-  for (const snowman of snowmen) {
-    const sizes = list(snowman.balls);
-    check(sizes.length <= 3);
-    sizes.forEach(finite);
-    if (snowman.hat !== null && !GIFTS.includes(snowman.hat as string)) count(snowman.hat);
-  }
+  mend(world, 'crystals', () => [], lying(CRYSTAL_IDS, MAX_CRYSTALS));
+  mend(world, 'snowballs', newBalls, (balls) => {
+    check(balls.length === BALL_STARTS.length);
+    for (const ball of balls.map(dict)) for (const key of ['x', 'z', 'r']) finite(ball[key]);
+  });
+  mend(world, 'snowmen', newSnowmen, (snowmen) => {
+    check(snowmen.length === SNOWMAN_SPOTS.length);
+    for (const snowman of snowmen.map(dict)) {
+      for (const sizes of [list(snowman.balls), list(snowman.next ?? [])]) {
+        check(sizes.length <= 3);
+        sizes.forEach(finite);
+      }
+      if (snowman.hat !== null && !GIFTS.includes(snowman.hat as string)) count(snowman.hat);
+    }
+  });
+  mend(world, 'wild', () => [], (items) => {
+    const wild = items.map(dict);
+    uniqueFrom(wild.map((a) => a.kind), WILD_KINDS);
+    for (const animal of wild) {
+      for (const key of ['x', 'z', 'facing', 'goalX', 'goalZ']) finite(animal[key]);
+      count(animal.waitTicks);
+      count(animal.trust, TRUST);
+      flag(animal.fed);
+      for (const { name, color } of list(animal.known ?? []).map(dict)) {
+        check(typeof name === 'string' && name.length <= 20);
+        count(color, RAINBOW);
+      }
+    }
+  });
   count(world.snowmanDay);
 }
 
 function checkIsland(world: Dict) {
-  const [corals, chests, palms] = [list(world.corals).map(dict), list(world.chests), list(world.palms)];
-  check(corals.length <= MAX_CORALS && chests.length === CHESTS.length && palms.length === ISLAND_PALMS.length);
-  for (const coral of corals) {
-    oneOf(coral.id, SEA_IDS);
-    flag(coral.golden);
-    finite(coral.x);
-    finite(coral.z);
-  }
-  chests.forEach(flag);
-  for (const shakes of palms) count(shakes, SHAKES);
+  mend(world, 'corals', () => [], lying(SEA_IDS, MAX_CORALS));
+  mend(world, 'chests', noChests, (chests) => {
+    check(chests.length === CHESTS.length);
+    chests.forEach(flag);
+  });
+  mend(world, 'palms', noPalms, (palms) => {
+    check(palms.length === ISLAND_PALMS.length);
+    for (const shakes of palms) count(shakes, SHAKES);
+  });
 }
 
 function checkFlowers(world: Dict) {

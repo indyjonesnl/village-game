@@ -45,6 +45,8 @@ export function addFind(world: World, id: FindId, golden: boolean): Found {
     world.found.push(id);
     world.deeds.finds = world.found.length;
     if (id in INSECTS) world.deeds.insects++;
+    // The penguin beside the hole in the ice would not understand waiting for a second one.
+    if (id in FISH && FISH[id as FishId].water === 'ice') world.basket[id].normal++;
   } else world.basket[id][golden ? 'golden' : 'normal']++;
   return { id, golden: golden && !first, first };
 }
