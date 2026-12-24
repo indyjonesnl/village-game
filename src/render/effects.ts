@@ -109,13 +109,13 @@ export class Effects {
       case 'gift': case 'giftPiece':
         for (const slot of [0, 1] as Slot[]) above(slot, { count: 35, colors: PARTY, speed: 2, up: 4, size: 0.07, life: 1.6, gravity: 4 });
         break;
-      case 'petted': case 'fed': case 'animalComes': {
+      case 'petted': case 'fed': case 'animalComes': case 'bathed': {
         const animal = world.animals.find((a) => a.id === event.animal);
         const count = event.type === 'fed' && event.favourite ? 18 : 8;
         if (animal) this.burst(animal.x, 0.9, animal.z, { count, colors: ['#ff6b8b', '#ffb3c6'], speed: 0.7, up: 1.6, size: 0.08, life: 1.1, gravity: 0, spread: 0.3 });
         break;
       }
-      case 'animalBought':
+      case 'animalBought': case 'animalJoined':
         above(event.slot, { count: 40, colors: PARTY, speed: 2.2, up: 4, size: 0.07, life: 1.6, gravity: 4 });
         break;
       case 'fencePlaced': case 'fencePicked':
@@ -166,7 +166,19 @@ export class Effects {
       case 'cartCame':
         this.burst(event.x, 0.9, event.z, { count: event.crops > 0 ? 34 : 6, colors: ['#7bc950', '#ffc93c', '#e4572e', '#ffffff'], speed: 1.5, up: 3.4, size: 0.08, life: 1.1, spread: 0.4 });
         break;
-      case 'rode':
+      case 'gotStar':
+        this.burst(event.x, 0.9, event.z, { count: 18, colors: ['#ffc93c', '#fff3b0'], speed: 1.4, up: 3, size: 0.08, life: 0.8, gravity: 4 });
+        break;
+      case 'bumped': case 'snowballStuck':
+        this.burst(event.x, 1, event.z, { count: 26, colors: ['#ffffff', '#dcecfa'], speed: 1.6, up: 2.2, size: 0.11, life: 0.9, gravity: 5, spread: 0.6 });
+        break;
+      case 'snowmanMade':
+        this.burst(event.x, 1.6, event.z, { count: 44, colors: ['#ffffff', ...PARTY], speed: 2, up: 3.6, size: 0.08, life: 1.6, gravity: 4 });
+        break;
+      case 'wildFed': case 'wildPetted':
+        this.burst(event.x, 0.9, event.z, { count: event.type === 'wildFed' ? 18 : 8, colors: ['#ff6b8b', '#ffb3c6'], speed: 0.7, up: 1.6, size: 0.08, life: 1.1, gravity: 0, spread: 0.3 });
+        break;
+      case 'rode': case 'sledging':
         above(event.slot, { count: 14, colors: ['#ffffff', '#c7a3f2'], speed: 1.4, up: 1.4, size: 0.07, life: 0.9, gravity: 1 });
         break;
       case 'foraged':

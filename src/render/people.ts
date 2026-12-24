@@ -4,6 +4,7 @@ import { INSECTS } from '../data/finds';
 import { PLACES } from '../data/layout';
 import { HOP_TICKS } from '../sim/players';
 import type { GameEvent } from '../sim/step';
+import { inSpring } from '../sim/snow';
 import { STEPS_PER_SECOND } from '../sim/time';
 import { decoById, seatPlace } from '../sim/decorations';
 import type { Avatar, DecoKind, Player, Villager, World } from '../sim/types';
@@ -23,6 +24,7 @@ interface Person {
 /** Positions follow the rules smoothly at this rate per second. */
 const FOLLOW = 18;
 const JUMP_DISTANCE = 3;
+const SEAT_ON_SLEDGE = 0.34 - HIP + 0.12;
 
 /** All moving characters: players and villagers. */
 export class People {
@@ -57,6 +59,9 @@ export class People {
       case 'found':
         if (event.id in INSECTS && !event.first && !event.golden) return player(event.slot, 'swing', 0.5);
         return player(event.slot, event.first || event.golden ? 'cheer' : 'harvest', event.first || event.golden ? 1.4 : 0.7);
+      case 'snowballStuck': case 'wildFed': case 'wildPetted': return player(event.slot, 'plant', 0.45);
+      case 'snowmanMade': case 'animalJoined': case 'slid': return player(event.slot, 'cheer', 1.4);
+      case 'wildWish': return player(event.slot, 'wave', 0.9);
       case 'donated': return player(event.slot, 'cheer', 0.9);
       case 'gift':
         player(0, 'cheer', 2);
@@ -140,7 +145,9 @@ export class People {
     person.facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-14 * seconds));
     const { root } = person.model;
     root.position.set(person.x, 0, person.z);
-    root.rotation.y = person.facing;
+    root.rotation.set(0, person.facing, 0);
+    const bathing = !seat && inSpring(person.x, person.z);
+    if (bathing) root.position.y = moving ? -0.22 : -0.46;
     const free = player && !player.inBed && !seat;
     person.model.showTool(free && (player.held === 'net' || player.held === 'pickaxe') ? player.held : null);
     if (person.action && (person.action.age += seconds) >= person.action.length) person.action = null;
@@ -153,6 +160,12 @@ export class People {
       root.position.y = lift + (1 - Math.cos(lean)) * 1.4;
       if (person.action) person.action = null;
       person.model.setPose('sit', this.time);
+    } else if (player?.sledge) {
+      // Little jumps over the snow, higher after a press.
+      const hop = Math.sin((player.hopTicks / HOP_TICKS) * Math.PI) * 0.8;
+      root.position.y = SEAT_ON_SLEDGE + hop;
+      root.rotation.z = -player.sledge.leanX * 0.15;
+      person.model.setPose('sit', this.time);
     } else if (player?.inBed) {
       const bed = player.bedAt ?? { ...PLACES.bed, turn: 0 };
       root.position.set(bed.x, 0, bed.z);
@@ -161,6 +174,7 @@ export class People {
     } else if (player && player.hopTicks > 0) person.model.setPose('hop', (HOP_TICKS - player.hopTicks) / STEPS_PER_SECOND);
     else if (moving) person.model.setPose('walk', this.time);
     else if (player?.line) person.model.setPose('fish', player.line.age / STEPS_PER_SECOND);
+    else if (bathing) person.model.setPose('sit', this.time);
     else if (person.action) person.model.setPose(person.action.pose, person.action.age);
     else person.model.setPose('idle', this.time + person.x);
   }

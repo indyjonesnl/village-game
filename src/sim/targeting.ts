@@ -1,7 +1,8 @@
 import { DECORATIONS } from '../data/decorations';
 import { BEACH_GATE } from '../data/beach';
 import { FOREST_GATE, LOG_TREES } from '../data/forest';
-import { CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
+import { CABLE_BASE, CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
+import { SLEDGE_STAND, SNOW_GATE, type WildKind } from '../data/snow';
 import { CROP_IDS } from '../data/crops';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
@@ -18,6 +19,7 @@ import { roomOpen, wallBetween } from './house';
 import { cartRuns, hallOpen, mountainOpen } from './mountains';
 import { playerAt } from './players';
 import { schoolOpen } from './school';
+import { snowOpen } from './snow';
 import { workshopOpen } from './workshop';
 import type { DecoKind, FriendId, Player, Slot, World } from './types';
 
@@ -26,7 +28,9 @@ export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
   | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
   | { kind: 'catalog'; room: number }
-  | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'village' }
+  | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'village' }
+  | { kind: 'sledge' }
+  | { kind: 'wild'; id: WildKind }
   /** A rock that still glitters, and the mine cart in a hall. */
   | { kind: 'rock'; index: number }
   | { kind: 'mineCart'; hall: number }
@@ -78,7 +82,7 @@ function score(player: Player, point: Point, size: number): number | null {
 /** What Do would act on. Things without a useful action are skipped. */
 export function findTarget(world: World, slot: Slot): Target {
   const player = playerAt(world, slot);
-  if (!player || player.seat) return null;
+  if (!player || player.seat || player.sledge) return null;
   if (player.line) return { kind: 'line', x: player.line.x, z: player.line.z, bites: player.line.bite > 0 };
   let best: Target = null;
   let bestScore = Infinity;
@@ -110,6 +114,12 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'gate', to: 'cave' }, CAVE_MOUTH);
     consider({ kind: 'gate', to: 'mountains' }, CAVE_EXIT);
   }
+  if (snowOpen(world)) {
+    consider({ kind: 'gate', to: 'snow' }, CABLE_BASE);
+    consider({ kind: 'gate', to: 'mountains' }, SNOW_GATE);
+    consider({ kind: 'sledge' }, SLEDGE_STAND);
+  }
+  for (const wild of world.wild) consider({ kind: 'wild', id: wild.kind }, wild);
   if (cartRuns(world)) CARTS.forEach((cart, hall) => hallOpen(world, hall) && consider({ kind: 'mineCart', hall }, cart, 0, 0.3));
   world.rocks.forEach((taps, index) => taps > 0 && consider({ kind: 'rock', index }, ORES[index]!, 0, 0.5));
   // Measured from the bark, not from the middle of the thick trunk.

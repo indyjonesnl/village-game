@@ -1,3 +1,4 @@
+import { TRUST, WILD } from './data/snow';
 import { randomAvatar } from './data/avatars';
 import { HELP_HEARTS } from './data/friends';
 import { TEXT } from './data/en';
@@ -58,7 +59,7 @@ const HELP_ICONS: Record<FriendId, IconName[]> = {
   shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'], curator: ['scallop', 'rod'], florist: ['redFlower'], teacher: ['present'], smith: ['wood', 'stone'],
 };
 const HOME_ICONS = { newcomer: 'home', baker: 'bakery', curator: 'museum', florist: 'flowerShop', teacher: 'school', smith: 'workshop' } as const;
-const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated', 'flowerBought', 'bouquetTied', 'lessonDone', 'crafted']);
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated', 'flowerBought', 'bouquetTied', 'lessonDone', 'crafted', 'wildFed', 'animalJoined', 'snowmanMade']);
 
 /** One player's part of the screen: what they see, and the menu they have open. */
 class Half {
@@ -419,7 +420,7 @@ export class App {
     for (const event of events) {
       if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
       if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
-      if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled' || event.type === 'rode') this.halves.get(event.slot)?.hud.fade();
+      if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled' || event.type === 'rode' || event.type === 'sledging' || event.type === 'slid') this.halves.get(event.slot)?.hud.fade();
       if (event.type === 'giftPiece') this.halves.forEach((half) => half.hud.showCard(['present', event.kind], 'newPiece'));
       if (event.type === 'villagerArrived') this.halves.forEach((half) => half.hud.showCard([HOME_ICONS[event.id], 'heart'], 'newFriend'));
       if (event.type === 'friendsHelped') this.halves.forEach((half) => half.hud.showCard(['heart', ...event.helps], 'friendsHelped'));
@@ -434,12 +435,16 @@ export class App {
         if (event.first) hud?.showCard([event.id, 'museum'], 'newFind', TEXT[event.id]);
         else hud?.showCatch(event.id, event.golden);
       }
+      if (event.type === 'slid') this.halves.get(event.slot)?.hud.showCard(['sledge', 'star', 'coin'], 'whatARide', `+${event.coins}`);
+      if (event.type === 'wildWish') this.halves.get(event.slot)?.hud.showCardOnce([event.kind, WILD[event.kind].wish], 'wouldLike');
+      if (event.type === 'wildFed') this.halves.get(event.slot)?.hud.showCard([event.kind, 'heart'], 'likesYou', `${event.trust}/${TRUST}`);
+      if (event.type === 'villageFull') this.halves.get(event.slot)?.hud.showCardOnce(['home', 'sad'], 'villageFull');
       if (event.type === 'foraged') this.halves.get(event.slot)?.hud.showCatch(event.id);
       if (event.type === 'knocked' && event.log) this.halves.get(event.slot)?.hud.showCatch('wood');
       if (event.type === 'mined' && event.stone) this.halves.get(event.slot)?.hud.showCatch('stone');
       if (event.type === 'cartCame') this.halves.get(event.slot)?.hud.showCard(event.crops > 0 ? ['collectCart', 'basket'] : ['collectCart', 'sprout'], event.crops > 0 ? 'cartBrought' : 'nothingRipe', event.crops > 0 ? `+${event.crops}` : '');
       if (event.type === 'bakeTaken') this.halves.get(event.slot)?.hud.showCard(event.items, 'warm');
-      if (event.type === 'animalBought') {
+      if (event.type === 'animalBought' || event.type === 'animalJoined') {
         const name = this.world.animals.find((a) => a.id === event.animal)?.name;
         this.halves.get(event.slot)?.hud.showCard([event.kind, 'heart'], 'newAnimal', name);
       }

@@ -2,7 +2,8 @@ import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
-import { CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
+import { WILD, SLEDGE_STAND, SNOW_GATE, TRUST } from '../data/snow';
+import { CABLE_BASE, CARTS, CAVE_EXIT, CAVE_MOUTH, MOUNTAIN_GATE, ORES } from '../data/mountains';
 import { FOREST_GATE, LOG_TREES } from '../data/forest';
 import { BEACH_GATE } from '../data/beach';
 import { PLACES, tileCenter } from '../data/layout';
@@ -82,10 +83,17 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
         village: { icon: 'home', ...home },
         beach: { icon: 'beachPath', ...PLACES.beachGate },
         forest: { icon: 'forestPath', ...PLACES.forestGate },
-        mountains: { icon: 'mountainPath', ...(from === 'cave' ? CAVE_EXIT : PLACES.mountainGate) },
+        mountains: { icon: 'mountainPath', ...(from === 'cave' ? CAVE_EXIT : from === 'snow' ? SNOW_GATE : PLACES.mountainGate) },
         cave: { icon: 'cave', ...CAVE_MOUTH },
+        snow: { icon: 'cableCar', ...CABLE_BASE },
       } as const;
       return { ...gates[target.to], y: 1.9 };
+    }
+    case 'sledge':
+      return { icon: 'sledge', ...SLEDGE_STAND, y: 1.9 };
+    case 'wild': {
+      const { x, z, trust, fed } = world.wild.find((a) => a.kind === target.id)!;
+      return { icon: trust >= TRUST ? 'come' : fed ? 'heart' : (WILD[target.id].food.find((id) => world.basket[id].normal > 0) ?? WILD[target.id].wish), x, y: 1.5, z };
     }
     case 'rock':
       return { icon: 'pickaxe', ...ORES[target.index]!, y: 1.7 };
@@ -136,6 +144,8 @@ export class Hud {
   private readonly notSaving = el('div', 'not-saving', picture(icon('notSaving')), el('span', 'label', TEXT.notSaving));
   private readonly wishes = new Map<string, HTMLElement>();
   private readonly hearts = el('span', 'number');
+  private readonly rideStars = el('span', 'number');
+  private readonly ride = el('div', 'holding ride', picture(icon('star')), this.rideStars);
   private readonly cosiness = el('span', 'cosiness', picture(icon('heart')), this.hearts);
   private readonly purse = el('div', 'purse', picture(icon('coin')), this.coins, this.cosiness);
   /** Good news waits its turn. */
@@ -145,7 +155,7 @@ export class Hud {
   private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0 };
 
   constructor(private readonly slot: Slot, private readonly locate: Locate, private readonly doButton: (device: DeviceId | null) => string) {
-    this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.action, this.bubble, this.catch, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count)));
+    this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.action, this.bubble, this.catch, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count), this.ride));
   }
 
   /** Going in or out of the house. */
@@ -172,6 +182,11 @@ export class Hud {
     this.cards.push(el('div', 'card', ...pictures, number ? el('div', 'number', number) : null, el('span', 'label', TEXT[text])));
   }
 
+  /** The same news twice in a row is shown once. */
+  showCardOnce(icons: IconName[], text: TextKey): void {
+    if (this.cards.at(-1)?.querySelector('.label')?.textContent !== TEXT[text]) this.showCard(icons, text);
+  }
+
   private runCards(seconds: number): void {
     const card = this.cards[0];
     if (!card) return;
@@ -196,6 +211,9 @@ export class Hud {
     this.shown.coins = world.coins;
     setText(this.coins, String(world.coins));
 
+    // On a sledge both hands are busy: there the stars count.
+    this.el.classList.toggle('sledging', player.sledge !== null);
+    if (player.sledge) setText(this.rideStars, String(player.sledge.stars.length));
     const inHand = player.deco ?? player.held;
     if (this.shown.held !== inHand) {
       this.shown.held = inHand;

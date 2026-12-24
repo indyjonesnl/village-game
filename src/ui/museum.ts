@@ -1,5 +1,5 @@
 import { TEXT, type TextKey } from '../data/en';
-import { FIND_IDS, FISH, FISH_IDS, FOSSIL_IDS, GEM_IDS, INSECT_IDS, INSECTS, MUSEUM_PRESENTS, SHELL_IDS } from '../data/finds';
+import { CRYSTAL_IDS, FIND_IDS, FISH, FISH_IDS, FOSSIL_IDS, GEM_IDS, INSECT_IDS, INSECTS, MUSEUM_PRESENTS, SHELL_IDS } from '../data/finds';
 import type { Command } from '../sim/step';
 import type { FindId, FishId, InsectId, Slot, World } from '../sim/types';
 import { animate, el, picture } from './dom';
@@ -8,9 +8,10 @@ import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from '
 
 const COLUMNS = 7;
 const PAGES: { ids: FindId[]; icon: IconName; label: TextKey }[] = [
-  { ids: [...FISH_IDS, ...SHELL_IDS], icon: 'clownfish', label: 'waterFinds' },
+  { ids: [...FISH_IDS.filter((id) => FISH[id].water !== 'ice'), ...SHELL_IDS], icon: 'clownfish', label: 'waterFinds' },
   { ids: INSECT_IDS, icon: 'monarch', label: 'insectFinds' },
   { ids: [...GEM_IDS, ...FOSSIL_IDS], icon: 'amethyst', label: 'rockFinds' },
+  { ids: [...FISH_IDS.filter((id) => FISH[id].water === 'ice'), ...CRYSTAL_IDS], icon: 'starFlake', label: 'snowFinds' },
 ];
 
 /** The album of the museum: what is still missing, what can be given, and what is on show. */

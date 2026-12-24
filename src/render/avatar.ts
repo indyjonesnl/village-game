@@ -221,6 +221,15 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
         put(jewel(0.085), ['#a06ee0', '#38b36b', '#e63956', '#ffb52e', '#6fcdea', '#ff8fd0', '#3f8efc'][i]!, [Math.sin(a) * (HEAD_R - 0.01), y + 0.24, Math.cos(a) * (HEAD_R - 0.01)], [0, a, 0], [0.75, 1.35, 0.75]);
       }
       break;
+    case 'penguinHat':
+      put(dome(HEAD_R + 0.04), '#34425a', [0, y + 0.08, -0.03], [-0.12, 0, 0], [1, 1, 1]);
+      for (const side of [-1, 1]) {
+        put(ball(0.11, 10), WHITE, [side * 0.12, y + 0.26, 0.25], [0, 0, 0], [1, 1, 0.6]);
+        put(ball(0.04, 8), DARK, [side * 0.11, y + 0.27, 0.32]);
+        put(ball(0.13, 8), '#34425a', [side * 0.38, y - 0.06, 0], [0, 0, side * 0.6], [0.35, 1.1, 0.8]);
+      }
+      put(cone(0.07, 0.18, 8), '#f58220', [0, y + 0.18, 0.4], [Math.PI / 2, 0, 0]);
+      break;
     case 'gradCap':
       put(dome(HEAD_R + 0.03), '#3a4a7a', [0, y - 0.02, -0.01], [0, 0, 0], [1, 0.75, 1]);
       put(block(0.72, 0.045, 0.72), '#3a4a7a', [0, y + 0.27, 0], [0.08, 0.5, 0]);
@@ -234,6 +243,15 @@ function addHat(s: Shaper<Joint>, hat: NonNullable<Avatar['hat']>, color: string
       put(ball(0.06, 8), WHITE, [0, y + 0.58, 0]);
       break;
   }
+}
+
+/** A hat by itself, measured from the middle of a head with radius 1. */
+export function hatMesh(hat: NonNullable<Avatar['hat']>): THREE.Mesh {
+  const s = new Shaper<Joint>();
+  addHat(s, hat, '#e4572e');
+  const mesh = new THREE.Mesh(s.geometry('head').translate(0, -HEAD_Y, 0).scale(1 / HEAD_R, 1 / HEAD_R, 1 / HEAD_R), paint);
+  mesh.castShadow = true;
+  return mesh;
 }
 
 function addTop(s: Shaper<Joint>, top: number, color: string, skin: string) {

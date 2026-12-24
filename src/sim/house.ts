@@ -5,6 +5,7 @@ import { FOREST } from './forest';
 import { CAVE, MOUNTAINS } from './mountains';
 import { freeIn, isFree, moveCircle, moveIn } from './movement';
 import { isIndoors, regionOf } from './regions';
+import { HILL, SNOW } from './snow';
 import type { World } from './types';
 
 const TOUCH = 1e-6;
@@ -24,7 +25,7 @@ function houseFree(world: World, x: number, z: number, radius: number): boolean 
 }
 
 /** The places outside the village and the house. */
-const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, mountains: MOUNTAINS, cave: CAVE, village: null, house: null })[regionOf(x)];
+const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, mountains: MOUNTAINS, cave: CAVE, snow: SNOW, sledge: HILL, village: null, house: null })[regionOf(x)];
 
 /** Whether a circle can be here, wherever that is. */
 export function free(world: World, x: number, z: number, radius: number): boolean {

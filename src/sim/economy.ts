@@ -5,8 +5,9 @@ import { FIND_IDS, FISH, GEM_IDS, INSECTS, SHELLS, TREASURES } from '../data/fin
 import { BOUQUET_IDS, BOUQUETS } from '../data/flowers';
 import { FORAGE, FORAGE_IDS, WOOD_PRICE } from '../data/forest';
 import { SPRINKLER_PRICE } from '../data/ideas';
+import { CRYSTALS } from '../data/snow';
 import { STONE_PRICE } from '../data/mountains';
-import type { BakeId, BouquetId, CropId, FishId, ForageId, FossilId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, ShellId, World } from './types';
+import type { BakeId, BouquetId, CropId, CrystalId, FishId, ForageId, FossilId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, ShellId, World } from './types';
 
 /** Fences come from the animal store, the rest from the shop. */
 export type ShopItem = PaidSeed | 'sprinkler' | 'fence';
@@ -24,6 +25,7 @@ export function sellPrice(id: ProductId): number {
   if (id === 'wood') return WOOD_PRICE;
   if (id === 'stone') return STONE_PRICE;
   if (id in TREASURES) return TREASURES[id as GemId | FossilId].sellPrice;
+  if (id in CRYSTALS) return CRYSTALS[id as CrystalId].sellPrice;
   if (id in SHELLS) return SHELLS[id as ShellId].sellPrice;
   return (id in GOODS ? GOODS[id as GoodId] : CROPS[id as CropId]).sellPrice;
 }

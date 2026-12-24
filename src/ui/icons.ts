@@ -40,7 +40,21 @@ const slab = (inside: string) => path('M8 10c8-6 26-6 33 1 5 8 5 22-2 29-8 5-24 
 const stonePile = path('M4 40c0-9 6-16 14-16 9 0 13 8 13 16z', '#a4afb9') + path('M22 40c0-8 5-13 11-13s11 6 11 13z', '#8d97a3') + path('M13 25c1-8 6-12 12-12 7 0 10 6 10 13-3-1-9 0-11 4-3-4-7-6-11-5z', '#c0c9d1');
 const pick = line('M12 42L32 14', '#a86f3f', 5) + path('M14 8c12-4 24 4 28 18-7-7-15-11-23-11-3 0-5 0-8 1 0-3 1-6 3-8z', '#8d99ae');
 
+const flake = (color: string, tips: string) => line('M24 4v40M7 14l34 20M41 14L7 34', color, 4) + line('M18 7l6 6 6-6M18 41l6-6 6 6M6 21l8-3-1-8M42 27l-8 3 1 8M42 21l-8-3 1-8M6 27l8 3-1 8', tips, 3) + circle(24, 24, 5, '#fff');
+
 const ICONS = {
+  starFlake: flake('#6fb8e0', '#8fd0f0'),
+  fernFlake: flake('#38a8e0', '#5fd3c4'),
+  needleFlake: flake('#8a80e0', '#b9b2f5'),
+  rainbowFlake: line('M24 4v40', '#e63946', 4) + line('M7 14l34 20', '#ffb52e', 4) + line('M41 14L7 34', '#3f8efc', 4) + line('M18 7l6 6 6-6M18 41l6-6 6 6', '#9b5de5', 3) + line('M6 21l8-3-1-8M42 27l-8 3 1 8', '#38b36b', 3) + circle(24, 24, 5, '#fff'),
+  arcticChar: fishy('#6f8f8a', '#e4572e', path('M4 26c8 8 26 8 34 0z', '#ff9f6b') + [[17, 19], [24, 18], [30, 21]].map(([x, y]) => circle(x!, y!, 1.600, '#ffe0c8')).join(''), 9),
+  icefish: fishy('#cfeefb', '#8fd0ea', line('M16 24h18M20 20v8M25 19v10M30 20v8', '#8fd0ea', 2), 8),
+  snowCrab: line('M12 30L3 26 1 34M13 34l-8 5M36 30l9-4 2 8M35 34l8 5M14 24L9 13M34 24l5-11', '#e08a6a', 3.500) + path('M9 13l-5-6 8 1zM39 13l5-6-8 1z', '#f2a98c') + `<ellipse cx="24" cy="28" rx="13" ry="10" fill="#f2a98c"/>` + circle(19, 25, 2.500, INK) + circle(29, 25, 2.500, INK) + line('M20 32a5 3 0 0 0 8 0', INK, 2),
+  seaAngel: path('M21 17C9 8 2 15 5 22c5 5 12 3 16-1zM27 17c12-9 19-2 16 5-5 5-12 3-16-1z', '#cdb9f5') + path('M24 6c7 0 8 7 7 14-1 9-4 17-7 25-3-8-6-16-7-25-1-7 0-14 7-14z', '#e9defc') + path('M24 20c4 3 3 10 0 15-3-5-4-12 0-15z', '#ff9f6b') + circle(21, 13, 1.800, INK) + circle(27, 13, 1.800, INK),
+  penguin: `<ellipse cx="24" cy="26" rx="15" ry="19" fill="#34425a"/><ellipse cx="24" cy="30" rx="10" ry="14" fill="#fff"/>` + circle(19, 16, 5, '#fff') + circle(29, 16, 5, '#fff') + circle(20, 16, 2.200, INK) + circle(28, 16, 2.200, INK) + path('M19 20h10l-5 6z', '#f58220') + path('M12 43h10v4H12zM26 43h10v4H26z', '#f58220') + path('M9 22L3 34l8-1zM39 22l6 12-8-1z', '#34425a'),
+  fox: path('M8 20L6 3l13 9zM40 20l2-17-13 9z', '#dfe8f2') + path('M10 16L9 8l6 5zM38 16l1-8-6 5z', '#ffc4d0') + path('M5 22c3-10 12-13 19-13s16 3 19 13c-4 6-12 20-19 22C17 42 9 28 5 22z', '#eef4fa') + path('M14 30c5-2 8 2 10 5 2-3 5-7 10-5-3 7-7 12-10 14-3-2-7-7-10-14z', '#fff') + circle(16, 23, 2.500, INK) + circle(32, 23, 2.500, INK) + circle(24, 37, 3.500, INK),
+  cableCar: line('M2 13L46 5', '#5c6b7a', 3) + line('M24 9v10', '#5c6b7a', 3) + path('M8 19h32a4 4 0 0 1 4 4v14a7 7 0 0 1-7 7H11a7 7 0 0 1-7-7V23a4 4 0 0 1 4-4z', RED) + path('M9 24h13v10H9zM26 24h13v10H26z', '#cdefff'),
+  sledge: line('M4 39h32c7 0 9-5 8-10', '#5c6b7a', 4) + line('M12 27v11M30 27v11', '#7d4f2b', 4) + path('M5 21h35v7H5z', '#a86f3f') + line('M40 24c5-3 4-10-3-14', RED, 3),
   stone: stonePile,
   materials: stonePile + path('M4 30h24v12H4z', '#a86f3f') + '<ellipse cx="28" cy="36" rx="4" ry="6" fill="#e5bd86"/>',
   gems: '<g transform="translate(-1 12) scale(.62)">' + gem('#a06ee0', '#c7a3f2', '#8450c8') + '</g><g transform="translate(18 0) scale(.62)">' + gem('#38b36b', '#7fdca4', '#2a9455') + '</g>',

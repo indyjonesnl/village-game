@@ -32,6 +32,9 @@ export const SOUNDS = {
   cluck: [{ wave: 'square', from: 620, to: 880, at: 0, length: 0.07, gain: 0.14 }, { wave: 'square', from: 700, to: 480, at: 0.11, length: 0.12, gain: 0.14 }],
   squeak: [{ wave: 'sine', from: 1100, to: 1500, at: 0, length: 0.08, gain: 0.25 }, { wave: 'sine', from: 1300, to: 1700, at: 0.12, length: 0.09, gain: 0.25 }],
   hum: [{ wave: 'triangle', from: 240, to: 330, at: 0, length: 0.22, gain: 0.4 }, { wave: 'triangle', from: 330, to: 260, at: 0.24, length: 0.3, gain: 0.35 }],
+  honk: [{ wave: 'square', from: 420, to: 340, at: 0, length: 0.12, gain: 0.13 }, { wave: 'square', from: 460, to: 330, at: 0.17, length: 0.18, gain: 0.13 }],
+  yip: [{ wave: 'triangle', from: 700, to: 1050, at: 0, length: 0.08, gain: 0.35 }, { wave: 'triangle', from: 950, to: 620, at: 0.1, length: 0.12, gain: 0.3 }],
+  puff: [{ wave: 'noise', from: 900, to: 300, at: 0, length: 0.22, gain: 0.35 }],
   door: [{ wave: 'sine', from: 240, to: 160, at: 0, length: 0.1, gain: 0.5 }, { wave: 'triangle', from: 660, at: 0.12, length: 0.2, gain: 0.25 }],
   click: [{ wave: 'square', from: 900, to: 600, at: 0, length: 0.05, gain: 0.15 }],
   piano0: tune('triangle', [523, 523, 784, 784, 880, 880, 784], 0.24, 0.5, 0.4),
@@ -59,7 +62,7 @@ export const SOUNDS = {
   arrival: tune('triangle', [392, 523, 659, 784, 659, 784, 1047, 1319], 0.15, 0.5, 0.4),
 } satisfies Record<string, Note[]>;
 
-const VOICES = { chicken: 'cluck', bunny: 'squeak', capybara: 'hum' } as const;
+const VOICES = { chicken: 'cluck', bunny: 'squeak', capybara: 'hum', penguin: 'honk', fox: 'yip' } as const;
 
 const PIANO = ['piano0', 'piano1', 'piano2'] as const;
 
@@ -104,6 +107,14 @@ export function soundFor(event: GameEvent): SoundName {
     case 'foraged': return 'harvest';
     case 'mined': return event.stone ? 'crack' : 'tink';
     case 'rode': return 'rails';
+    case 'sledging': return 'swish';
+    case 'gotStar': return 'ding';
+    case 'bumped': case 'snowballStuck': return 'puff';
+    case 'slid': return 'coins';
+    case 'snowmanMade': return 'gift';
+    case 'bathed': return 'bubble';
+    case 'wildWish': case 'wildPetted': case 'wildFed': case 'animalJoined': return VOICES[event.kind];
+    case 'villageFull': return 'oops';
     case 'crafted': return 'hammer';
     case 'cartCame': return event.crops > 0 ? 'harvest' : 'oops';
     case 'donated': return 'idea';

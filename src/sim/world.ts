@@ -5,9 +5,10 @@ import { FRIEND_IDS } from '../data/friends';
 import { FORAGE_IDS, LOG_TREES } from '../data/forest';
 import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
+import { BALL, BALL_STARTS, SNOWMAN_SPOTS } from '../data/snow';
 import { ORES } from '../data/mountains';
 import { HOUR } from './time';
-import type { FindId, FlowerId, ForageId, Friend, Home, School, Tile, World } from './types';
+import type { FindId, FlowerId, ForageId, Friend, Home, School, Snowball, Snowman, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -39,6 +40,8 @@ export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false
 
 export const noFlowers = () => Object.fromEntries(FLOWER_IDS.map((id) => [id, 0])) as Record<FlowerId, number>;
 export const noLogs = (): number[] => LOG_TREES.map(() => 0);
+export const newBalls = (): Snowball[] => BALL_STARTS.map((at) => ({ ...at, r: BALL.start }));
+export const newSnowmen = (): Snowman[] => SNOWMAN_SPOTS.map(() => ({ balls: [], hat: null }));
 export const newSchool = (): School => ({ stars: 0, mornings: 0, pupils: {} });
 
 export function createWorld(seed: number): World {
@@ -116,5 +119,10 @@ export function createWorld(seed: number): World {
     flowerSeeds: noFlowers(),
     picked: noFlowers(),
     school: newSchool(),
+    crystals: [],
+    wild: [],
+    snowballs: newBalls(),
+    snowmen: newSnowmen(),
+    snowmanDay: 0,
   };
 }

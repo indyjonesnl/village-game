@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOULDER, CARTS, CAVE_EXIT, CAVE_MOUTH, HALLS, MOUNTAIN_GATE, ORES, PINES, SLOPE, STONES, TAPS } from '../data/mountains';
+import { BOULDER, CABLE_STATION, CARTS, CAVE_EXIT, CAVE_MOUTH, HALLS, MOUNTAIN_GATE, ORES, PINES, SLOPE, STONES, TAPS } from '../data/mountains';
 import { hallAt } from '../sim/mountains';
 import type { World } from '../sim/types';
 import { instanced } from './crops';
@@ -26,6 +26,20 @@ export function mountainArch(add: Add): void {
     add(cone(0.42 * size, 0.85 * size, 7), '#8d97a3', [x, 2.33 + 0.42 * size, 0.02]);
     add(cone(0.185 * size, 0.36 * size, 7), '#ffffff', [x, 2.36 + 0.67 * size, 0.02]);
   }
+}
+
+/** A station of the cable car, with its cabin and the cable leaving to the back or the front. */
+export function cableStation(add: Add, away: -1 | 1): void {
+  add(block(1.9, 0.16, 1.7), '#8a949f', [0, 0.08, 0]);
+  for (const x of [-0.85, 0.85]) add(tube(0.09, 0.11, 3, 8), WOOD, [x, 1.5, -0.6 * -away]);
+  add(block(2.2, 0.14, 1.9), '#c65f3a', [0, 3.05, 0], [0.12, 0, 0]);
+  add(block(2.24, 0.08, 1.94), '#ffffff', [0, 3.16, 0], [0.12, 0, 0]);
+  add(block(1.25, 1.15, 1), '#e4572e', [0, 0.95, 0]);
+  add(block(1.27, 0.5, 0.7), '#cdefff', [0, 1.15, 0]);
+  add(block(0.95, 0.5, 1.02), '#cdefff', [0, 1.15, 0]);
+  add(block(1.35, 0.12, 1.1), '#fff3dc', [0, 1.56, 0]);
+  add(tube(0.05, 0.05, 1.1, 8), '#5c6b7a', [0, 2.15, 0]);
+  add(tube(0.035, 0.035, 34, 6), '#4a5568', [0, 2.7 + 16 * Math.sin(0.5), away * 16.9 * Math.cos(0.5)], [away * (Math.PI / 2 - 0.5), 0, 0]);
 }
 
 const adder = (s: Shaper<'m'>): Add => (shape, color, at, turn, size) => void s.add('m', shape, color, { at, turn, size });
@@ -93,6 +107,7 @@ function slope(): THREE.Mesh {
     add(tube(0.014, 0.014, 0.18, 5), '#5aa845', [x, 0.09, z]);
     add(ball(0.075, 7), ['#ffffff', '#8fb4ff', '#ffe08a'][i % 3]!, [x, 0.2, z], [0, 0, 0], [1, 0.6, 1]);
   }
+  cableStation((shape, color, [x, y, z], turn, size) => add(shape, color, [CABLE_STATION.x + x, y, CABLE_STATION.z + z], turn, size), -1);
   mountainArch((shape, color, [x, y, z], turn, size) => add(shape, color, [MOUNTAIN_GATE.x + x, y, MOUNTAIN_GATE.z + 0.7 + z], turn, size));
   const mesh = s.mesh('m');
   mesh.receiveShadow = true;

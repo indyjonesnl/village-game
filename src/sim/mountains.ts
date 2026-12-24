@@ -1,6 +1,6 @@
 import { FOSSIL_IDS, GEM_IDS, GOLDEN_FIND, TREASURES } from '../data/finds';
 import type { Point } from '../data/layout';
-import { CARTS, CAVE_MOUTH, CAVE_OBSTACLES, HALLS, MOUNTAIN_GATE, ORES, SLOPE, SLOPE_OBSTACLES, TAPS, TREASURE } from '../data/mountains';
+import { CABLE_BASE, CARTS, CAVE_MOUTH, CAVE_OBSTACLES, HALLS, MOUNTAIN_GATE, ORES, SLOPE, SLOPE_OBSTACLES, TAPS, TREASURE } from '../data/mountains';
 import { addFind, type Found, pickFind } from './beach';
 import { type Area, freeIn } from './movement';
 import { nextRandom } from './rng';
@@ -34,7 +34,7 @@ export const CAVE: Area = {
 /** Whether things can stand here: open ground, away from the gate, the cave and the rocks. */
 export const isSlope = (x: number, z: number): boolean =>
   freeIn(MOUNTAINS, x, z, 0.45) &&
-  [MOUNTAIN_GATE, CAVE_MOUTH].every((door) => Math.hypot(x - door.x, z - door.z) > 2.6) &&
+  [MOUNTAIN_GATE, CAVE_MOUTH, CABLE_BASE].every((door) => Math.hypot(x - door.x, z - door.z) > 2.6) &&
   ORES.every((ore) => Math.hypot(x - ore.x, z - ore.z) > 1.9);
 
 /** All rocks that children can reach glitter again. */

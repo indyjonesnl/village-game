@@ -1,8 +1,8 @@
-import type { DecoKind, FindId, FishId, FlowerId, FossilId, GemId, GiftHat, InsectId, ShellId } from '../sim/types';
+import type { CrystalId, DecoKind, FindId, FishId, FlowerId, FossilId, GemId, GiftHat, InsectId, ShellId } from '../sim/types';
 
 export interface FishInfo {
   sellPrice: number;
-  water: 'pond' | 'sea';
+  water: 'pond' | 'sea' | 'ice';
   /** 1 to 3; all that shows before it is caught. */
   size: 1 | 2 | 3;
   /** Only by day or only at night. */
@@ -22,6 +22,10 @@ export const FISH: Record<FishId, FishInfo> = {
   squid: { sellPrice: 22, water: 'sea', size: 2, when: 'night' },
   anglerfish: { sellPrice: 36, water: 'sea', size: 2, when: 'night' },
   moonfish: { sellPrice: 48, water: 'sea', size: 3, when: 'night' },
+  arcticChar: { sellPrice: 14, water: 'ice', size: 2 },
+  snowCrab: { sellPrice: 22, water: 'ice', size: 1 },
+  icefish: { sellPrice: 26, water: 'ice', size: 2, when: 'day' },
+  seaAngel: { sellPrice: 30, water: 'ice', size: 1, when: 'night' },
 };
 export const SHELLS: Record<ShellId, { sellPrice: number; color: string }> = {
   cockle: { sellPrice: 8, color: '#f3e3cf' },
@@ -74,11 +78,12 @@ const FOSSILS: Record<FossilId, TreasureInfo> = {
 export const TREASURES: Record<GemId | FossilId, TreasureInfo> = { ...GEMS, ...FOSSILS };
 export const GEM_IDS = Object.keys(GEMS) as GemId[];
 export const FOSSIL_IDS = Object.keys(FOSSILS) as FossilId[];
+export const CRYSTAL_IDS: CrystalId[] = ['starFlake', 'fernFlake', 'needleFlake', 'rainbowFlake'];
 export const FISH_IDS = Object.keys(FISH) as FishId[];
 export const SHELL_IDS = Object.keys(SHELLS) as ShellId[];
 export const INSECT_IDS = Object.keys(INSECTS) as InsectId[];
 /** Everything the museum would like to have. */
-export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS, ...INSECT_IDS, ...GEM_IDS, ...FOSSIL_IDS];
+export const FIND_IDS: FindId[] = [...FISH_IDS, ...SHELL_IDS, ...INSECT_IDS, ...GEM_IDS, ...FOSSIL_IDS, ...CRYSTAL_IDS];
 
 /** Presents for giving this many different finds. */
 export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }[] = [
@@ -89,6 +94,7 @@ export const MUSEUM_PRESENTS: { count: number; hat?: GiftHat; piece?: DecoKind }
   { count: 24, hat: 'ladybirdHat' },
   { count: 32, piece: 'dinoStatue' },
   { count: 40, hat: 'gemCrown' },
+  { count: 48, hat: 'penguinHat' },
 ];
 
 /** Chances for a golden find. Only kinds that are already known can be golden: the first is for the museum. */

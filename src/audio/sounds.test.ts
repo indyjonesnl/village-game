@@ -30,6 +30,8 @@ const EVENTS: GameEvent[] = [
   { type: 'netMissed', slot: 0, x: 0, z: 0 }, { type: 'knocked', slot: 0, tree: 0, x: 0, z: 0, log: false }, { type: 'knocked', slot: 0, tree: 0, x: 0, z: 0, log: true }, { type: 'foraged', slot: 0, id: 'berries', x: 0, z: 0 },
   { type: 'mined', slot: 0, rock: 0, x: 0, z: 0, stone: false }, { type: 'mined', slot: 0, rock: 0, x: 0, z: 0, stone: true }, { type: 'rode', slot: 0 }, { type: 'crafted', slot: 0, id: 'well' },
   { type: 'cartCame', slot: 0, x: 0, z: 0, crops: 0 }, { type: 'cartCame', slot: 0, x: 0, z: 0, crops: 3 },
+  { type: 'sledging', slot: 0 }, { type: 'gotStar', slot: 0, x: 0, z: 0 }, { type: 'bumped', slot: 0, x: 0, z: 0 }, { type: 'slid', slot: 0, stars: 1, coins: 6 }, { type: 'snowballStuck', slot: 0, spot: 0, x: 0, z: 0 }, { type: 'snowmanMade', slot: 0, spot: 0, x: 0, z: 0 },
+  { type: 'bathed', slot: 0, animal: 1 }, { type: 'wildWish', slot: 0, kind: 'fox', x: 0, z: 0 }, { type: 'wildPetted', slot: 0, kind: 'penguin', x: 0, z: 0 }, { type: 'wildFed', slot: 0, kind: 'fox', trust: 1, x: 0, z: 0 }, { type: 'animalJoined', slot: 0, animal: 1, kind: 'fox' }, { type: 'villageFull', slot: 0 },
   { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
 ];
 

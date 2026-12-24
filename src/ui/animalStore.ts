@@ -1,4 +1,4 @@
-import { ANIMAL_KINDS, ANIMALS, MAX_ANIMALS } from '../data/animals';
+import { ANIMALS, MAX_ANIMALS, STORE_KINDS } from '../data/animals';
 import { TEXT } from '../data/en';
 import { canBuyFence, priceOf } from '../sim/economy';
 import type { Command } from '../sim/step';
@@ -7,7 +7,7 @@ import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
 import { backItem, HoldRepeat, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
-const isAnimal = (id: string): id is AnimalKind => (ANIMAL_KINDS as string[]).includes(id);
+const isAnimal = (id: string): id is AnimalKind => (STORE_KINDS as string[]).includes(id);
 
 /** Animals and fences. */
 export class AnimalStoreScreen implements Screen {
@@ -37,8 +37,8 @@ export class AnimalStoreScreen implements Screen {
     this.shown = state;
     setText(this.coins, String(coins));
     const price = (amount: number) => el('span', 'price', picture(icon('coin')), String(amount));
-    const items = ANIMAL_KINDS.map((kind): MenuItem => {
-      const gives = picture(icon(ANIMALS[kind].good?.id ?? 'heart'), 'icon gives');
+    const items = STORE_KINDS.map((kind): MenuItem => {
+      const gives = picture(icon(ANIMALS[kind].good?.ids[0] ?? 'heart'), 'icon gives');
       return { id: kind, icon: kind, label: TEXT[kind], enabled: this.possible(kind), extra: el('div', 'facts', price(ANIMALS[kind].price), gives) };
     });
     this.grid.setItems([

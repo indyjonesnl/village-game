@@ -1,11 +1,12 @@
 import { BEACH_GATE, BEACH_OBSTACLES, JETTY, MAX_SHELLS, SAND, SHORE } from '../data/beach';
-import { FISH, FISH_IDS, GOLDEN_FIND, INSECTS, MUSEUM_PRESENTS, SHELL_IDS, SHELLS } from '../data/finds';
+import { FISH, FISH_IDS, type FishInfo, GOLDEN_FIND, INSECTS, MUSEUM_PRESENTS, SHELL_IDS, SHELLS } from '../data/finds';
 import { type Point, POND } from '../data/layout';
 import { inBrook } from './forest';
 import { solidAt } from './ground';
 import { type Area, freeIn } from './movement';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
+import { inHole } from './snow';
 import { dayOrNight, STEPS_PER_SECOND } from './time';
 import type { FindId, FishId, Line, Player, ShellId, Slot, World } from './types';
 
@@ -87,9 +88,10 @@ const BITE = Math.round(1.4 * STEPS_PER_SECOND);
 /** After this many misses the fish hooks itself. */
 export const PATIENCE = 3;
 
-function waterAt(x: number, z: number): 'pond' | 'sea' | null {
+function waterAt(x: number, z: number): FishInfo['water'] | null {
   const region = regionOf(x);
   if (region === 'beach') return z < SHORE - 1 && !onJetty(x, z, 0.25) ? 'sea' : null;
+  if (region === 'snow') return inHole(x, z) ? 'ice' : null;
   // The brook has the same fish as the pond.
   if (region === 'forest') return inBrook(x, z) ? 'pond' : null;
   return Math.hypot(x - POND.x, z - POND.z) < POND.r - 0.35 ? 'pond' : null;

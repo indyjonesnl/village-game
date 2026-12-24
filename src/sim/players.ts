@@ -9,6 +9,7 @@ import { covers } from './ground';
 import { free, move } from './house';
 import { mountainOpen } from './mountains';
 import { PLAYER_RADIUS } from './movement';
+import { lean, onIce, skate, snowOpen } from './snow';
 import { STEPS_PER_SECOND } from './time';
 import type { Avatar, Held, Player, Slot, World } from './types';
 
@@ -30,7 +31,7 @@ export function saveAvatar(world: World, avatar: Avatar): boolean {
 export function join(world: World, slot: Slot, avatar: Avatar): void {
   if (playerAt(world, slot) || world.players.some((p) => p.avatarId === avatar.id) || !saveAvatar(world, avatar)) return;
   const spawn = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
-  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, line: null, moving: false, still: 0 });
+  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, line: null, sledge: null, glide: { x: 0, z: 0 }, moving: false, still: 0 });
 }
 
 const PUSH_TICKS = 8;
@@ -56,11 +57,17 @@ function besideDecorations(world: World, player: Player, to: Point): Point {
 export function walk(world: World, player: Player, x: number, z: number): void {
   const length = Math.hypot(x, z);
   if (length === 0) return;
+  if (player.sledge) return lean(player, x, z);
   const speed = WALK_SPEED / STEPS_PER_SECOND / Math.max(1, length);
   const to = move(world, player.x, player.z, x * speed, z * speed, PLAYER_RADIUS);
   player.seat = null;
   player.line = null;
-  Object.assign(player, player.hopTicks > 0 ? to : besideDecorations(world, player, to));
+  if (onIce(player.x, player.z)) skate(player, x, z);
+  else {
+    // Whoever walks onto the ice keeps this speed.
+    player.glide = { x: to.x - player.x, z: to.z - player.z };
+    Object.assign(player, player.hopTicks > 0 ? to : besideDecorations(world, player, to));
+  }
   player.facing = Math.atan2(x, z);
   player.moving = true;
   player.inBed = false;
@@ -75,7 +82,7 @@ export function heldChoices(world: World): Held[] {
   const stocked: Held[] = SHOP_ORDER.filter((item) => stockOf(world, item) > 0);
   // Without this, the last piece in the grass could never be picked up again.
   const flowers: Held[] = FLOWER_IDS.filter((id) => world.flowerSeeds[id] > 0);
-  return ['carrot', ...stocked, ...(world.bigSprinklers > 0 ? (['bigSprinkler'] as const) : []), ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) ? (['rod'] as const) : []), ...(forestOpen(world) ? (['net'] as const) : []), ...(mountainOpen(world) ? (['pickaxe'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
+  return ['carrot', ...stocked, ...(world.bigSprinklers > 0 ? (['bigSprinkler'] as const) : []), ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) || snowOpen(world) ? (['rod'] as const) : []), ...(forestOpen(world) ? (['net'] as const) : []), ...(mountainOpen(world) ? (['pickaxe'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
 }
 
 export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {

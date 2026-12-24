@@ -5,6 +5,7 @@ import { isClearing } from './forest';
 import { isFree } from './movement';
 import { isSlope } from './mountains';
 import { isBeach, isForest, regionOf } from './regions';
+import { isValley } from './snow';
 import type { Decoration, Flower, World } from './types';
 import { FIELD_IDEAS, fieldFor } from './world';
 
@@ -22,8 +23,9 @@ export function isGrass(gx: number, gz: number): boolean {
   if (isBeach(gx)) return isSand(gx, gz);
   if (isForest(gx)) return isClearing(gx, gz);
   if (regionOf(gx) === 'mountains') return isSlope(gx, gz);
-  // The floor of the cave is rock.
-  if (regionOf(gx) === 'cave') return false;
+  if (regionOf(gx) === 'snow') return isValley(gx, gz);
+  // The floor of the cave is rock, and the hill is for sledges.
+  if (regionOf(gx) === 'cave' || regionOf(gx) === 'sledge') return false;
   const key = `${gx},${gz}`;
   let answer = grass.get(key);
   if (answer === undefined) {

@@ -6,7 +6,8 @@ import { DECO_COLORS, DECORATIONS } from '../data/decorations';
 import { CROP_IDS } from '../data/crops';
 import { PLACES } from '../data/layout';
 import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, returnAnimal, stay } from './animals';
-import { CAVE_ENTRANCE, CAVE_MOUTH, MOUNTAIN_ENTRANCE, ORES } from '../data/mountains';
+import { CABLE_BASE, CAVE_ENTRANCE, CAVE_MOUTH, MOUNTAIN_ENTRANCE, ORES } from '../data/mountains';
+import { SNOW_ENTRANCE } from '../data/snow';
 import { castLine, collectShells, donate, fish, type Found, pull, washShells } from './beach';
 import { collectForage, fillInsects, forestMorning, knock, moveInsects, swing } from './forest';
 import { regionOf } from './regions';
@@ -23,10 +24,11 @@ import { buyIdea } from './ideas';
 import { openRocks, rideFrom, rocksMorning, tap } from './mountains';
 import { collectCrops, craft } from './workshop';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
+import { bathe, collectCrystals, glide, meetWild, moveWild, pushSnowballs, ride, snowMorning, startRide } from './snow';
 import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
 import { advanceClock, stepsUntilMorning } from './time';
-import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, GiftHat, GoodId, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
+import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, GiftHat, IdeaId, LessonId, PaidSeed, Player, ProductId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
 export type Command =
@@ -44,7 +46,7 @@ export type Command =
   | { type: 'takeDeco'; slot: Slot; deco: number }
   | { type: 'paintDeco'; slot: Slot; deco: number; color: number }
   | { type: 'come' | 'returnAnimal'; slot: Slot; animal: number }
-  | { type: 'feed'; slot: Slot; animal: number; crop: CropId }
+  | { type: 'feed'; slot: Slot; animal: number; crop: ProductId }
   | { type: 'animalColor'; slot: Slot; animal: number }
   | { type: 'giveGift'; slot: Slot; villager: FriendId; item: ProductId }
   | { type: 'grantWish'; slot: Slot; villager: FriendId }
@@ -73,7 +75,10 @@ export type GameEvent =
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
   | { type: 'wentIn' | 'wentOut'; slot: Slot }
-  | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'village' }
+  | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'village' }
+  | { type: 'sledging'; slot: Slot }
+  | ReturnType<typeof ride>[number]
+  | ReturnType<typeof meetWild>
   | { type: 'mined'; slot: Slot; rock: number; x: number; z: number; stone: boolean }
   | { type: 'rode'; slot: Slot }
   | { type: 'crafted'; slot: Slot; id: CraftId }
@@ -113,7 +118,7 @@ export type GameEvent =
   | { type: 'petted' | 'animalBought' | 'animalComes' | 'animalStays' | 'animalReturned'; slot: Slot; animal: number; kind: AnimalKind }
   | { type: 'fed'; slot: Slot; animal: number; kind: AnimalKind; favourite: boolean }
   | { type: 'fencePlaced' | 'fencePicked'; slot: Slot; gx: number; gz: number }
-  | { type: 'collected'; slot: Slot; good: GoodId; golden: boolean; x: number; z: number }
+  | { type: 'collected'; slot: Slot; good: ProductId; golden: boolean; x: number; z: number }
   | { type: 'greeted'; slot: Slot; villager: FriendId; hint: Hint }
   | { type: 'waved' | 'hopped' | 'wentToBed'; slot: Slot }
   | { type: 'morning' }
@@ -253,8 +258,16 @@ function sleep(player: Player, bed: NonNullable<Player['bedAt']>): GameEvent[] {
   return [{ type: 'wentToBed', slot: player.slot }];
 }
 
+function hop(player: Player): GameEvent[] {
+  if (player.hopTicks > 0) return [];
+  player.line = null;
+  player.hopTicks = HOP_TICKS;
+  return [{ type: 'hopped', slot: player.slot }];
+}
+
 function act(world: World, player: Player): GameEvent[] {
   const { slot } = player;
+  if (player.sledge) return hop(player);
   const target = findTarget(world, slot);
   if (!target) return [{ type: 'waved', slot }];
   switch (target.kind) {
@@ -316,13 +329,19 @@ function act(world: World, player: Player): GameEvent[] {
       const at = {
         beach: { ...BEACH_ENTRANCE, facing: Math.PI },
         forest: { ...FOREST_ENTRANCE, facing: west },
-        mountains: from === 'cave' ? { x: CAVE_MOUTH.x, z: CAVE_MOUTH.z + 1.8, facing: 0 } : { ...MOUNTAIN_ENTRANCE, facing: Math.PI },
+        mountains: from === 'cave' ? { x: CAVE_MOUTH.x, z: CAVE_MOUTH.z + 1.8, facing: 0 } : from === 'snow' ? { x: CABLE_BASE.x, z: CABLE_BASE.z + 1.6, facing: 0 } : { ...MOUNTAIN_ENTRANCE, facing: Math.PI },
+        snow: { ...SNOW_ENTRANCE, facing: Math.PI },
         cave: { ...CAVE_ENTRANCE, facing: Math.PI },
         village: home,
       }[to];
       Object.assign(player, at, { hopTicks: 0 });
       return [{ type: 'travelled', slot, to }];
     }
+    case 'sledge':
+      startRide(world, player);
+      return [{ type: 'sledging', slot }];
+    case 'wild':
+      return [meetWild(world, player, world.wild.find((a) => a.kind === target.id)!)];
     case 'insect':
       return [swing(world, player, world.insects.find((i) => i.id === target.id)!, helps(world, 'curator', 1))];
     case 'tree': {
@@ -399,10 +418,7 @@ function run(world: World, command: Command): GameEvent[] {
     case 'do':
       return act(world, player);
     case 'hop':
-      if (player.hopTicks > 0) return [];
-      player.line = null;
-      player.hopTicks = HOP_TICKS;
-      return [{ type: 'hopped', slot }];
+      return hop(player);
     case 'cycle':
       cycleHeld(world, player, command.dir);
       return [];
@@ -418,6 +434,7 @@ function run(world: World, command: Command): GameEvent[] {
       if (!buyIdea(world, command.id)) return [];
       if (command.id === 'beachPath') washShells(world);
       openRocks(world);
+      if (command.id === 'cableCar') snowMorning(world);
       if (command.id === 'forestPath') {
         forestMorning(world);
         fillInsects(world);
@@ -502,12 +519,14 @@ function tick(world: World): GameEvent[] {
   moveVillagers(world);
   moveAnimals(world);
   moveInsects(world);
+  moveWild(world);
   const events: GameEvent[] = runOven(world).map((id) => ({ type: 'bakeReady', id }));
   if (!advanceClock(world).morning) return events;
   animalMorning(world);
   washShells(world);
   forestMorning(world);
   rocksMorning(world);
+  snowMorning(world);
   events.push({ type: 'morning' });
   const mixed = flowersMorning(world);
   if (mixed.length > 0) events.push({ type: 'flowersMixed', flowers: mixed.map(({ kind, gx, gz }) => ({ kind, x: gx, z: gz })) });
@@ -538,7 +557,9 @@ export function step(world: World, commands: Command[]): GameEvent[] {
     player.still = player.moving ? 0 : player.still + 1;
     if (player.hopTicks > 0) player.hopTicks--;
     if (player.seat && !seatPlace(world, player.seat)) player.seat = null;
-    events.push(...fish(world, player));
+    events.push(...fish(world, player), ...ride(world, player));
+    glide(world, player);
+    events.push(...pushSnowballs(world, player), ...bathe(world, player));
     const bed = player.bedAt?.id;
     if (player.inBed && bed && !decoById(world, bed)) player.inBed = false;
   }
@@ -547,6 +568,7 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   for (let i = 0; i < steps; i++) events.push(...tick(world));
   for (const { id: good, ...found } of collectGoods(world)) events.push({ type: 'collected', good, ...found });
   for (const found of collectShells(world)) events.push({ type: 'found', ...found });
+  for (const found of collectCrystals(world)) events.push({ type: 'found', ...found });
   for (const forage of collectForage(world)) events.push({ type: 'foraged', ...forage });
   if (asleep) for (const player of world.players) player.inBed = false;
   return events;

@@ -14,8 +14,8 @@ test('a full field in split screen stays within the drawing budget', async ({ pa
     }));
     w.ideas.push('sunflower', 'bigField', 'wideField', 'hugeField', 'strawberry', 'beachPath', 'museum', 'flowerShop', 'bakery', 'school', 'forestPath', 'mountainPath', 'workshop');
     w.arrival = 'done';
-    w.animals = Array.from({ length: 12 }, (_, i) => ({
-      id: i + 1, kind: (['chicken', 'bunny', 'capybara'] as const)[i % 3]!, name: 'Pip', color: i % 3, x: i % 6, z: 5 + Math.floor(i / 6), facing: 0,
+    w.animals = Array.from({ length: 16 }, (_, i) => ({
+      id: i + 1, kind: (['chicken', 'bunny', 'capybara', 'penguin', 'fox'] as const)[i % 5]!, name: 'Pip', color: i % 3, x: i % 6, z: 5 + Math.floor(i / 6), facing: 0,
       goalX: 0, goalZ: 0, waitTicks: 9999, follow: null, petted: false, fed: 0 as const, days: 0,
     }));
     w.fences = Array.from({ length: 150 }, (_, i) => ({ gx: (i % 30) - 15, gz: 16 + Math.floor(i / 30) }));

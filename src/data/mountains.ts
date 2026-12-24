@@ -9,6 +9,9 @@ export const SLOPE = { x0: -289, x1: -263, z0: -12, z1: 10 };
 /** On the side of the village. */
 export const MOUNTAIN_GATE: Point = { x: -276, z: 9.8 };
 export const MOUNTAIN_ENTRANCE: Point = { x: MOUNTAIN_GATE.x, z: MOUNTAIN_GATE.z - 1.8 };
+/** The cable car to the snow leaves here, in front of its station. */
+export const CABLE_STATION: Point = { x: -264.2, z: -3.4 };
+export const CABLE_BASE: Point = { x: CABLE_STATION.x, z: CABLE_STATION.z + 1.2 };
 export const CAVE_MOUTH: Point = { x: -274, z: -11.6 };
 
 const hall = (middle: number, idea: IdeaId) => ({ middle, x0: middle - 9, x1: middle + 9, z0: -7, z1: 6, idea });
@@ -30,7 +33,7 @@ export const BOULDER = { x: -279.5, z: -3, r: 1 };
 export const STONES = [{ x: -8, z: 5, r: 0.7 }, { x: 8, z: 5, r: 0.7 }, { x: 2.6, z: -6.2, r: 0.7 }];
 
 const ores = (inside: boolean): Obstacle[] => ORES.filter((ore) => ore.hall > 0 === inside).map(({ x, z }) => ({ kind: 'circle', x, z, r: 0.65 }));
-export const SLOPE_OBSTACLES: Obstacle[] = [...ores(false), { kind: 'circle', ...BOULDER }, ...PINES.map((pine) => ({ kind: 'circle' as const, ...pine, r: 0.45 }))];
+export const SLOPE_OBSTACLES: Obstacle[] = [...ores(false), { kind: 'circle', ...BOULDER }, { kind: 'box', ...CABLE_STATION, w: 1.8, d: 1.6 }, ...PINES.map((pine) => ({ kind: 'circle' as const, ...pine, r: 0.45 }))];
 export const CAVE_OBSTACLES: Obstacle[] = [
   ...ores(true),
   ...CARTS.map((cart) => ({ kind: 'box' as const, ...cart, w: 1.7, d: 1.1 })),

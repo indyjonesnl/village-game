@@ -1,7 +1,7 @@
 export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'watermelon';
 export type PaidSeed = Exclude<CropId, 'carrot'>;
-export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath' | 'mountainPath' | 'crystalHall' | 'ancientHall' | 'workshop';
+export type IdeaId = 'sunflower' | 'bigCan' | 'strawberry' | 'bigField' | 'wideField' | 'hugeField' | 'seedBag' | 'tomato' | 'pumpkin' | 'watermelon' | 'sprinkler' | 'bakery' | 'leftRoom' | 'rightRoom' | 'beachPath' | 'museum' | 'flowerShop' | 'school' | 'forestPath' | 'mountainPath' | 'crystalHall' | 'ancientHall' | 'workshop' | 'cableCar';
 export type GoodId = 'egg' | 'wool';
 /** Everything that goes in the basket. */
 export type ProductId = CropId | GoodId | BakeId | FindId | BouquetId | ForageId | 'wood' | 'stone';
@@ -10,18 +10,19 @@ export type ForageId = 'mushroom' | 'berries';
 export type FlowerId = 'redFlower' | 'yellowFlower' | 'blueFlower' | 'orangeFlower' | 'purpleFlower' | 'greenFlower' | 'rainbowFlower';
 export type BouquetId = 'bouquet' | 'fineBouquet';
 export type LessonId = 'counting' | 'pairs' | 'next' | 'tune';
-export type FishId = 'goldfish' | 'perch' | 'catfish' | 'mackerel' | 'clownfish' | 'crab' | 'pufferfish' | 'seahorse' | 'swordfish' | 'squid' | 'anglerfish' | 'moonfish';
+export type FishId = 'goldfish' | 'perch' | 'catfish' | 'mackerel' | 'clownfish' | 'crab' | 'pufferfish' | 'seahorse' | 'swordfish' | 'squid' | 'anglerfish' | 'moonfish' | 'arcticChar' | 'snowCrab' | 'icefish' | 'seaAngel';
+export type CrystalId = 'starFlake' | 'fernFlake' | 'needleFlake' | 'rainbowFlake';
 export type ShellId = 'cockle' | 'scallop' | 'spiralShell' | 'starfish' | 'sandDollar' | 'conch';
 export type InsectId = 'caterpillar' | 'grasshopper' | 'bumblebee' | 'dragonfly' | 'moth' | 'firefly' | 'stagBeetle' | 'ladybird' | 'monarch' | 'peacock' | 'mantis' | 'rainbowButterfly';
 export type GemId = 'quartz' | 'amethyst' | 'topaz' | 'emerald' | 'ruby' | 'diamond';
 export type FossilId = 'fern' | 'ammonite' | 'trilobite' | 'dinoTooth';
 /** What the museum collects. */
-export type FindId = FishId | ShellId | InsectId | GemId | FossilId;
+export type FindId = FishId | ShellId | InsectId | GemId | FossilId | CrystalId;
 /** What the smith makes. */
 export type CraftId = 'bigSprinkler' | 'feeder' | 'collectCart' | 'birdhouse' | 'logBench' | 'gemLamp' | 'windmill' | 'well' | 'playhouse';
 export type BakeId = 'bread' | 'cookies' | 'carrotCake' | 'strawberryTart' | 'pizza' | 'pumpkinPie' | 'forestPie';
 export type FriendId = 'shopkeeper' | 'gardener' | 'child' | 'newcomer' | 'baker' | 'curator' | 'florist' | 'teacher' | 'smith';
-export type AnimalKind = 'chicken' | 'bunny' | 'capybara';
+export type AnimalKind = 'chicken' | 'bunny' | 'capybara' | 'penguin' | 'fox';
 export type DecoKind =
   | 'flowerBed' | 'bush' | 'smallTree' | 'steppingStones' | 'bench' | 'picnicTable' | 'swing' | 'lantern' | 'stringLights'
   | 'campfire' | 'fountain' | 'scarecrow' | 'balloonArch' | 'snowman' | 'trough' | 'hutch' | 'gnome' | 'goldenCapybara'
@@ -30,7 +31,7 @@ export type DecoKind =
   | 'chalkboard' | 'globe' | 'schoolBell' | 'schoolBag' | 'dinoStatue'
   | Exclude<CraftId, 'bigSprinkler'>;
 export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'bigSprinkler' | 'fence' | 'rod' | 'net' | 'pickaxe' | 'decoBox';
-export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown';
+export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown' | 'penguinHat';
 
 export interface Crop {
   id: CropId;
@@ -102,6 +103,19 @@ export interface Line {
   misses: number;
 }
 
+/** A ride down the hill. */
+export interface Sledge {
+  course: number;
+  /** The stars gathered on this course. */
+  stars: number[];
+  /** The last tree that was bumped into, or -1, and how long that still slows the ride. */
+  bump: number;
+  slow: number;
+  /** Where the player leans in this step: sideways, and forwards (negative) or back. */
+  leanX: number;
+  leanZ: number;
+}
+
 export interface Player {
   slot: Slot;
   avatarId: string;
@@ -125,6 +139,9 @@ export interface Player {
   /** The last tune played on a piano. */
   tune: number;
   line: Line | null;
+  sledge: Sledge | null;
+  /** Metres per step on the ice. */
+  glide: { x: number; z: number };
   moving: boolean;
   /** Steps since the last one in which this player walked. */
   still: number;
@@ -205,9 +222,9 @@ export interface Animal {
   days: number;
 }
 
-/** An egg or some wool, waiting on the grass. */
+/** An egg, some wool or a present from an animal, waiting on the grass. */
 export interface Good {
-  id: GoodId;
+  id: ProductId;
   golden: boolean;
   x: number;
   z: number;
@@ -219,6 +236,40 @@ export interface Shell {
   golden: boolean;
   x: number;
   z: number;
+}
+
+/** A snow crystal in the valley. */
+export interface Crystal {
+  id: CrystalId;
+  golden: boolean;
+  x: number;
+  z: number;
+}
+
+/** An animal of the snow that does not live in the village (yet). */
+export interface Wild {
+  kind: 'penguin' | 'fox';
+  x: number;
+  z: number;
+  facing: number;
+  goalX: number;
+  goalZ: number;
+  waitTicks: number;
+  /** On how many days it was fed, and whether today is one of them. */
+  trust: number;
+  fed: boolean;
+}
+
+export interface Snowball {
+  x: number;
+  z: number;
+  r: number;
+}
+
+/** Up to three balls, by size as they came. With three it wears a hat. */
+export interface Snowman {
+  balls: number[];
+  hat: Avatar['hat'];
 }
 
 /** An insect that sits somewhere (when it is where it wants to be) or flies there. */
@@ -323,4 +374,10 @@ export interface World {
   /** Picked, for bouquets or to sell. */
   picked: Record<FlowerId, number>;
   school: School;
+  crystals: Crystal[];
+  wild: Wild[];
+  snowballs: Snowball[];
+  snowmen: Snowman[];
+  /** The last day on which a snowman gave a crystal. */
+  snowmanDay: number;
 }

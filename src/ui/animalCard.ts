@@ -4,10 +4,13 @@ import { TEXT } from '../data/en';
 import { animalById, canFeed } from '../sim/animals';
 import { helps } from '../sim/friends';
 import type { Command } from '../sim/step';
-import type { CropId, Slot, World } from '../sim/types';
+import type { Animal, ProductId, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
 import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+
+/** An animal with many favourites is offered the cheapest few. */
+const MOST = 3;
 
 /** One animal: feed it, take it along, or find it another name. */
 export class AnimalCard implements Screen {
@@ -15,7 +18,7 @@ export class AnimalCard implements Screen {
   private readonly grid = new MenuGrid([], 4);
   private readonly name = el('span', 'number');
   private readonly hearts = el('span', 'hearts');
-  private readonly offered = new Set<CropId>();
+  private readonly offered = new Set<ProductId>();
   private shown = '';
   private sure = false;
   private leaving = false;
@@ -37,15 +40,16 @@ export class AnimalCard implements Screen {
     const world = this.world();
     const animal = animalById(world, this.id);
     if (!animal) return;
-    for (const crop of CROP_IDS) if (this.edible(crop)) this.offered.add(crop);
+    const menu = this.menu(animal);
+    for (const food of menu) if (this.edible(food)) this.offered.add(food);
     // Food that runs out stays in its place: otherwise the selection would slide on to another button.
-    const food = CROP_IDS.filter((crop) => this.offered.has(crop));
+    const food = menu.filter((crop) => this.offered.has(crop));
     const state = JSON.stringify([animal.name, animal.petted, animal.fed, this.canPaint(), food.map((crop) => world.basket[crop].normal), this.sure]);
     if (state === this.shown) return;
     this.shown = state;
     setText(this.name, animal.name);
     this.hearts.replaceChildren(...Array.from({ length: Number(animal.petted) + animal.fed }, () => picture(icon('heart'))));
-    const { favourite } = ANIMALS[animal.kind];
+    const { favourites } = ANIMALS[animal.kind];
     this.grid.setItems([
       { id: 'come', icon: 'come', label: TEXT.come, enabled: true },
       ...food.map((crop): MenuItem => ({
@@ -53,7 +57,7 @@ export class AnimalCard implements Screen {
         icon: crop,
         label: TEXT[crop],
         enabled: this.edible(crop),
-        extra: el('div', 'facts', el('span', 'stock', String(world.basket[crop].normal)), crop === favourite ? picture(icon('heart'), 'icon gives') : null),
+        extra: el('div', 'facts', el('span', 'stock', String(world.basket[crop].normal)), favourites.includes(crop) ? picture(icon('heart'), 'icon gives') : null),
       })),
       { id: 'name', icon: 'dice', label: TEXT.otherName, enabled: true },
       ...(this.canPaint() ? [{ id: 'color', icon: 'rainbow' as const, label: TEXT.otherColor, enabled: true }] : []),
@@ -66,7 +70,15 @@ export class AnimalCard implements Screen {
     return helps(this.world(), 'newcomer', 1);
   }
 
-  private edible(crop: CropId): boolean {
+  private menu({ kind }: Animal): ProductId[] {
+    const { basket } = this.world();
+    const extra = ANIMALS[kind].favourites.filter((id) => !(CROP_IDS as ProductId[]).includes(id));
+    const stocked = extra.filter((id) => basket[id].normal > 0 && !this.offered.has(id));
+    const room = Math.max(0, MOST - extra.filter((id) => this.offered.has(id)).length);
+    return [...extra.filter((id) => this.offered.has(id)), ...stocked.slice(0, room), ...CROP_IDS];
+  }
+
+  private edible(crop: ProductId): boolean {
     const animal = animalById(this.world(), this.id);
     return !!animal && canFeed(this.world(), animal, crop);
   }
@@ -86,8 +98,8 @@ export class AnimalCard implements Screen {
       this.send({ type: 'rename', slot, animal, name: names[Math.floor(Math.random() * names.length)]! });
       return;
     } else if (id !== 'back') {
-      if (!this.edible(id as CropId)) return animate(this.grid.button(id)!, 'wobble');
-      this.send({ type: 'feed', slot, animal, crop: id as CropId });
+      if (!this.edible(id as ProductId)) return animate(this.grid.button(id)!, 'wobble');
+      this.send({ type: 'feed', slot, animal, crop: id as ProductId });
     }
     this.leaving = true;
   }

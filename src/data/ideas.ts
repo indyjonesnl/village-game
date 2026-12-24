@@ -33,6 +33,7 @@ export const IDEAS: Idea[] = [
   { id: 'workshop', needs: 'mountainPath', deed: 'materials', count: 10, coins: 300 },
   { id: 'crystalHall', needs: 'mountainPath', deed: 'materials', count: 25, coins: 400 },
   { id: 'ancientHall', needs: 'crystalHall', deed: 'materials', count: 50, coins: 600 },
+  { id: 'cableCar', needs: 'mountainPath', deed: 'materials', count: 30, coins: 500 },
 ];
 
 export const SPRINKLER_PRICE = 40;

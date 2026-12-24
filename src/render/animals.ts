@@ -3,7 +3,8 @@ import { ANIMAL_KINDS, MAX_ANIMALS, MAX_FENCES, MAX_GOODS, RAINBOW } from '../da
 import { canFence, cellAhead, fenceAt } from '../sim/fences';
 import type { GameEvent } from '../sim/step';
 import { findTarget } from '../sim/targeting';
-import type { AnimalKind, GoodId, World } from '../sim/types';
+import { inSpring } from '../sim/snow';
+import type { Animal, AnimalKind, GoodId, World } from '../sim/types';
 import { instanced } from './crops';
 import { ball, block, cone, paint, pill, ring, Shaper, tube } from './shaper';
 
@@ -12,6 +13,8 @@ const TINTS: Record<AnimalKind, string[]> = {
   chicken: ['#ffffff', '#ffd79a', '#d99a6c'],
   bunny: ['#ffffff', '#e3c4a4', '#b9b3c4'],
   capybara: ['#ffffff', '#ffe0b8', '#dcb7a0'],
+  penguin: ['#ffffff', '#c9e2ff', '#ffe2d0'],
+  fox: ['#ffffff', '#ffd9b0', '#c9d3e6'],
 };
 const FOLLOW = 14;
 const JUMP_DISTANCE = 3;
@@ -74,7 +77,47 @@ const MODELS: Record<AnimalKind, () => THREE.BufferGeometry> = {
     s.add('a', ball(0.045, 6), '#5aa845', { at: [0.03, 1.2, 0.47], size: [1.4, 0.4, 0.8] });
     return s.geometry('a');
   },
+  penguin() {
+    const s = new Shaper<'a'>();
+    s.add('a', ball(0.27), '#34425a', { at: [0, 0.4, 0], size: [0.95, 1.3, 0.9] });
+    s.add('a', ball(0.23), '#ffffff', { at: [0, 0.36, 0.075], size: [0.88, 1.3, 0.85] });
+    s.add('a', ball(0.19), '#34425a', { at: [0, 0.78, 0.02] });
+    for (const side of [-1, 1]) {
+      s.add('a', ball(0.09, 10), '#ffffff', { at: [side * 0.075, 0.79, 0.125], size: [1, 1.15, 0.8] });
+      s.add('a', ball(0.16, 10), '#2a364c', { at: [side * 0.27, 0.43, 0], turn: [0, 0, side * 0.35], size: [0.3, 1.25, 0.75] });
+      s.add('a', ball(0.1, 8), '#f58220', { at: [side * 0.11, 0.035, 0.1], size: [0.9, 0.4, 1.4] });
+    }
+    s.add('a', cone(0.05, 0.14, 8), '#f58220', { at: [0, 0.74, 0.25], turn: [Math.PI / 2, 0, 0] });
+    eyes(s, 0.075, 0.81, 0.195, 0.028);
+    return s.geometry('a');
+  },
+  fox() {
+    const s = new Shaper<'a'>();
+    s.add('a', pill(0.19, 0.32), '#eef4fa', { at: [0, 0.38, -0.05], turn: [Math.PI / 2, 0, 0] });
+    s.add('a', ball(0.2), '#eef4fa', { at: [0, 0.6, 0.32], size: [1.05, 0.95, 0.95] });
+    s.add('a', cone(0.11, 0.24, 10), '#ffffff', { at: [0, 0.55, 0.53], turn: [Math.PI / 2, 0, 0] });
+    s.add('a', ball(0.035, 8), '#2f2622', { at: [0, 0.56, 0.655] });
+    for (const side of [-1, 1]) {
+      s.add('a', cone(0.085, 0.2, 8), '#dfe8f2', { at: [side * 0.12, 0.81, 0.28], turn: [0, 0, -side * 0.2] });
+      s.add('a', cone(0.05, 0.13, 8), '#ffc4d0', { at: [side * 0.12, 0.8, 0.325], turn: [0, 0, -side * 0.2] });
+      for (const z of [-0.24, 0.16]) s.add('a', tube(0.055, 0.05, 0.26, 8), '#dfe8f2', { at: [side * 0.11, 0.13, z] });
+    }
+    s.add('a', ball(0.17), '#ffffff', { at: [0, 0.46, -0.5], turn: [0.5, 0, 0], size: [0.85, 0.85, 1.7] });
+    eyes(s, 0.085, 0.64, 0.485, 0.028);
+    return s.geometry('a');
+  },
 };
+
+/** Whatever else an animal brings is wrapped up. */
+const parcel = () =>
+  new Shaper<'g'>()
+    .add('g', block(0.3, 0.22, 0.24), '#8fdcf5', { at: [0, 0.14, 0] })
+    .add('g', block(0.31, 0.23, 0.06), '#ff6b8b', { at: [0, 0.14, 0] })
+    .add('g', ball(0.06, 8), '#ff6b8b', { at: [-0.06, 0.29, 0], size: [1.3, 0.7, 0.8] })
+    .add('g', ball(0.06, 8), '#ff6b8b', { at: [0.06, 0.29, 0], size: [1.3, 0.7, 0.8] })
+    .geometry('g');
+/** Those in the snow are drawn like the others, with numbers that no tame animal has. */
+const WILD_NUMBERS = { penguin: -1, fox: -2 };
 
 const GOOD_MODELS: Record<GoodId, () => THREE.BufferGeometry> = {
   egg: () => new Shaper<'g'>().add('g', ball(0.13, 12), '#fff6e4', { at: [0, 0.16, 0], size: [1, 1.3, 1] }).geometry('g'),
@@ -100,6 +143,7 @@ export class AnimalView {
   readonly group = new THREE.Group();
   private readonly animals = new Map<AnimalKind, THREE.InstancedMesh>();
   private readonly goods = new Map<GoodId, THREE.InstancedMesh>();
+  private readonly parcels = instanced(parcel(), paint, MAX_GOODS);
   private readonly posts: THREE.InstancedMesh;
   private readonly rails: THREE.InstancedMesh;
   /** Where the next piece would go. */
@@ -111,7 +155,7 @@ export class AnimalView {
   private fenceCount = -1;
 
   constructor() {
-    for (const kind of ANIMAL_KINDS) this.animals.set(kind, instanced(MODELS[kind](), paint, MAX_ANIMALS));
+    for (const kind of ANIMAL_KINDS) this.animals.set(kind, instanced(MODELS[kind](), paint, MAX_ANIMALS + 1));
     for (const id of ['egg', 'wool'] as const) this.goods.set(id, instanced(GOOD_MODELS[id](), paint, MAX_GOODS));
     const post = () => new Shaper<'p'>().add('p', block(0.15, 0.62, 0.15), '#dba768', { at: [0, 0.31, 0] }).add('p', cone(0.11, 0.13, 4), '#c98a4b', { at: [0, 0.68, 0], turn: [0, Math.PI / 4, 0] });
     this.posts = instanced(post().geometry('p'), paint, MAX_FENCES);
@@ -122,12 +166,13 @@ export class AnimalView {
     for (const y of [0.24, 0.48]) ghost.add('p', block(0.7, 0.09, 0.06), '#c98a4b', { at: [0, y, 0] });
     this.ghosts = instanced(ghost.geometry('p'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }), 2);
     this.ghosts.castShadow = false;
-    this.group.add(...this.animals.values(), ...this.goods.values(), this.posts, this.rails, this.ghosts);
+    this.group.add(...this.animals.values(), ...this.goods.values(), this.parcels, this.posts, this.rails, this.ghosts);
   }
 
   onEvent(event: GameEvent): void {
-    if (event.type !== 'petted' && event.type !== 'fed' && event.type !== 'animalComes') return;
-    const animal = this.shown.get(event.animal);
+    const { type } = event;
+    const id = type === 'wildFed' || type === 'wildPetted' ? WILD_NUMBERS[event.kind] : type === 'petted' || type === 'fed' || type === 'animalComes' || type === 'bathed' ? event.animal : null;
+    const animal = id === null ? undefined : this.shown.get(id);
     if (animal) animal.happy = HAPPY_SECONDS;
   }
 
@@ -149,13 +194,14 @@ export class AnimalView {
 
   update(world: World, time: number, seconds: number): void {
     this.updateAnimals(world, time, seconds);
-    for (const mesh of this.goods.values()) mesh.count = 0;
+    const piles = [...this.goods.values(), this.parcels];
+    for (const mesh of piles) mesh.count = 0;
     world.goods.forEach((good, i) => {
-      const mesh = this.goods.get(good.id)!;
+      const mesh = this.goods.get(good.id as GoodId) ?? this.parcels;
       mesh.setColorAt(mesh.count, good.golden ? GOLD : WHITE);
       this.put(mesh, good.x, Math.abs(Math.sin(time * 2.5 + i)) * 0.07, good.z, [0, time * 0.8 + i, 0]);
     });
-    this.finish(this.goods.values());
+    this.finish(piles);
     this.updateFences(world);
     this.ghosts.count = 0;
     for (const player of world.players) {
@@ -173,8 +219,9 @@ export class AnimalView {
 
   private updateAnimals(world: World, time: number, seconds: number): void {
     for (const mesh of this.animals.values()) mesh.count = 0;
-    for (const id of this.shown.keys()) if (!world.animals.some((a) => a.id === id)) this.shown.delete(id);
-    for (const a of world.animals) {
+    const all: Pick<Animal, 'id' | 'kind' | 'color' | 'x' | 'z' | 'facing'>[] = [...world.animals, ...world.wild.map((a) => ({ ...a, id: WILD_NUMBERS[a.kind], color: 0 }))];
+    for (const id of this.shown.keys()) if (!all.some((a) => a.id === id)) this.shown.delete(id);
+    for (const a of all) {
       let s = this.shown.get(a.id);
       if (!s || Math.hypot(a.x - s.x, a.z - s.z) > JUMP_DISTANCE) {
         s = { x: a.x, z: a.z, y: 0, facing: a.facing, happy: s?.happy ?? 0 };
@@ -194,11 +241,12 @@ export class AnimalView {
       const own = time + a.id * 1.7;
       let [lift, nod, sway] = [0, 0, 0];
       if (gap > 0.012) {
-        lift = Math.abs(Math.sin(own * (a.kind === 'bunny' ? 8 : 11))) * { chicken: 0.04, bunny: 0.24, capybara: 0.03 }[a.kind];
-        sway = a.kind === 'bunny' ? 0 : Math.sin(own * 11) * (a.kind === 'chicken' ? 0.14 : 0.04);
+        lift = Math.abs(Math.sin(own * (a.kind === 'bunny' ? 8 : 11))) * { chicken: 0.04, bunny: 0.24, capybara: 0.03, penguin: 0.03, fox: 0.08 }[a.kind];
+        sway = a.kind === 'bunny' ? 0 : Math.sin(own * 11) * ({ chicken: 0.14, penguin: 0.2, capybara: 0.04, fox: 0.03 }[a.kind]);
       } else if (a.kind === 'chicken') nod = Math.max(0, Math.sin(own * 0.9) - 0.75) * (2 + Math.sin(own * 14));
       else if (a.kind === 'bunny') nod = Math.sin(own * 1.3) * 0.05;
       if (s.happy > 0) lift += Math.abs(Math.sin((s.happy / HAPPY_SECONDS) * Math.PI * 2)) * (a.kind === 'capybara' ? 0.15 : 0.35);
+      if (inSpring(s.x, s.z)) lift -= a.kind === 'capybara' ? 0.3 : 0.18;
       const breathe = 1 + Math.sin(own * 2.2) * 0.015;
       this.put(mesh, s.x, s.y + lift, s.z, [nod, s.facing, sway], [1, breathe, 1]);
     }

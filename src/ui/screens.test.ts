@@ -276,7 +276,7 @@ function museum() {
 
 test('museum: silhouettes for what is missing, and new finds can be given once', () => {
   const { world, screen } = museum();
-  expect(buttons(screen.el), 'fish and shells, three pages and back').toHaveLength(18 + 3 + 1);
+  expect(buttons(screen.el), 'fish and shells, four pages and back').toHaveLength(18 + 4 + 1);
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(15);
   expect(chosen(screen), 'starts at something to give').toBe('goldfish');
   expect(choose(screen, 'squid')).toBe('stay');
@@ -291,7 +291,7 @@ test('museum: silhouettes for what is missing, and new finds can be given once',
 test('museum: insects have a page of their own, and the album opens where something can be given', () => {
   const { world, screen } = museum();
   expect(choose(screen, 'page1')).toBe('stay');
-  expect(buttons(screen.el)).toHaveLength(12 + 3 + 1);
+  expect(buttons(screen.el)).toHaveLength(12 + 4 + 1);
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(12);
   expect(chosen(screen), 'the selection stays on the page button').toBe('page1');
   expect(choose(screen, 'page0')).toBe('stay');
@@ -299,15 +299,19 @@ test('museum: insects have a page of their own, and the album opens where someth
   Object.assign(world, { found: ['crab', 'moth'], given: ['crab'] });
   const again = new MuseumScreen(() => world, (c) => void step(world, [c]), 0);
   expect(chosen(again)).toBe('moth');
-  expect(FIND_IDS).toHaveLength(40);
+  expect(FIND_IDS).toHaveLength(48);
 });
 
 test('museum: gems and fossils have the third page, and the page keys go round both ways', () => {
   const { screen } = museum();
   expect(choose(screen, 'page2')).toBe('stay');
-  expect(buttons(screen.el)).toHaveLength(10 + 3 + 1);
+  expect(buttons(screen.el)).toHaveLength(10 + 4 + 1);
+  screen.handle(input({ press: 'next' }));
+  expect(screen.el.querySelector('[data-id=starFlake]')).not.toBeNull();
+  expect(buttons(screen.el)).toHaveLength(8 + 4 + 1);
   screen.handle(input({ press: 'next' }));
   expect(screen.el.querySelector('[data-id=crab]')).not.toBeNull();
+  screen.handle(input({ press: 'prev' }));
   screen.handle(input({ press: 'prev' }));
   expect(screen.el.querySelector('[data-id=ruby]')).not.toBeNull();
 });
@@ -1028,4 +1032,22 @@ test('every picture button also has words', () => {
   const words = new Set<string>(Object.values(TEXT));
   for (const screen of screens)
     for (const button of buttons(screen.el)) expect(words, button.dataset.id).toContain(button.getAttribute('aria-label'));
+});
+
+test('animal store: animals from the snow are not for sale', () => {
+  const { screen } = store();
+  expect(screen.el.querySelector('[data-id=penguin], [data-id=fox]')).toBeNull();
+});
+
+test('animal card: a penguin is offered the fish in the basket, at most three kinds, and can eat them', () => {
+  const { world } = card();
+  Object.assign(world.animals[0]!, { kind: 'penguin' });
+  for (const id of ['perch', 'goldfish', 'arcticChar', 'icefish'] as const) world.basket[id].normal = 1;
+  const screen = new AnimalCard(() => world, (c) => step(world, [c]), 0, 1, () => 'Space');
+  const fish = () => buttons(screen.el).map((b) => b.dataset.id!).filter((id) => ['perch', 'goldfish', 'arcticChar', 'icefish'].includes(id));
+  expect(fish()).toHaveLength(3);
+  const food = fish()[0] as 'perch';
+  choose(screen, food);
+  expect(world.basket[food].normal).toBe(0);
+  expect(world.animals[0]!.fed).toBeTruthy();
 });

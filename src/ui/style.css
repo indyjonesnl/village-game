@@ -183,12 +183,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 
 .bar { width: 72px; height: 11px; border-radius: 6px; background: #d9c9a8; overflow: hidden; }
 .bar .fill { height: 100%; width: 0; background: var(--leaf); }
-.ideas .grid { gap: 8px; grid-template-columns: repeat(12, 1fr); position: relative; padding: 8px; border-radius: 30px; background: linear-gradient(#cdeec0 72%, #d8b98a 72%); }
-.ideas { gap: 8px; padding: 12px 14px; }
+.ideas .grid { gap: 7px 4px; grid-template-columns: repeat(14, 1fr); position: relative; padding: 8px; border-radius: 30px; background: linear-gradient(#cdeec0 72%, #d8b98a 72%); }
+.ideas { gap: 8px; padding: 12px 10px; }
 .ideas .heading > .icon { width: 46px; height: 46px; }
-.ideas .item { box-sizing: border-box; min-width: 0; width: 90px; padding: 5px 2px; gap: 3px; border-radius: 26px; }
+.ideas .item { box-sizing: border-box; min-width: 0; width: 75px; padding: 5px 1px; gap: 3px; border-radius: 26px; }
 .ideas .item > .icon { width: min(50px, 7vh); height: min(50px, 7vh); }
-.ideas .item .label { max-width: 84px; font-size: 12px; }
+.ideas .item .label { max-width: 73px; font-size: 12px; }
 .ideas .item .cap { font-size: 13px; padding: 2px 5px; }
 .item[data-status='owned'] { background: #d5f2c5; }
 .item[data-status='owned'] .bar { visibility: hidden; }
@@ -238,3 +238,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 @keyframes wobble { 20%, 60% { translate: -7px; } 40%, 80% { translate: 7px; } }
 @keyframes bob { 50% { translate: 0 -7px; } }
 @keyframes arrive { from { scale: 0.85; opacity: 0; } }
+
+.hand .ride, .sledging .hand > :not(.ride) { display: none; }
+.sledging .hand .ride { display: flex; }

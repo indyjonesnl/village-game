@@ -202,7 +202,7 @@ test('the pond has its own fish, and some fish only come by day or by night', ()
   expect([...catches('pond', 12 * HOUR)].sort()).toEqual(kinds('pond').sort());
   expect([...catches('sea', 12 * HOUR)].sort()).toEqual([...kinds('sea'), ...kinds('sea', 'day')].sort());
   expect([...catches('sea', 23 * HOUR)].sort()).toEqual([...kinds('sea'), ...kinds('sea', 'night')].sort());
-  expect([FISH_IDS.length, SHELL_IDS.length, kinds('pond').length, kinds('sea', 'day').length, kinds('sea', 'night').length]).toEqual([12, 6, 3, 3, 3]);
+  expect([FISH_IDS.length, SHELL_IDS.length, kinds('pond').length, kinds('sea', 'day').length, kinds('sea', 'night').length]).toEqual([16, 6, 3, 3, 3]);
 });
 
 test('pressing in time gives golden fish more often than waiting for the hook', () => {
@@ -239,7 +239,7 @@ test('six finds and 400 coins: the curator moves in and the museum opens', () =>
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'museum' });
 });
 
-test('one of each kind goes to the museum, with presents on the way to all forty', () => {
+test('one of each kind goes to the museum, with presents on the way to all of them', () => {
   const { w } = village();
   const give = (id: (typeof FIND_IDS)[number]) => step(w, [{ type: 'donate', slot: 0, id }]);
   w.found = [...FIND_IDS];
@@ -249,12 +249,12 @@ test('one of each kind goes to the museum, with presents on the way to all forty
   expect(give('conch'), 'not found yet').toEqual([]);
   w.found = [...FIND_IDS];
   const events = FIND_IDS.flatMap((id) => [...give(id), ...give(id)]);
-  expect(events.filter((e) => e.type === 'donated')).toHaveLength(40);
+  expect(events.filter((e) => e.type === 'donated')).toHaveLength(FIND_IDS.length);
   expect(events.filter((e) => e.type === 'gift' || e.type === 'giftPiece')).toEqual([
-    { type: 'gift', hat: 'sailorHat' }, { type: 'giftPiece', kind: 'sandcastle' }, { type: 'gift', hat: 'fishHat' }, { type: 'giftPiece', kind: 'goldenFish' }, { type: 'gift', hat: 'ladybirdHat' }, { type: 'giftPiece', kind: 'dinoStatue' }, { type: 'gift', hat: 'gemCrown' },
+    { type: 'gift', hat: 'sailorHat' }, { type: 'giftPiece', kind: 'sandcastle' }, { type: 'gift', hat: 'fishHat' }, { type: 'giftPiece', kind: 'goldenFish' }, { type: 'gift', hat: 'ladybirdHat' }, { type: 'giftPiece', kind: 'dinoStatue' }, { type: 'gift', hat: 'gemCrown' }, { type: 'gift', hat: 'penguinHat' },
   ]);
-  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24, 32, 40]);
-  expect([w.given.length, w.decoBox.sandcastle, w.decoBox.goldenFish]).toEqual([40, 1, 1]);
+  expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24, 32, 40, 48]);
+  expect([w.given.length, w.decoBox.sandcastle, w.decoBox.goldenFish]).toEqual([FIND_IDS.length, 1, 1]);
 });
 
 test('the curator brings a shell in the morning', () => {
