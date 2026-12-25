@@ -8,6 +8,7 @@ import { regionOf } from '../sim/regions';
 import { STOOL } from './interiors';
 import { festivalOf } from '../sim/seasons';
 import { inSpring } from '../sim/snow';
+import { STOP_DISTANCE } from '../sim/villagers';
 import { STEPS_PER_SECOND } from '../sim/time';
 import { decoById, seatPlace } from '../sim/decorations';
 import type { Avatar, DecoKind, Player, Villager, World } from '../sim/types';
@@ -57,7 +58,7 @@ export class People {
       case 'played': case 'hugged': case 'restyled': return player(event.slot, 'cheer', 0.9);
       case 'switched': return player(event.slot, 'plant', 0.45);
       case 'cartCame': return player(event.slot, 'wave', 1.1);
-      case 'baking': case 'bakeTaken': case 'crafted': return player(event.slot, 'cheer', 0.9);
+      case 'baking': case 'bakeTaken': case 'crafted': case 'ate': return player(event.slot, 'cheer', 0.9);
       case 'netMissed': case 'knocked': case 'mined': return player(event.slot, 'swing', 0.5);
       case 'found':
         if (event.id in INSECTS && !event.first && !event.golden) return player(event.slot, 'swing', 0.5);
@@ -110,8 +111,14 @@ export class People {
       const person = this.person(key, party ? { ...usual, hat: 'partyHat' } : usual, villager);
       const moving = Math.hypot(villager.x - person.x, villager.z - person.z) > 0.02;
       const { visit } = villager;
-      const atDesk = visit?.as === 'pupil' && villager.x === visit.x && villager.z === visit.z;
+      const atDesk = (visit?.as === 'pupil' || (visit?.as === 'guest' && visit.place === 'bakery')) && villager.x === visit.x && villager.z === visit.z;
       this.place(person, villager, seconds, moving, null, atDesk ? { kind: 'chair', height: STOOL } : this.seat(world, villager));
+      if (visit?.place === 'workshop' && visit.as === 'host') {
+        // The smith hammers away until a child comes close.
+        person.model.showTool('hammer');
+        const working = villager.x === visit.x && villager.z === visit.z && !world.players.some((p) => Math.hypot(p.x - villager.x, p.z - villager.z) < STOP_DISTANCE);
+        if (working && !person.action) person.action = { pose: 'swing', age: 0, length: 0.8 };
+      }
       if (villager.id === 'child') person.model.root.scale.setScalar(0.82);
     }
     for (const [key, person] of this.people)

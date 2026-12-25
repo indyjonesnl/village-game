@@ -1,3 +1,4 @@
+import { COUNTERS } from '../data/interiors';
 import { expect, test } from 'vitest';
 import { PLACES, tileCenter } from '../data/layout';
 import { heldChoices } from './players';
@@ -142,7 +143,7 @@ test('crate, shop, tree and wardrobe open menus, open ground gets a wave', () =>
   expect(step(w, [{ type: 'sell', slot: 0, crop: 'all' }])).toContainEqual({ type: 'sold', slot: 0, coins: 5 });
   expect(step(w, [{ type: 'sell', slot: 0, crop: 'all' }])).toEqual([]);
   expect(doAt(PLACES.crate)).toContainEqual({ type: 'waved', slot: 0 });
-  expect(doAt(PLACES.shop)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'shop' });
+  expect(doAt(COUNTERS.shop)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'shop' });
   expect(doAt(PLACES.ideaTree)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'ideas' });
   expect(doAt(PLACES.wardrobe)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'wardrobe' });
   expect(doAt({ x: 0, z: 13 })).toContainEqual({ type: 'waved', slot: 0 });
@@ -153,8 +154,8 @@ test('big things can be used from a comfortable distance and along their whole f
   const p = w.players[0]!;
   Object.assign(p, { x: PLACES.ideaTree.x, z: PLACES.ideaTree.z + 2.3, facing: Math.PI });
   expect(findTarget(w, 0)).toEqual({ kind: 'ideaTree' });
-  for (const side of [-2.6, 2.6]) {
-    Object.assign(p, { x: PLACES.shop.x + side, z: PLACES.shop.z + 1, facing: Math.PI });
+  for (const side of [-1.5, 1.5]) {
+    Object.assign(p, { x: COUNTERS.shop.x + side, z: COUNTERS.shop.z + 0.9, facing: Math.PI });
     expect(findTarget(w, 0)).toEqual({ kind: 'shop' });
   }
 });

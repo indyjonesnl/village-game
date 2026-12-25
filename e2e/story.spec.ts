@@ -53,6 +53,9 @@ test('two players, from an empty village to the new neighbour', async ({ page })
   await press(page, 'Space');
   await put(page, 0, 6, -4.6, NORTH);
   await press(page, 'e');
+  await expect.poll(async () => (await world(page)).players[0]!.x).toBeGreaterThan(200);
+  await put(page, 0, 253.2, -0.3, NORTH);
+  await press(page, 'e');
   await page.locator('.shop [data-id=sprinkler]').click();
   await expect.poll(async () => (await world(page)).coins).toBe(400 - 40 - 120 - 40);
   await press(page, 'Space');

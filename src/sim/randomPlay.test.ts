@@ -1,3 +1,4 @@
+import { BAKE_TABLES, COUNTERS } from '../data/interiors';
 import { expect, test } from 'vitest';
 import { LOG_TREES } from '../data/forest';
 import { ORES } from '../data/mountains';
@@ -38,6 +39,8 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
       for (const slot of [0, 1] as Slot[]) {
         const roll = nextRandom(dice);
         if (roll < 0.002) Object.assign(w.players[slot]!, pick([PLACES.crate, PLACES.shop, tileCenter(pick(w.tiles))]), { z: w.players[slot]!.z });
+        // And now and then to a counter, or to a table to eat something.
+        if (roll > 0.998) Object.assign(w.players[slot]!, pick([COUNTERS.shop, COUNTERS.bakery, BAKE_TABLES[0]!, PLACES.shop].map(({ x, z }) => ({ x, z: z + 0.9 }))));
         if (roll < 0.03) heading[slot] = nextRandom(dice) * 7;
         if (roll < 0.01) Object.assign(w.players[slot]!, tileCenter(pick(w.tiles)));
         if (roll < 0.5) commands.push({ type: 'move', slot, x: Math.sin(heading[slot]!), z: Math.cos(heading[slot]!) });
@@ -46,6 +49,7 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
         else if (roll < 0.94) commands.push({ type: 'buy', slot, item: pick(['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'] as const) });
         else if (roll < 0.945) commands.push({ type: 'sellBack', slot, item: pick(['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'] as const) });
         else if (roll < 0.948) commands.push({ type: 'sell', slot, crop: pick([...CROP_IDS, 'all'] as const) });
+        else if (roll < 0.949) commands.push({ type: 'treat', slot, id: pick(['bread', 'pizza'] as const) });
         else if (roll < 0.95) commands.push({ type: 'buyIdea', slot, id: pick(IDEAS).id });
         else commands.push({ type: 'hop', slot });
       }

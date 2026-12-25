@@ -8,6 +8,7 @@ import { FRUIT, FRUIT_IDS, SEA } from '../data/island';
 import { SPRINKLER_PRICE } from '../data/ideas';
 import { CRYSTALS } from '../data/snow';
 import { STONE_PRICE } from '../data/mountains';
+import { nextRandom } from './rng';
 import { hasBeen } from './seasons';
 import type { BakeId, BouquetId, CropId, CrystalId, FishId, ForageId, FossilId, FruitId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, SeaId, ShellId, World } from './types';
 
@@ -61,6 +62,25 @@ function addStock(world: World, item: ShopItem, amount: number): void {
   else world.seeds[item] += amount;
 }
 
+const PAID_SEEDS = CROP_IDS.filter((id): id is PaidSeed => id !== 'carrot');
+export const isSeed = (item: unknown): item is PaidSeed => PAID_SEEDS.some((id) => id === item);
+const halfPrice = (id: PaidSeed): number => Math.ceil(CROPS[id].seedPrice / 2);
+/** What it costs today. */
+export const priceNow = (world: World, item: ShopItem): number => (isSeed(item) && world.bargain.item === item ? halfPrice(item) : priceOf(item));
+
+/** Seeds that were planted or given away can no longer be brought back cheaply. */
+const cheapSeeds = (world: World, id: PaidSeed): number => Math.min(world.bargain.cheap[id] ?? 0, world.seeds[id]);
+/** Dear ones go back first; what was bought at half price gives half back. */
+export const refundOf = (world: World, item: ShopItem): number => (isSeed(item) && world.seeds[item] > 0 && cheapSeeds(world, item) === world.seeds[item] ? halfPrice(item) : priceOf(item));
+
+/** Another kind of seed every morning, when there is a choice. */
+export function newBargain(world: World): void {
+  const kinds = shopItems(world).filter(isSeed);
+  const others = kinds.filter((id) => id !== world.bargain.item);
+  const choice = others.length > 0 ? others : kinds;
+  world.bargain.item = choice[Math.floor(nextRandom(world) * choice.length)] ?? null;
+}
+
 export const shopItems = (world: World): ShopItem[] => SHOP_ORDER.filter((item) => unlocked(world, item));
 
 /** Whether there are coins and room for one more fence. */
@@ -70,16 +90,18 @@ const onSale = (world: World, item: ShopItem): boolean =>
   item === 'fence' ? storeOpen(world) && world.fencePieces + world.fences.length < MAX_FENCES : shopItems(world).includes(item);
 
 export function buy(world: World, item: ShopItem): boolean {
-  if (!onSale(world, item) || world.coins < priceOf(item)) return false;
-  world.coins -= priceOf(item);
+  if (!onSale(world, item) || world.coins < priceNow(world, item)) return false;
+  world.coins -= priceNow(world, item);
+  if (isSeed(item)) world.bargain.cheap[item] = cheapSeeds(world, item) + (world.bargain.item === item ? 1 : 0);
   addStock(world, item, 1);
   return true;
 }
 
 export function sellBack(world: World, item: ShopItem): boolean {
   if (stockOf(world, item) < 1) return false;
+  world.coins += refundOf(world, item);
   addStock(world, item, -1);
-  world.coins += priceOf(item);
+  if (isSeed(item)) world.bargain.cheap[item] = cheapSeeds(world, item);
   return true;
 }
 

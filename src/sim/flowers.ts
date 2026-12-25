@@ -153,3 +153,6 @@ export function tieBouquet(world: World, id: BouquetId): boolean {
   world.basket[id].normal++;
   return true;
 }
+
+/** Whether the children have this colour, or could simply buy it. */
+export const knowsFlower = (world: World, kind: FlowerId): boolean => BASIC_FLOWERS.includes(kind) || world.picked[kind] + world.flowerSeeds[kind] > 0 || world.flowers.some((f) => f.kind === kind);

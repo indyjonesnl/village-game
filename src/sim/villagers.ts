@@ -23,7 +23,7 @@ import type { FriendId, Villager, World } from './types';
 export type Hint = 'ideas' | 'harvest' | 'water' | 'sell' | 'plant' | 'enjoy';
 
 const STROLL = 1.2 / STEPS_PER_SECOND;
-const STOP_DISTANCE = 2;
+export const STOP_DISTANCE = 2;
 const LOOK_DISTANCE = 3;
 const PARTY_TICKS = 10 * STEPS_PER_SECOND;
 
@@ -197,10 +197,10 @@ function visit(world: World, v: Villager): void {
   v.z += ((next.z - v.z) / distance) * STROLL;
 }
 
-// --- In the museum and at school ---------------------------------------------
+// --- In the museum, at school and in the shops --------------------------------
 
-const HOSTS: Record<InteriorId, FriendId> = { museum: 'curator', school: 'teacher' };
-const DOOR_SPOTS: Record<InteriorId, number> = { museum: MUSEUM_SPOT, school: SCHOOL_SPOT };
+/** How many visitors a place has at most. */
+const GUESTS: Partial<Record<InteriorId, number>> = { museum: 1, shop: 1, bakery: 2, flowerShop: 1, workshop: 1 };
 const LOOK_AROUND = 60 * STEPS_PER_SECOND;
 
 /** Appears just inside the door, or right at the goal when nobody could see the difference. */
@@ -216,32 +216,52 @@ const clearDoor = (world: World, place: InteriorId): boolean => !world.players.s
 const unseen = (world: World, v: Villager): boolean => !v.visit && v.guest === 0 && !world.players.some((p) => Math.hypot(p.x - v.x, p.z - v.z) < SIGHT);
 
 function callHost(world: World, place: InteriorId, atOnce: boolean): void {
-  const host = world.villagers.find((v) => v.id === HOSTS[place]);
+  const host = world.villagers.find((v) => v.id === INTERIORS[place].host);
   if (host && !festivalOf(world) && unseen(world, host) && (atOnce || clearDoor(world, place))) comeIn(host, place, 'host', INTERIORS[place].post, atOnce);
 }
 
 /** Whoever runs the place is there when a child comes in. */
 export const receive = (world: World, place: InteriorId): void => callHost(world, place, true);
 
-/** In front of one of the finds on show. */
-function somethingToSee(world: World): Point {
+/** In front of one of the finds on show, or at a free place in a shop. */
+function somethingToSee(world: World, place: InteriorId): Point {
+  const { look } = INTERIORS[place];
+  if (look.length > 0) {
+    const free = look.filter((at) => !world.villagers.some((v) => v.visit?.place === place && v.visit.x === at.x && v.visit.z === at.z));
+    return free[Math.floor(nextRandom(world) * free.length)] ?? look[0]!;
+  }
   const shown = STANDS.filter((s) => world.given.includes(s.id));
   const { x, front } = (shown.length > 0 ? shown : STANDS)[Math.floor(nextRandom(world) * (shown.length || STANDS.length))]!;
   return { x, z: front ? 1.4 : -1.25 };
 }
 
-/** Hosts who were not there yet, and now and then somebody who comes to look at the museum. */
+/** Hosts who were not there yet, and now and then somebody who comes to have a look. */
 function fillInteriors(world: World): void {
   for (const place of INTERIOR_IDS) if (occupied(world, place)) callHost(world, place, false);
-  if (world.tick % (10 * STEPS_PER_SECOND) !== 0 || festivalOf(world) || !occupied(world, 'museum') || !clearDoor(world, 'museum')) return;
-  if (world.villagers.some((v) => v.visit?.as === 'guest') || nextRandom(world) > 0.35) return;
-  const guests = world.villagers.filter((v) => !(Object.values(HOSTS) as FriendId[]).includes(v.id) && !atSchool(world, v) && unseen(world, v));
-  const guest = guests[Math.floor(nextRandom(world) * guests.length)];
-  if (guest) comeIn(guest, 'museum', 'guest', somethingToSee(world), false);
+  if (world.tick % (10 * STEPS_PER_SECOND) !== 0 || festivalOf(world)) return;
+  for (const place of INTERIOR_IDS) {
+    const guests = world.villagers.filter((v) => v.visit?.place === place && v.visit.as === 'guest').length;
+    if (guests >= (GUESTS[place] ?? 0) || !occupied(world, place) || !clearDoor(world, place) || nextRandom(world) > 0.35) continue;
+    // With two children about, whoever runs a place stays available for the other one.
+    const needed = INTERIOR_IDS.filter((id) => world.players.length > 1 || id === place).map((id) => INTERIORS[id].host);
+    const free = world.villagers.filter((v) => !needed.includes(v.id) && !atSchool(world, v) && unseen(world, v));
+    const guest = free[Math.floor(nextRandom(world) * free.length)];
+    if (guest) comeIn(guest, place, 'guest', somethingToSee(world, place), false);
+  }
+}
+
+/** First to the aisle, then along it, and then straight to the goal; to a place behind the counter it goes around the side. */
+function wayInside(v: Point, goal: Point, { aisle, side, post }: (typeof INTERIORS)[InteriorId]): Point {
+  if (side !== undefined) {
+    const behind = goal.z === post.z;
+    if (v.z === post.z) return behind ? goal : v.x === side ? { x: side, z: aisle } : { x: side, z: post.z };
+    if (behind) return v.x === side ? { x: side, z: post.z } : { x: v.z === aisle ? side : v.x, z: aisle };
+  }
+  return v.x === goal.x ? goal : v.z === aisle ? { x: goal.x, z: aisle } : { x: v.x, z: aisle };
 }
 
 function moveInside(world: World, v: Villager, visit: NonNullable<Villager['visit']>): void {
-  const { door, entrance, aisle } = INTERIORS[visit.place];
+  const { door, entrance, aisle, spot } = INTERIORS[visit.place];
   const watched = occupied(world, visit.place);
   if (visit.left > 0) visit.left--;
   const going = festivalOf(world) !== null || (visit.as === 'pupil' ? !atSchool(world, v) : !watched || (visit.as === 'guest' && visit.left === 0));
@@ -249,17 +269,19 @@ function moveInside(world: World, v: Villager, visit: NonNullable<Villager['visi
   const there = v.x === goal.x && v.z === goal.z;
   if (going && (there || !watched)) {
     const side = visit.as === 'host' ? 1.2 : -1.2;
-    return void Object.assign(v, { x: door.x + side, z: door.z + 0.9, facing: 0, spot: DOOR_SPOTS[visit.place], waitTicks: 0, visit: null });
+    return void Object.assign(v, { x: door.x + side, z: door.z + 0.9, facing: 0, spot, waitTicks: 0, visit: null });
   }
   const child = world.players.find((p) => Math.hypot(p.x - v.x, p.z - v.z) < STOP_DISTANCE);
   if (there) {
     if (visit.as === 'pupil') v.facing = Math.PI;
+    // Whoever has found a chair in the bakery stays there.
+    else if (visit.as === 'guest' && visit.place === 'bakery') v.facing = 0;
     else if (child) v.facing = Math.atan2(child.x - v.x, child.z - v.z);
     else if (visit.as === 'host') v.facing = 0;
     else {
       v.facing = visit.z > aisle ? 0 : Math.PI;
       if (v.waitTicks > 0) v.waitTicks--;
-      else Object.assign(visit, somethingToSee(world));
+      else Object.assign(visit, somethingToSee(world, visit.place));
     }
     return;
   }
@@ -267,8 +289,7 @@ function moveInside(world: World, v: Villager, visit: NonNullable<Villager['visi
     v.facing = Math.atan2(child.x - v.x, child.z - v.z);
     return;
   }
-  // First to the aisle, then along it, and then straight to the goal.
-  const next = v.x === goal.x ? goal : v.z === aisle ? { x: goal.x, z: aisle } : { x: v.x, z: aisle };
+  const next = wayInside(v, goal, INTERIORS[visit.place]);
   const distance = Math.hypot(next.x - v.x, next.z - v.z);
   if (distance > 0) v.facing = Math.atan2(next.x - v.x, next.z - v.z);
   if (distance > STROLL) {

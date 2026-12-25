@@ -73,7 +73,7 @@ test('every place and all 48 tiles can be used from somewhere reachable', () => 
       if (t) found.add(t.kind === 'tile' ? `tile${t.index}` : t.kind);
     }
   }
-  for (const kind of ['crate', 'shop', 'ideaTree', 'homeDoor']) expect(found).toContain(kind);
+  for (const kind of ['crate', 'enter', 'ideaTree', 'homeDoor']) expect(found).toContain(kind);
   for (let i = 0; i < 48; i++) expect(found).toContain(`tile${i}`);
 });
 

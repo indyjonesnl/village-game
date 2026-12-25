@@ -1,7 +1,7 @@
 import { BASIC_FLOWERS, BOUQUET_IDS, FLOWER_IDS, FLOWER_PRICE, FLOWERS, MIXES, RAINBOW_FROM } from '../data/flowers';
 import { TEXT } from '../data/en';
 import { sellPrice } from '../sim/economy';
-import { bouquetFlowers } from '../sim/flowers';
+import { bouquetFlowers, knowsFlower } from '../sim/flowers';
 import type { Command } from '../sim/step';
 import type { BouquetId, FlowerId, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
@@ -50,7 +50,7 @@ export class FlowerShopScreen implements Screen {
     setText(this.coins, String(coins));
     const price = (amount: number) => el('span', 'price', picture(icon('coin')), String(amount));
     const stock = (count: number) => (count > 0 ? el('span', 'stock', String(count)) : null);
-    const known = (kind: FlowerId) => BASIC_FLOWERS.includes(kind) || picked[kind] + flowerSeeds[kind] > 0 || flowers.some((f) => f.kind === kind);
+    const known = (kind: FlowerId) => knowsFlower(world, kind);
     const items: Omit<MenuItem, 'enabled'>[] = [
       ...BASIC_FLOWERS.map((kind) => ({ id: SEED + kind, icon: picture(potted(kind as 'redFlower')), label: TEXT[kind], extra: el('div', 'facts', price(FLOWER_PRICE), stock(flowerSeeds[kind])) })),
       ...BOUQUET_IDS.map((id) => ({ id, icon: id, label: TEXT[id], extra: el('div', 'facts', price(sellPrice(id)), stock(world.basket[id].normal)) })),

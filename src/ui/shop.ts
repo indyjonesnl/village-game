@@ -1,6 +1,6 @@
 import { CROPS } from '../data/crops';
 import { TEXT } from '../data/en';
-import { priceOf, type ShopItem, shopItems, stockOf } from '../sim/economy';
+import { priceNow, refundOf, type ShopItem, shopItems, stockOf } from '../sim/economy';
 import type { Command } from '../sim/step';
 import { inSeason, seasonOf } from '../sim/seasons';
 import type { CropId, Slot, World } from '../sim/types';
@@ -32,7 +32,7 @@ export class ShopScreen implements Screen {
   refresh(): void {
     const world = this.world();
     const items = shopItems(world);
-    const state = JSON.stringify([items.map((item) => stockOf(world, item)), world.coins, this.givingBack, seasonOf(world)]);
+    const state = JSON.stringify([items.map((item) => stockOf(world, item)), items.map((item) => this.price(item)), world.coins, this.givingBack, seasonOf(world)]);
     if (state === this.shown) return;
     this.shown = state;
     setText(this.coins, String(world.coins));
@@ -47,7 +47,7 @@ export class ShopScreen implements Screen {
       icon: item,
       label: TEXT[item],
       enabled: this.possible(item),
-      extra: el('div', 'facts', el('span', 'price', picture(icon('coin')), String(priceOf(item))), el('span', 'stock', String(stockOf(world, item))), item in CROPS && inSeason(world, item as CropId) ? picture(icon(seasonOf(world)), 'icon in-season') : null),
+      extra: el('div', 'facts', el('span', 'price', picture(icon('coin')), String(this.price(item))), world.bargain.item === item && !this.givingBack ? picture(icon('star'), 'icon bargain') : null, el('span', 'stock', String(stockOf(world, item))), item in CROPS && inSeason(world, item as CropId) ? picture(icon(seasonOf(world)), 'icon in-season') : null),
     }));
     this.grid.setItems([...buttons, { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }, backItem(this.backButton())]);
     this.grid.button('giveBack')!.classList.toggle('on', this.givingBack);
@@ -55,7 +55,11 @@ export class ShopScreen implements Screen {
 
   private possible(item: ShopItem): boolean {
     const world = this.world();
-    return this.givingBack ? stockOf(world, item) > 0 : world.coins >= priceOf(item);
+    return this.givingBack ? stockOf(world, item) > 0 : world.coins >= priceNow(world, item);
+  }
+
+  private price(item: ShopItem): number {
+    return this.givingBack ? refundOf(this.world(), item) : priceNow(this.world(), item);
   }
 
   private choose(id: string): void {

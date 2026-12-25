@@ -28,6 +28,8 @@ import { MuseumScreen } from './museum';
 import { WorkshopScreen } from './workshop';
 import { SchoolScreen } from './school';
 import { PartyScreen } from './party';
+import { TreatScreen } from './treat';
+import { CROPS } from '../data/crops';
 import { SellScreen } from './sell';
 import { ShopScreen } from './shop';
 import { TitleScreen } from './title';
@@ -175,6 +177,34 @@ test('light tree: six ornaments, and the menu closes when the festival is over',
   screen.handle(input({ press: 'do' }));
   expect(sent).toEqual([{ type: 'hang', slot: 0, kind: 0 }]);
   world.calendar++;
+  screen.refresh();
+  expect(screen.handle(input())).toBe('close');
+});
+
+test('shop: the bargain shows its half price and a star', () => {
+  const world = createWorld(1);
+  world.ideas = ['sunflower', 'strawberry'];
+  world.coins = 100;
+  world.bargain.item = 'strawberry';
+  const shop = new ShopScreen(() => world, (c) => void step(world, [c]), 0);
+  const button = () => shop.el.querySelector('[data-id=strawberry]')!;
+  expect(button().querySelector('.price')!.textContent).toBe(String(Math.ceil(CROPS.strawberry.seedPrice / 2)));
+  expect(button().querySelector('.bargain')).not.toBeNull();
+  expect(shop.el.querySelectorAll('.bargain')).toHaveLength(1);
+  world.bargain.item = 'sunflower';
+  shop.refresh();
+  expect(button().querySelector('.price')!.textContent).toBe(String(CROPS.strawberry.seedPrice));
+});
+
+test('treat: choosing something eats one and closes; what is only golden is not offered', () => {
+  const world = createWorld(1);
+  world.basket.bread.normal = 2;
+  world.basket.pizza.golden = 1;
+  const sent: Command[] = [];
+  const screen = new TreatScreen(() => world, (c) => sent.push(c), 0, () => 'Space');
+  expect([...screen.el.querySelectorAll('.item')].map((e) => (e as HTMLElement).dataset.id)).toEqual(['bread', 'back']);
+  screen.handle(input({ press: 'do' }));
+  expect(sent).toEqual([{ type: 'treat', slot: 0, id: 'bread' }]);
   screen.refresh();
   expect(screen.handle(input())).toBe('close');
 });

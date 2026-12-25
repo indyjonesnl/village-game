@@ -2,7 +2,8 @@ import { TEXT, type TextKey } from '../data/en';
 import { DECORATIONS } from '../data/decorations';
 import { FLOWER_IDS } from '../data/flowers';
 import { PARCELS, STAGE } from '../data/festivals';
-import { DONATION_BOX, INTERIORS, LESSON_SPOTS, MUSEUM_DESK, SCHOOL_DESK, STANDS } from '../data/interiors';
+import { BAKE_IDS } from '../data/bakery';
+import { BAKE_TABLES, BARGAIN_STAND, COUNTERS, DONATION_BOX, INTERIORS, LESSON_SPOTS, MUSEUM_DESK, SCHOOL_DESK, STANDS } from '../data/interiors';
 import { GAMES } from './school';
 import { DOORMAT, ROOMS } from '../data/house';
 import { BEACH_BOAT, CHESTS, ISLAND_GATE, ISLAND_PALMS, LIGHT } from '../data/island';
@@ -29,7 +30,7 @@ import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, shop: 2.3, animalStore: 2.3, decoCart: 2.4, bakery: 2.3, flowerShop: 2.3, workshop: 2.3, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
+const PLACE_HEIGHT = { crate: 2.1, animalStore: 2.3, decoCart: 2.4, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
 export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -126,7 +127,14 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'water': case 'line':
       return { icon: target.kind === 'line' ? 'fishBite' : 'rod', x: target.x, y: 0.7, z: target.z };
     case 'enter':
-      return { icon: target.place, ...PLACES[target.place], y: 2.4 };
+      // Something warm in the bakery can be seen from outside.
+      return { icon: (target.place === 'bakery' && world.oven.find((item) => item.ticks === 0)?.id) || target.place, ...PLACES[target.place], y: 2.4 };
+    case 'shop': case 'flowerShop': case 'workshop':
+      return { icon: target.kind, ...COUNTERS[target.kind], y: 1.9 };
+    case 'bargain':
+      return { icon: world.bargain.item!, ...BARGAIN_STAND, y: 2 };
+    case 'table':
+      return { icon: BAKE_IDS.find((id) => world.basket[id].normal > 0)!, ...BAKE_TABLES[target.index]!, y: 1.5 };
     case 'exit':
       return { icon: 'leave', ...INTERIORS[target.place].mat, y: 0.7 };
     case 'stand': {
@@ -144,9 +152,9 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'catalog':
       return { icon: 'catalog', ...ROOMS[target.room]!.catalog, y: 1.8 };
     case 'bakery':
-      return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...PLACES.bakery, y: PLACE_HEIGHT.bakery };
+      return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...COUNTERS.bakery, y: 1.9 };
     default: {
-      const icons = { crate: 'coin', shop: 'shop', animalStore: 'animalStore', decoCart: 'decoCart', flowerShop: 'flowerShop', workshop: 'workshop', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
+      const icons = { crate: 'coin', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }

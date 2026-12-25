@@ -1,3 +1,4 @@
+import type { InteriorId } from '../data/interiors';
 export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'cabbage' | 'watermelon' | 'pineapple';
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -168,8 +169,13 @@ export interface Villager {
   chat: number;
   /** Steps left of a visit to the children's house; 0 when not visiting. */
   guest: number;
-  /** While inside the museum or the school: why, for how many more steps, and where to. */
-  visit: { place: 'museum' | 'school'; as: 'host' | 'pupil' | 'guest'; left: number; x: number; z: number } | null;
+  /** While inside a public building: why, for how many more steps, and where to. */
+  visit: { place: InteriorId; as: 'host' | 'pupil' | 'guest'; left: number; x: number; z: number } | null;
+}
+
+export interface Bargain {
+  item: PaidSeed | null;
+  cheap: Partial<Record<PaidSeed, number>>;
 }
 
 export interface Friend {
@@ -177,6 +183,8 @@ export interface Friend {
   /** Today's hello and gift. */
   hello: boolean;
   gifted: boolean;
+  /** Whether a child ate with them in the bakery today. */
+  treated: boolean;
   wish: { item: ProductId; count: number } | null;
 }
 
@@ -425,6 +433,8 @@ export interface World {
   school: School;
   /** Coins in the box at the museum. */
   donations: number;
+  /** Today's half-price seeds, and how many seeds in stock were bought that way. */
+  bargain: Bargain;
   crystals: Crystal[];
   wild: Wild[];
   snowballs: Snowball[];

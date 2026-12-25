@@ -19,7 +19,7 @@ import { FLOORS, INDOOR_X, ROOMS, WALLPAPERS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { fits } from '../sim/decorations';
 import { SHOWER_TICKS } from '../sim/weather';
-import { PRODUCT_IDS } from '../sim/economy';
+import { isSeed, PRODUCT_IDS } from '../sim/economy';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { stash } from '../sim/goods';
 import { isGrass } from '../sim/ground';
@@ -142,7 +142,16 @@ function addNewThings(world: Dict) {
   for (const key of ['flowerSeeds', 'picked']) world[key] = { ...noFlowers(), ...dict(world[key] ?? {}) };
   world.school ??= newSchool();
   const friends = dict((world.friends ??= {}));
-  for (const id of FRIEND_IDS) friends[id] ??= newFriend();
+  for (const id of FRIEND_IDS) {
+    friends[id] ??= newFriend();
+    dict(friends[id]).treated = dict(friends[id]).treated === true;
+  }
+  if (!goodBargain(world.bargain)) world.bargain = { item: null, cheap: {} };
+}
+
+function goodBargain(value: unknown): boolean {
+  if (!isDict(value) || !isDict(value.cheap)) return false;
+  return (value.item === null || isSeed(value.item)) && Object.entries(value.cheap).every(([id, n]) => isSeed(id) && Number.isSafeInteger(n) && (n as number) >= 0);
 }
 
 function checkFriends(world: Dict) {

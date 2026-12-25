@@ -1,3 +1,4 @@
+import { COUNTERS } from '../data/interiors';
 import { expect, test } from 'vitest';
 import { BAKE_IDS, MAX_OVENS, RECIPES } from '../data/bakery';
 import { FRIEND_IDS, FRIENDS, MAX_HEARTS } from '../data/friends';
@@ -202,7 +203,7 @@ test('hand in, play on, collect it warm', () => {
   openBakery(w);
   w.villagers = w.villagers.filter((v) => v.id === 'baker');
   Object.assign(w.villagers[0]!, { x: -13, z: 0, waitTicks: 99999 });
-  Object.assign(p, { x: PLACES.bakery.x, z: PLACES.bakery.z + 0.8, facing: Math.PI });
+  Object.assign(p, { x: COUNTERS.bakery.x, z: COUNTERS.bakery.z + 0.9, facing: Math.PI });
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'bakery' });
   has(w, 'wheat', 3);
   expect(step(w, [{ type: 'bake', slot: 0, id: 'bread' }])).toContainEqual({ type: 'baking', slot: 0, id: 'bread' });

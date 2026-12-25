@@ -7,7 +7,7 @@ import { SLEDGE_STAND, SNOW_ENTRANCE } from '../data/snow';
 import { BEACH_ENTRANCE } from '../data/beach';
 import { FISH, SHELLS } from '../data/finds';
 import { FOREST_ENTRANCE } from '../data/forest';
-import { INTERIORS } from '../data/interiors';
+import { type InteriorId, INTERIORS } from '../data/interiors';
 import { CAVE_ENTRANCE, MOUNTAIN_ENTRANCE } from '../data/mountains';
 import { type Point, TILE, tileCenter } from '../data/layout';
 import { storeOpen } from './economy';
@@ -60,7 +60,9 @@ function freeNear(world: World, x: number, z: number): Point {
       const at = { x: x + Math.sin((i * Math.PI) / 8) * r, z: z + Math.cos((i * Math.PI) / 8) * r };
       if (animalFree(world, at.x, at.z)) return at;
     }
-  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, mountains: MOUNTAIN_ENTRANCE, cave: CAVE_ENTRANCE, snow: SNOW_ENTRANCE, sledge: SNOW_ENTRANCE, island: ISLAND_ENTRANCE, reef: ISLAND_ENTRANCE, museum: INTERIORS.museum.entrance, school: INTERIORS.school.entrance, village: { x: 0, z: 20 } }[regionOf(x)];
+  const region = regionOf(x);
+  if (region in INTERIORS) return INTERIORS[region as InteriorId].entrance;
+  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, mountains: MOUNTAIN_ENTRANCE, cave: CAVE_ENTRANCE, snow: SNOW_ENTRANCE, sledge: SNOW_ENTRANCE, island: ISLAND_ENTRANCE, reef: ISLAND_ENTRANCE, village: { x: 0, z: 20 } }[region as Exclude<typeof region, InteriorId>];
 }
 
 function settle(world: World, a: Animal, near: Point): void {

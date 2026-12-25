@@ -38,7 +38,7 @@ export const fieldFor = (ideas: readonly unknown[]): Tile[] => [
 ];
 
 export const newHome = (): Home => ({ walls: [0], floors: [0], rooms: ROOMS.map(() => ({ wall: 0, floor: 0 })) });
-export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false, wish: null });
+export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false, treated: false, wish: null });
 
 export const noFlowers = () => Object.fromEntries(FLOWER_IDS.map((id) => [id, 0])) as Record<FlowerId, number>;
 export const noLogs = (): number[] => LOG_TREES.map(() => 0);
@@ -136,6 +136,7 @@ export function createWorld(seed: number): World {
     picked: noFlowers(),
     school: newSchool(),
     donations: 0,
+    bargain: { item: null, cheap: {} },
     crystals: [],
     wild: [],
     snowballs: newBalls(),

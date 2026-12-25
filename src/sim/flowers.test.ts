@@ -1,3 +1,4 @@
+import { COUNTERS } from '../data/interiors';
 import { expect, test } from 'vitest';
 import { FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
 import { PLACES } from '../data/layout';
@@ -47,6 +48,8 @@ test('five cosiness hearts and 200 coins: the florist moves in and the shop open
   expect(w.coins).toBe(800);
   expect(step(w, [{ type: 'buyFlower', slot: 0, kind: 'redFlower' }])).toEqual([]);
   expect(toMorning(w)).toContainEqual({ type: 'villagerArrived', id: 'florist' });
+  expect(act(w)).toContainEqual({ type: 'wentIn', slot: 0 });
+  Object.assign(p, { x: COUNTERS.flowerShop.x, z: COUNTERS.flowerShop.z + 0.9 });
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'flowerShop' });
 });
 

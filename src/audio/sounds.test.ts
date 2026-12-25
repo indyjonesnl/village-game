@@ -36,7 +36,7 @@ const EVENTS: GameEvent[] = [
   { type: 'sledging', slot: 0 }, { type: 'gotStar', slot: 0, x: 0, z: 0 }, { type: 'bumped', slot: 0, x: 0, z: 0 }, { type: 'slid', slot: 0, stars: 1, coins: 6 }, { type: 'snowballStuck', slot: 0, spot: 0, x: 0, z: 0 }, { type: 'snowmanMade', slot: 0, spot: 0, x: 0, z: 0 },
   { type: 'bathed', slot: 0, animal: 1 }, { type: 'wildWish', slot: 0, kind: 'fox', x: 0, z: 0 }, { type: 'wildPetted', slot: 0, kind: 'penguin', x: 0, z: 0 }, { type: 'wildFed', slot: 0, kind: 'fox', trust: 1, x: 0, z: 0 }, { type: 'animalJoined', slot: 0, animal: 1, kind: 'fox' }, { type: 'villageFull', slot: 0 },
   { type: 'travelled', slot: 0, to: 'reef' }, { type: 'opened', slot: 0, chest: 0, x: 0, z: 0 }, { type: 'shaken', slot: 0, palm: 0, x: 0, z: 0, fruit: null }, { type: 'shaken', slot: 0, palm: 0, x: 0, z: 0, fruit: 'banana' }, { type: 'wildPetted', slot: 0, kind: 'parrot', x: 0, z: 0 }, { type: 'wildPetted', slot: 0, kind: 'turtle', x: 0, z: 0 },
-  { type: 'admired', slot: 0, id: 'crab' }, { type: 'donations', slot: 0, coins: 4 },
+  { type: 'admired', slot: 0, id: 'crab' }, { type: 'donations', slot: 0, coins: 4 }, { type: 'ate', slot: 0, id: 'bread', table: 0 },
   { type: 'gift', hat: 'partyHat' }, { type: 'villagerArrived', id: 'newcomer' },
 ];
 

@@ -8,11 +8,11 @@ export type Pose = (typeof POSES)[number];
 export const JOINTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR'] as const;
 type Joint = (typeof JOINTS)[number] | 'can' | 'rod';
 
-export type Tool = 'net' | 'pickaxe';
+export type Tool = 'net' | 'pickaxe' | 'hammer';
 export interface AvatarModel {
   root: THREE.Group;
   setPose(pose: Pose, seconds: number): void;
-  /** Puts the insect net or the pickaxe in the right hand, or both away. */
+  /** Puts a tool in the right hand, or all of them away. */
   showTool(tool: Tool | null): void;
   dispose(): void;
 }
@@ -386,6 +386,12 @@ function pickaxeShape(): THREE.BufferGeometry {
   return (pickaxe = s.geometry('p'));
 }
 
+let hammer: THREE.BufferGeometry | null = null;
+function hammerShape(): THREE.BufferGeometry {
+  return (hammer ??= new Shaper<'h'>().add('h', tube(0.024, 0.03, 0.5, 7), '#a86f3f', { at: [0, 0.18, 0] }).add('h', block(0.12, 0.13, 0.26), '#5c6b7a', { at: [0, 0.44, 0.02] }).geometry('h'));
+}
+const TOOLS: Record<Tool, () => THREE.BufferGeometry> = { net: netShape, pickaxe: pickaxeShape, hammer: hammerShape };
+
 export function buildAvatar(look: Avatar): AvatarModel {
   const s = new Shaper<Joint>();
   const skin = SKINS[look.skin % SKINS.length]!;
@@ -436,7 +442,7 @@ export function buildAvatar(look: Avatar): AvatarModel {
     root,
     showTool(tool) {
       if (tool && !tools.has(tool)) {
-        const mesh = new THREE.Mesh(tool === 'net' ? netShape() : pickaxeShape(), paint);
+        const mesh = new THREE.Mesh(TOOLS[tool](), paint);
         mesh.position.set(0, -0.34, 0.04);
         mesh.rotation.x = 0.7;
         armR.add(mesh);

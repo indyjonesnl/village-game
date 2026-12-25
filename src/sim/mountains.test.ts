@@ -1,3 +1,4 @@
+import { COUNTERS } from '../data/interiors';
 import { expect, test } from 'vitest';
 import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { FIND_IDS, FOSSIL_IDS, GEM_IDS, INSECT_IDS, MUSEUM_PRESENTS } from '../data/finds';
@@ -167,6 +168,8 @@ test('the smith moves in the morning after the idea, and the workshop opens', ()
   expect(findTarget(w, 0)?.kind).not.toBe('workshop');
   expect(toMorning(w)).toContainEqual({ type: 'villagerArrived', id: 'smith' });
   w.villagers = w.villagers.filter((v) => v.id === 'smith').map((v) => ({ ...v, x: 0, z: 14, waitTicks: 1e6 }));
+  expect(act(w)).toContainEqual({ type: 'wentIn', slot: 0 });
+  Object.assign(p, { x: COUNTERS.workshop.x, z: COUNTERS.workshop.z + 0.9 });
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'workshop' });
 });
 

@@ -31,7 +31,7 @@ test('go to the mountains, open a rock, ride the mine cart, and have something m
     w.villagers.push({ ...w.villagers[0]!, id: 'smith', x: 0, z: 14, waitTicks: 9999 });
     w.basket.wood.normal = 4;
     w.coins = 100;
-    Object.assign(w.players[0]!, { x: 20.4, z: 12.4, facing: Math.PI, held: 'carrot' });
+    Object.assign(w.players[0]!, { x: 352.5, z: -0.3, facing: Math.PI, held: 'carrot' });
   });
   await press(page, 'e');
   const menu = page.locator('.workshop');

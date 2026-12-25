@@ -187,7 +187,6 @@ test('nobody vanishes before the eyes of the other child, but walks in as soon a
 test('villagers come to look at the museum, never through a stand, and go home again', () => {
   const w = village();
   enter(w, 'museum');
-  const guest = friend(w, 'gardener');
   let seen = 0;
   const rooms = new Set<number>();
   w.given = [...FIND_IDS];
@@ -195,7 +194,8 @@ test('villagers come to look at the museum, never through a stand, and go home a
   for (let i = 0; i < 12000 && w.clock !== 5 * HOUR; i++) {
     step(w, []);
     for (const v of w.villagers) if (regionOf(v.x) === 'museum' && !free(w, v.x, v.z, 0.25)) throw new Error(v.id + ' in a stand at ' + v.x + ', ' + v.z);
-    if (regionOf(guest.x) !== 'museum') continue;
+    const guest = w.villagers.find((v) => v.visit?.place === 'museum' && v.visit.as === 'guest');
+    if (!guest) continue;
     seen++;
     rooms.add(MUSEUM_ROOMS.findIndex((r) => guest.x >= r.x0 && guest.x < r.x1));
   }

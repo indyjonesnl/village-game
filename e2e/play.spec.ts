@@ -17,7 +17,8 @@ test('a carrot from seed to basket, then a second player joins', async ({ page }
   await press(page, 'e');
   await expect.poll(async () => (await world(page)).deeds.harvest).toBe(1);
   const { carrot } = (await world(page)).basket;
-  expect(carrot.normal + carrot.golden).toBe(1);
+  // Carrots are in season in spring, so one in two gives an extra one.
+  expect([1, 2]).toContain(carrot.normal + carrot.golden);
 
   await press(page, 'Enter');
   await joinWithNewCharacter(page, 1);

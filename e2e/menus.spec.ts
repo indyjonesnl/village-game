@@ -50,7 +50,7 @@ test('a whole visit with a controller only, found back after reloading', async (
   await push(page, B);
   await expect(page.locator('.ideas')).toHaveCount(0);
 
-  await change(page, (w) => void Object.assign(w.players[0]!, { x: 6, z: -4.6, facing: Math.PI }));
+  await change(page, (w) => void Object.assign(w.players[0]!, { x: 253.2, z: -0.3, facing: Math.PI }));
   await push(page, A);
   await expect(page.locator('.shop')).toBeVisible();
   await push(page, A);
@@ -82,7 +82,7 @@ test('player 2 leaves the shop with the shown key, changes that key, and it is r
   const visitShop = async () => {
     await change(page, (w) => {
       w.villagers = [];
-      Object.assign(w.players.find((p) => p.slot === 1)!, { x: 6, z: -4.6, facing: Math.PI });
+      Object.assign(w.players.find((p) => p.slot === 1)!, { x: 253.2, z: -0.3, facing: Math.PI });
     });
     await press(page, 'Enter');
     await expect(shop).toBeVisible();

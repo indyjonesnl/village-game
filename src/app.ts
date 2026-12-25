@@ -39,6 +39,7 @@ import { ParentsScreen } from './ui/parents';
 import { PauseScreen, type PausePick } from './ui/pause';
 import { SellScreen } from './ui/sell';
 import { ShopScreen } from './ui/shop';
+import { TreatScreen } from './ui/treat';
 import { TitleScreen } from './ui/title';
 import { WardrobeScreen } from './ui/wardrobe';
 
@@ -451,6 +452,7 @@ export class App {
         else hud?.showCatch(event.id, event.golden);
       }
       if (event.type === 'admired') this.halves.get(event.slot)?.hud.showCatch(event.id, false, TEXT[event.id]);
+      if (event.type === 'ate') this.halves.get(event.slot)?.hud.showCatch(event.id);
       if (event.type === 'donations') this.halves.get(event.slot)?.hud.showCatch('coin', false, `+${event.coins}`);
       if (event.type === 'lessonDone') this.halves.get(event.slot)?.hud.showCatch('star', false, String(event.stars));
       if (event.type === 'slid') this.halves.get(event.slot)?.hud.showCard(['sledge', 'star', 'coin'], 'whatARide', `+${event.coins}`);
@@ -485,6 +487,7 @@ export class App {
       if (event.menu === 'school') half?.open(new SchoolScreen(world, send, event.slot, back, (name) => this.onSound(name)));
       if (event.menu === 'lesson') half?.open(new SchoolScreen(world, send, event.slot, back, (name) => this.onSound(name), undefined, event.game));
       if (event.menu === 'workshop') half?.open(new WorkshopScreen(world, send, event.slot, back));
+      if (event.menu === 'treat') half?.open(new TreatScreen(world, send, event.slot, back));
       if (event.menu === 'party') half?.open(new PartyScreen(world, send, event.slot, back));
       if (event.menu === 'catalog') half?.open(new CatalogScreen(world, send, event.slot, event.room, back));
       if (event.menu === 'friend') half?.open(new FriendCard(world, send, event.slot, event.villager, this.options.portraits, back));

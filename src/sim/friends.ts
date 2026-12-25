@@ -153,7 +153,7 @@ export function friendsMorning(world: World): Help[] {
   if (helps(world, 'teacher', 0) && craftDay(world)) done.push(givePiece(world));
   for (const id of FRIEND_IDS) {
     const friend = world.friends[id];
-    friend.hello = friend.gifted = false;
+    friend.hello = friend.gifted = friend.treated = false;
     if (!friend.wish && world.villagers.some((v) => v.id === id)) friend.wish = newWish(world, id);
   }
   return done;

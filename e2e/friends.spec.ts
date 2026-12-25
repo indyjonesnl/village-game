@@ -30,7 +30,7 @@ test('make a friend, grant a wish, and have the new baker make bread', async ({ 
   await change(page, (w) => {
     w.villagers = w.villagers.filter((v) => v.id === 'baker');
     Object.assign(w.villagers[0]!, { x: -8, z: 18, waitTicks: 1e6 });
-    Object.assign(w.players[0]!, { x: -19, z: 10.9, facing: Math.PI });
+    Object.assign(w.players[0]!, { x: 283.2, z: -0.3, facing: Math.PI });
     w.basket.wheat.normal = 3;
   });
   await press(page, 'e');

@@ -9,7 +9,7 @@ import { CROP_IDS } from '../data/crops';
 import { PARCELS, STAGE } from '../data/festivals';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
-import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, PLACES, type Point, SHOP, tileCenter, WORKSHOP } from '../data/layout';
+import { ANIMAL_STORE, PLACES, type Point, tileCenter } from '../data/layout';
 import { beachOpen, museumOpen, waterAhead } from './beach';
 import { anythingToSell, bakeryOpen, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
@@ -27,7 +27,8 @@ import { festivalOf } from './seasons';
 import { regionOf } from './regions';
 import { schoolOpen } from './school';
 import { LESSONS } from '../data/school';
-import { DONATION_BOX, INTERIORS, type InteriorId, LESSON_SPOTS, MUSEUM_DESK, SCHOOL_DESK, STANDS } from '../data/interiors';
+import { BAKE_IDS } from '../data/bakery';
+import { BAKE_TABLES, BARGAIN_STAND, COUNTERS, DONATION_BOX, INTERIOR_IDS, INTERIORS, type InteriorId, LESSON_SPOTS, MUSEUM_DESK, SCHOOL_DESK, STANDS } from '../data/interiors';
 import { snowOpen } from './snow';
 import { workshopOpen } from './workshop';
 import type { DecoKind, FindId, FriendId, LessonId, Player, Slot, World } from './types';
@@ -41,7 +42,9 @@ export type Target =
   | { kind: 'enter' | 'exit'; place: InteriorId }
   /** A place in the museum: something to give, or something to look at. */
   | { kind: 'stand'; id: FindId }
-  | { kind: 'donationBox' }
+  | { kind: 'donationBox' | 'bargain' }
+  /** A table in the bakery, for whoever has something to eat. */
+  | { kind: 'table'; index: number }
   | { kind: 'lesson'; game: LessonId }
   | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'village' }
   | { kind: 'sledge' }
@@ -72,8 +75,8 @@ const REACH = 1.8;
 const HALF_ANGLE = (75 * Math.PI) / 180;
 /** Things this close count as in front, whichever way the player looks. */
 const UNDERFOOT = 0.6;
-/** Half the length of the shop counter. */
-const COUNTER = 2.4;
+/** Whether a building can be entered yet. */
+const OPEN: Record<InteriorId, (world: World) => boolean> = { museum: museumOpen, school: schoolOpen, shop: () => true, bakery: bakeryOpen, flowerShop: flowerShopOpen, workshop: workshopOpen };
 const TRUNK = 0.8;
 /** Followers walk behind, so they may be called from any side. */
 const FOLLOWER_REACH = 3.2;
@@ -114,13 +117,16 @@ export function findTarget(world: World, slot: Slot): Target {
   if (festivalOf(world)) consider({ kind: 'stage' }, STAGE, 0, STAGE.r);
   if (hasParcel(world, player)) consider({ kind: 'parcel' }, PARCELS[slot], -0.3);
   if (anythingToSell(world)) consider({ kind: 'crate' }, PLACES.crate);
-  consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
-  if (bakeryOpen(world)) consider({ kind: 'bakery' }, { x: Math.max(BAKERY.x - 2, Math.min(player.x, BAKERY.x + 2)), z: PLACES.bakery.z });
-  if (museumOpen(world)) consider({ kind: 'enter', place: 'museum' }, PLACES.museum);
-  if (flowerShopOpen(world)) consider({ kind: 'flowerShop' }, { x: Math.max(FLOWER_SHOP.x - 2, Math.min(player.x, FLOWER_SHOP.x + 2)), z: PLACES.flowerShop.z });
-  if (schoolOpen(world)) consider({ kind: 'enter', place: 'school' }, PLACES.school);
+  for (const place of INTERIOR_IDS) if (OPEN[place](world)) consider({ kind: 'enter', place }, PLACES[place]);
   const region = regionOf(player.x);
+  if (region === 'shop' || region === 'bakery' || region === 'flowerShop' || region === 'workshop') {
+    const { x, z, w } = COUNTERS[region];
+    consider({ kind: 'exit', place: region }, INTERIORS[region].mat);
+    consider({ kind: region }, { x: Math.max(x - w / 2, Math.min(player.x, x + w / 2)), z });
+    if (region === 'shop' && world.bargain.item) consider({ kind: 'bargain' }, BARGAIN_STAND);
+    if (region === 'bakery' && BAKE_IDS.some((id) => world.basket[id].normal > 0)) BAKE_TABLES.forEach((table, index) => consider({ kind: 'table', index }, table, 0, 0.3));
+  }
   if (region === 'museum') {
     consider({ kind: 'exit', place: 'museum' }, INTERIORS.museum.mat);
     consider({ kind: 'museum' }, MUSEUM_DESK, 0, 0.6);
@@ -133,7 +139,6 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'school' }, SCHOOL_DESK);
     for (const game of LESSONS) consider({ kind: 'lesson', game }, LESSON_SPOTS[game], 0, 0.3);
   }
-  if (workshopOpen(world)) consider({ kind: 'workshop' }, { x: Math.max(WORKSHOP.x - 2, Math.min(player.x, WORKSHOP.x + 2)), z: PLACES.workshop.z });
   if (beachOpen(world)) {
     consider({ kind: 'gate', to: 'beach' }, PLACES.beachGate);
     consider({ kind: 'gate', to: 'village' }, BEACH_GATE);

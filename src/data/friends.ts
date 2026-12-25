@@ -4,7 +4,7 @@ import type { FriendId, GiftHat, ProductId } from '../sim/types';
 export const MAX_HEARTS = 5;
 export const HEART_POINTS = 8;
 /** What makes a friendship grow. Nothing ever makes it shrink. */
-export const POINTS = { hello: 1, gift: 2, baked: 2, favourite: 2, golden: 2, wish: 6 };
+export const POINTS = { hello: 1, gift: 2, baked: 2, favourite: 2, golden: 2, wish: 6, treat: 2 };
 /** Friends help from the first number of hearts, and best friends from the second. */
 export const HELP_HEARTS = [2, 5] as const;
 

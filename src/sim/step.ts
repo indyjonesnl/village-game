@@ -12,7 +12,7 @@ import { CABLE_BASE, CAVE_ENTRANCE, CAVE_MOUTH, MOUNTAIN_ENTRANCE, ORES } from '
 import { BEACH_BOAT, CHESTS, ISLAND_ENTRANCE, ISLAND_PALMS, LAGOON_SIDE } from '../data/island';
 import { SNOW_ENTRANCE } from '../data/snow';
 import { castLine, collectShells, donate, fish, type Found, museumOpen, pull, washShells } from './beach';
-import { emptyDonations, fillDonations, goIn, goOut } from './interiors';
+import { eatTreat, emptyDonations, fillDonations, goIn, goOut } from './interiors';
 import { collectForage, fillInsects, forestMorning, knock, moveInsects, swing } from './forest';
 import { collectCorals, dive, islandMorning, openChest, shake } from './island';
 import { meetWild, moveWild, wildMorning } from './wild';
@@ -20,7 +20,7 @@ import { regionOf } from './regions';
 import { bake, bakeryOpen, runOven, somethingReady, takeBakes } from './bakery';
 import { buyFlower, flowersMorning, pickFlower, plantFlower, returnFlower, sellFlowers, takeFlower, tieBouquet, waterFlowers } from './flowers';
 import { addPoints, friendsMorning, giveGift, grantWish, type Help, helps } from './friends';
-import { buy, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
+import { buy, newBargain, sellBack, sellBasket, sellOne, type ShopItem } from './economy';
 import { addToSoup, collectEggs, eatSoup, gather, hang, launch, lightUp, openParcel, runFestival } from './festivals';
 import { growTiles, harvest, plant, water } from './farming';
 import { buyDeco, decoById, growCosy, placeDeco, returnDeco, seatPlace, sitDown, takeDeco } from './decorations';
@@ -60,6 +60,8 @@ export type Command =
   | { type: 'giveGift'; slot: Slot; villager: FriendId; item: ProductId }
   | { type: 'grantWish'; slot: Slot; villager: FriendId }
   | { type: 'bake'; slot: Slot; id: BakeId }
+  /** Something to eat at a table in the bakery. */
+  | { type: 'treat'; slot: Slot; id: BakeId }
   | { type: 'craft'; slot: Slot; id: CraftId }
   | { type: 'donate'; slot: Slot; id: FindId }
   | { type: 'buyFlower' | 'returnFlower'; slot: Slot; kind: FlowerId }
@@ -84,7 +86,7 @@ export type GameEvent =
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' | 'party' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' | 'party' | 'treat' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
@@ -124,6 +126,7 @@ export type GameEvent =
   | { type: 'heart'; villager: FriendId; hearts: number }
   | { type: 'friendsHelped'; helps: Help[] }
   | { type: 'baking'; slot: Slot; id: BakeId }
+  | { type: 'ate'; slot: Slot; id: BakeId; table: number }
   | { type: 'bakeReady'; id: BakeId }
   | { type: 'bakeTaken'; slot: Slot; items: BakeId[]; golden: boolean }
   | { type: 'animalPainted'; slot: Slot; animal: number; kind: AnimalKind }
@@ -310,8 +313,10 @@ function act(world: World, player: Player): GameEvent[] {
       return workTile(world, player, target);
     case 'crate':
       return [{ type: 'openMenu', slot, menu: 'sell' }];
-    case 'shop':
+    case 'shop': case 'bargain':
       return [{ type: 'openMenu', slot, menu: 'shop' }];
+    case 'table':
+      return [{ type: 'openMenu', slot, menu: 'treat' }];
     case 'animalStore': case 'decoCart': case 'decoBox': case 'museum': case 'flowerShop': case 'school': case 'workshop':
       return [{ type: 'openMenu', slot, menu: target.kind }];
     case 'flower':
@@ -548,6 +553,10 @@ function run(world: World, command: Command): GameEvent[] {
     }
     case 'bake':
       return bakeryOpen(world) && bake(world, command.id) ? [{ type: 'baking', slot, id: command.id }] : [];
+    case 'treat': {
+      const treat = eatTreat(world, player, command.id);
+      return treat ? [{ type: 'ate', slot, id: command.id, table: treat.table }, ...treat.company.flatMap((id) => befriend(world, id, POINTS.treat))] : [];
+    }
     case 'craft':
       return craft(world, player, command.id) ? [{ type: 'crafted', slot, id: command.id }] : [];
     case 'donate':
@@ -613,6 +622,7 @@ function tick(world: World): GameEvent[] {
   world.calendar++;
   animalMorning(world);
   if (museumOpen(world)) fillDonations(world);
+  newBargain(world);
   washShells(world);
   forestMorning(world);
   rocksMorning(world);

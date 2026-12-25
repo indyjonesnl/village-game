@@ -19,6 +19,10 @@ test('buy a flower, plant and pick it, then earn a star at school', async ({ pag
     w.coins = 50;
     Object.assign(w.players[0]!, { x: 20.4, z: -6, facing: Math.PI, held: 'carrot' });
   });
+  // Through the door, to the counter, and out over the mat.
+  await press(page, 'e');
+  await expect.poll(async () => (await world(page)).players[0]!.x).toBeGreaterThan(300);
+  await change(page, (w) => Object.assign(w.players[0]!, { x: 318.2, z: -0.3, facing: Math.PI }));
   await press(page, 'e');
   await expect(page.locator('.flower-shop')).toBeVisible();
   await press(page, 'e');

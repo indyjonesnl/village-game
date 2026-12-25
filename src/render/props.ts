@@ -101,20 +101,34 @@ function house(id: HouseId, w: number, d: number): { solid: THREE.Mesh; windows:
   return { solid: s.mesh('solid'), windows: s.geometry('windows') };
 }
 
+/** A door in the middle of a front, with a step before it. */
+function frontDoor(add: AddPart, front: number, color: string): void {
+  add(block(1.2, 1.78, 0.06), CREAM, [0, 0.89, front + 0.02]);
+  add(block(0.98, 1.66, 0.08), color, [0, 0.84, front + 0.04]);
+  add(block(0.6, 0.5, 0.04), GLASS, [0, 1.25, front + 0.08]);
+  add(ball(0.055, 8), '#ffc93c', [0.36, 0.82, front + 0.12]);
+  add(block(1.4, 0.1, 0.4), '#d9cdb4', [0, 0.05, front + 0.2]);
+}
+
 function shopMesh(): THREE.Mesh {
   const s = new Shaper<'shop'>();
-  const add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple) => s.add('shop', shape, color, { at, turn });
+  const add: AddPart = (shape, color, at, turn) => s.add('shop', shape, color, { at, turn });
   const { w, d } = SHOP;
-  add(block(w, 2.5, d - 1), CREAM, [0, 1.25, -0.5]);
-  add(block(w + 0.3, 0.3, d - 0.6), '#2a9d8f', [0, 2.6, -0.5]);
-  add(block(w - 1.4, 0.95, 0.7), WOOD, [0, 0.48, 1.6]);
-  add(block(w - 1.1, 0.1, 0.95), '#c78a52', [0, 1, 1.6]);
-  for (let i = 0; i < 8; i++) add(block(w / 8, 0.09, 1.7), i % 2 ? '#ffffff' : '#e4572e', [-w / 2 + (i + 0.5) * (w / 8), 2.05, 1.05], [0.42, 0, 0]);
-  for (const x of [-w / 2 + 0.15, w / 2 - 0.15]) add(tube(0.06, 0.06, 1.75, 8), WOOD, [x, 0.88, 1.8]);
+  const front = d / 2 - 0.4;
+  add(block(w, 2.5, d - 0.4), CREAM, [0, 1.25, -0.2]);
+  add(block(w + 0.3, 0.3, d), '#2a9d8f', [0, 2.6, -0.2]);
+  frontDoor(add, front, '#e4572e');
+  for (let i = 0; i < 8; i++) add(block(w / 8, 0.09, 1.7), i % 2 ? '#ffffff' : '#e4572e', [-w / 2 + (i + 0.5) * (w / 8), 2.12, front + 0.35], [0.42, 0, 0]);
+  for (const x of [-1.9, 1.9]) {
+    add(block(1.7, 0.95, 0.06), WOOD, [x, 1.32, front + 0.02]);
+    add(block(1.52, 0.78, 0.06), GLASS, [x, 1.32, front + 0.04]);
+    add(block(0.05, 0.78, 0.04), WOOD, [x, 1.32, front + 0.08]);
+  }
+  // Crates with vegetables under the windows.
   for (let i = 0; i < 4; i++) {
-    const x = -1.7 + i * 1.13;
-    add(block(0.85, 0.18, 0.6), DARK_WOOD, [x, 1.12, 1.6]);
-    for (let j = 0; j < 5; j++) add(ball(0.12, 8), ['#f58220', '#ffd02e', '#e63946', '#f7821b'][i]!, [x - 0.26 + (j % 3) * 0.26, 1.27, 1.48 + Math.floor(j / 3) * 0.22]);
+    const x = [-2.35, -1.45, 1.45, 2.35][i]!;
+    add(block(0.8, 0.4, 0.4), DARK_WOOD, [x, 0.2, front + 0.22]);
+    for (let j = 0; j < 5; j++) add(ball(0.12, 8), ['#f58220', '#ffd02e', '#e63946', '#f7821b'][i]!, [x - 0.25 + (j % 3) * 0.25, 0.46, front + 0.14 + Math.floor(j / 3) * 0.18]);
   }
   // A big coin above the roof says "shop" without words.
   add(new THREE.CylinderGeometry(0.6, 0.6, 0.14, 24), '#ffc93c', [0, 3.35, 0.3], [Math.PI / 2, 0, 0]);
@@ -219,25 +233,25 @@ function animalStoreMesh(): { solid: THREE.Mesh; shutter: THREE.Mesh } {
   return { solid: s.mesh('solid'), shutter: s.mesh('shutter') };
 }
 
-/** The baker's shop, with a loaf on the roof; `warm` lies on the counter when something is ready. */
+/** The baker's shop, with a loaf on the roof; `warm` lies on the window sill when something is ready. */
 function bakeryMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry; warm: THREE.Mesh } {
   const s = new Shaper<'solid' | 'windows' | 'warm'>();
   const { w, d } = BAKERY;
-  const front = d / 2 - 0.8;
+  const front = d / 2 - 0.4;
   const add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple, size?: Triple) => s.add('solid', shape, color, { at, turn, size });
-  add(block(w, 3, d - 0.8), '#ffe9c9', [0, 1.5, -0.4]);
-  add(block(w + 0.1, 0.25, d - 0.7), '#c9b79c', [0, 0.12, -0.4]);
+  add(block(w, 3, d - 0.4), '#ffe9c9', [0, 1.5, -0.2]);
+  add(block(w + 0.1, 0.25, d - 0.3), '#c9b79c', [0, 0.12, -0.2]);
+  frontDoor(add, front, '#a86f3f');
   add(roof(w + 0.8, 1.5, d), '#b5653a', [0, 2.95, -0.3]);
   add(block(0.6, 1.4, 0.6), '#c96f4a', [w * 0.3, 3.9, -0.9]);
   add(block(0.75, 0.14, 0.75), '#a3563a', [w * 0.3, 4.6, -0.9]);
-  add(block(w - 1.6, 1, 0.06), '#5b3a22', [-0.2, 1.35, front + 0.02]);
-  for (let i = 0; i < 3; i++) {
-    add(block(0.9, 0.05, 0.12), WOOD, [-1.3 + i * 1.1, 1.3, front + 0.08]);
-    for (let j = 0; j < 2; j++) add(pill(0.09, 0.16), '#d9924a', [-1.48 + i * 1.1 + j * 0.36, 1.4, front + 0.1], [0, 0, Math.PI / 2]);
+  for (const x of [-1.6, 1.6]) {
+    add(block(1.3, 0.95, 0.06), '#5b3a22', [x, 1.32, front + 0.02]);
+    add(block(1.4, 0.08, 0.36), '#c78a52', [x, 0.82, front + 0.16]);
+    add(block(1.1, 0.05, 0.12), WOOD, [x, 1.3, front + 0.08]);
+    for (let j = 0; j < 3; j++) add(pill(0.09, 0.14), '#d9924a', [x - 0.36 + j * 0.36, 1.42, front + 0.1], [0, 0, Math.PI / 2]);
   }
-  add(block(w - 1, 0.85, 0.55), WOOD, [0, 0.43, front + 0.4]);
-  add(block(w - 0.8, 0.09, 0.7), '#c78a52', [0, 0.88, front + 0.4]);
-  for (let i = 0; i < 8; i++) add(block((w - 0.4) / 8, 0.08, 1.1), i % 2 ? '#ffffff' : '#e8a24a', [-(w - 0.4) / 2 + (i + 0.5) * ((w - 0.4) / 8), 2.05, front + 0.45], [0.42, 0, 0]);
+  for (let i = 0; i < 8; i++) add(block((w - 0.4) / 8, 0.08, 1.1), i % 2 ? '#ffffff' : '#e8a24a', [-(w - 0.4) / 2 + (i + 0.5) * ((w - 0.4) / 8), 2.05, front + 0.35], [0.42, 0, 0]);
   for (const x of [-1.2, 1.2]) {
     add(block(0.8, 0.62, 0.08), CREAM, [x, 2.62, front + 0.01]);
     s.add('windows', block(0.62, 0.45, 0.06), GLASS, { at: [x, 2.62, front + 0.04] });
@@ -245,9 +259,9 @@ function bakeryMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry; warm:
   // A big loaf says "bakery" without words.
   add(pill(0.36, 0.75), '#d9924a', [0, 3.6, d / 2 - 0.2], [0, 0, Math.PI / 2], [1, 1, 0.75]);
   for (const x of [-0.35, 0, 0.35]) add(pill(0.045, 0.3), '#ffe9c9', [x, 3.72, d / 2 + 0.05], [0, 0, 0.5]);
-  s.add('warm', tube(0.42, 0.42, 0.04, 18), '#ffffff', { at: [0, 0.95, front + 0.42] });
-  s.add('warm', pill(0.17, 0.32), '#e0a052', { at: [0, 1.12, front + 0.42], turn: [0, 0, Math.PI / 2] });
-  for (const x of [-0.14, 0, 0.14]) s.add('warm', pill(0.025, 0.14), '#fff3dc', { at: [x, 1.27, front + 0.44], turn: [0.6, 0, 0.5] });
+  s.add('warm', tube(0.42, 0.42, 0.04, 18), '#ffffff', { at: [1.6, 0.88, front + 0.2] });
+  s.add('warm', pill(0.17, 0.32), '#e0a052', { at: [1.6, 1.05, front + 0.2], turn: [0, 0, Math.PI / 2] });
+  for (const x of [-0.14, 0, 0.14]) s.add('warm', pill(0.025, 0.14), '#fff3dc', { at: [1.6 + x, 1.2, front + 0.22], turn: [0.6, 0, 0.5] });
   return { solid: s.mesh('solid'), windows: s.geometry('windows'), warm: s.mesh('warm') };
 }
 
@@ -285,28 +299,24 @@ function museumMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
 function flowerShopMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
   const s = new Shaper<'solid' | 'windows'>();
   const { w, d } = FLOWER_SHOP;
-  const front = d / 2 - 0.8;
+  const front = d / 2 - 0.4;
   const add: AddPart = (shape, color, at, turn) => s.add('solid', shape, color, { at, turn });
-  add(block(w, 2.5, d - 0.8), '#ffe4ec', [0, 1.25, -0.4]);
-  add(block(w + 0.1, 0.25, d - 0.7), '#c9b79c', [0, 0.12, -0.4]);
+  add(block(w, 2.5, d - 0.4), '#ffe4ec', [0, 1.25, -0.2]);
+  add(block(w + 0.1, 0.25, d - 0.3), '#c9b79c', [0, 0.12, -0.2]);
   add(roof(w + 0.7, 1.4, d - 0.1), '#5aa845', [0, 2.45, -0.35]);
-  add(block(0.9, 1.6, 0.08), '#2a9d8f', [-1.5, 0.85, front + 0.03]);
-  s.add('windows', block(2.4, 1.05, 0.06), GLASS, { at: [0.75, 1.35, front + 0.03] });
-  add(block(0.06, 1.05, 0.05), CREAM, [0.75, 1.35, front + 0.06]);
-  add(block(2.6, 0.1, 0.6), '#c78a52', [0.75, 0.72, front + 0.3]);
-  add(block(2.4, 0.7, 0.4), WOOD, [0.75, 0.35, front + 0.25]);
-  const colors = ['#e63946', '#ffd02e', '#3f8efc', '#ff8c2e', '#9b5de5'];
-  colors.forEach((color, i) => {
-    const x = -0.25 + i * 0.5;
-    add(tube(0.15, 0.11, 0.24, 10), i % 2 ? '#8d99ae' : '#c96f4a', [x, 0.89, front + 0.34]);
-    for (let j = 0; j < 5; j++) add(ball(0.09, 7), color, [x + Math.sin(j * 1.26) * 0.11, 1.12 + (j % 2) * 0.07, front + 0.34 + Math.cos(j * 1.26) * 0.09]);
-  });
-  for (const x of [-2.25, -0.78]) {
-    add(tube(0.22, 0.16, 0.34, 12), '#c96f4a', [x, 0.17, front + 0.4]);
-    add(ball(0.26, 10), '#5fae4b', [x, 0.5, front + 0.4]);
-    for (let j = 0; j < 6; j++) add(ball(0.07, 6), '#ff8fab', [x + Math.sin(j) * 0.2, 0.52 + (j % 3) * 0.07, front + 0.4 + Math.abs(Math.cos(j)) * 0.2]);
+  frontDoor(add, front, '#2a9d8f');
+  for (const x of [-1.6, 1.6]) {
+    s.add('windows', block(1.2, 0.8, 0.06), GLASS, { at: [x, 1.45, front + 0.03] });
+    add(block(0.06, 0.8, 0.05), CREAM, [x, 1.45, front + 0.06]);
+    add(block(1.5, 0.4, 0.36), WOOD, [x, 0.2, front + 0.2]);
   }
-  for (let i = 0; i < 8; i++) add(block(w / 8, 0.08, 1), i % 2 ? '#ffffff' : '#ff8fab', [-w / 2 + (i + 0.5) * (w / 8), 2.12, front + 0.42], [0.42, 0, 0]);
+  const colors = ['#e63946', '#ffd02e', '#3f8efc', '#ff8c2e', '#9b5de5'];
+  [...colors, '#ff8fab'].forEach((color, i) => {
+    const x = (i < 3 ? -2.05 : 1.15) + (i % 3) * 0.45;
+    add(tube(0.15, 0.11, 0.24, 10), i % 2 ? '#8d99ae' : '#c96f4a', [x, 0.52, front + 0.2]);
+    for (let j = 0; j < 5; j++) add(ball(0.09, 7), color, [x + Math.sin(j * 1.26) * 0.11, 0.75 + (j % 2) * 0.07, front + 0.2 + Math.cos(j * 1.26) * 0.09]);
+  });
+  for (let i = 0; i < 8; i++) add(block(w / 8, 0.08, 1), i % 2 ? '#ffffff' : '#ff8fab', [-w / 2 + (i + 0.5) * (w / 8), 2.12, front + 0.35], [0.42, 0, 0]);
   flowerSign(add, 0, 3.05, d / 2 - 0.35, 1.7);
   return { solid: s.mesh('solid'), windows: s.geometry('windows') };
 }
@@ -347,37 +357,32 @@ function schoolMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
   return { solid: s.mesh('solid'), windows: s.geometry('windows') };
 }
 
-/** Stone walls, a chimney, an anvil and the smith's tools. */
+/** Stone walls, a chimney and the smith's tools. */
 function workshopMesh(): { solid: THREE.Mesh; windows: THREE.BufferGeometry } {
   const s = new Shaper<'solid' | 'windows'>();
   const { w, d } = WORKSHOP;
-  const front = d / 2 - 0.9;
+  const front = d / 2 - 0.4;
   const add: AddPart = (shape, color, at, turn) => s.add('solid', shape, color, { at, turn });
-  add(block(w, 2.4, d - 0.9), '#b4bec9', [0, 1.2, -0.45]);
+  add(block(w, 2.4, d - 0.4), '#b4bec9', [0, 1.2, -0.2]);
   for (let i = 0; i < 22; i++) add(block(0.42, 0.22, 0.04), i % 2 ? '#a3adb8' : '#c6ced7', [-w / 2 + 0.35 + ((i * 1.13) % (w - 0.7)), 0.25 + (i % 7) * 0.32, front + 0.01]);
   add(roof(w + 0.7, 1.35, d - 0.1), '#c65f3a', [0, 2.35, -0.3]);
   add(block(0.75, 1.7, 0.75), '#8d97a3', [-w * 0.3, 3.3, -0.8]);
   add(block(0.92, 0.16, 0.92), '#6b7583', [-w * 0.3, 4.2, -0.8]);
-  add(block(1.9, 1.75, 0.08), '#4a3a34', [-0.95, 0.9, front + 0.02]);
-  s.add('windows', block(0.9, 0.55, 0.06), GLASS, { at: [-0.95, 0.65, front + 0.05] });
-  for (const x of [-1.95, 0.05]) add(block(0.18, 1.9, 0.14), DARK_WOOD, [x, 0.95, front + 0.05]);
-  add(block(2.2, 0.2, 0.16), DARK_WOOD, [-0.95, 1.85, front + 0.05]);
+  frontDoor(add, front, '#8a4f3a');
+  add(block(1.3, 0.95, 0.06), DARK_WOOD, [-1.6, 1.3, front + 0.02]);
+  s.add('windows', block(1.1, 0.75, 0.06), GLASS, { at: [-1.6, 1.3, front + 0.05] });
   // Tools on the wall.
-  add(block(1.5, 0.08, 0.1), DARK_WOOD, [1.35, 1.75, front + 0.05]);
+  add(block(1.5, 0.08, 0.1), DARK_WOOD, [1.6, 1.75, front + 0.05]);
   for (const [i, color] of ['#8d99ae', '#5c6b7a', '#8d99ae'].entries()) {
-    add(tube(0.03, 0.03, 0.6, 7), WOOD, [0.9 + i * 0.45, 1.42, front + 0.1]);
-    add(block(0.24, 0.13, 0.08), color, [0.9 + i * 0.45, 1.16, front + 0.1]);
+    add(tube(0.03, 0.03, 0.6, 7), WOOD, [1.15 + i * 0.45, 1.42, front + 0.1]);
+    add(block(0.24, 0.13, 0.08), color, [1.15 + i * 0.45, 1.16, front + 0.1]);
   }
-  // The anvil on its block, a bucket and a pile of logs.
-  add(tube(0.28, 0.32, 0.45, 12), WOOD, [0.55, 0.22, front + 0.65]);
-  add(block(0.3, 0.16, 0.24), '#4a5568', [0.55, 0.53, front + 0.65]);
-  add(block(0.66, 0.16, 0.28), '#5c6b7a', [0.55, 0.69, front + 0.65]);
-  add(cone(0.12, 0.3, 10), '#5c6b7a', [0.98, 0.7, front + 0.65], [0, 0, -Math.PI / 2]);
-  add(tube(0.2, 0.15, 0.32, 12), '#3a7fe0', [-2.15, 0.16, front + 0.5]);
+  // A bucket and a pile of logs.
+  add(tube(0.2, 0.15, 0.32, 12), '#3a7fe0', [-1.6, 0.16, front + 0.25]);
   for (let i = 0; i < 6; i++) {
-    const at: Triple = [1.6 + (i < 3 ? i * 0.27 : i < 5 ? (i - 3) * 0.27 + 0.135 : 0.27), 0.14 + (i < 3 ? 0 : i < 5 ? 0.23 : 0.46), front + 0.4];
-    add(tube(0.135, 0.135, 0.6, 10), WOOD, at, [Math.PI / 2, 0, 0]);
-    add(tube(0.1, 0.1, 0.61, 10), '#e5bd86', at, [Math.PI / 2, 0, 0]);
+    const at: Triple = [1.6 + (i < 3 ? i * 0.27 : i < 5 ? (i - 3) * 0.27 + 0.135 : 0.27), 0.14 + (i < 3 ? 0 : i < 5 ? 0.23 : 0.46), front + 0.25];
+    add(tube(0.135, 0.135, 0.4, 10), WOOD, at, [Math.PI / 2, 0, 0]);
+    add(tube(0.1, 0.1, 0.41, 10), '#e5bd86', at, [Math.PI / 2, 0, 0]);
   }
   hammerSign(add, 0, 2.95, d / 2 - 0.3);
   return { solid: s.mesh('solid'), windows: s.geometry('windows') };

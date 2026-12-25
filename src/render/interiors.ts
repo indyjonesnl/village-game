@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { FIND_IDS, FISH, INSECTS } from '../data/finds';
+import { FISH, INSECTS } from '../data/finds';
 import { BACK, CLASSROOM, DONATION_BOX, FRONT, GAP, INTERIORS, LESSON_SPOTS, MUSEUM_DESK, MUSEUM_ROOMS, PUPIL_DESKS, SCHOOL_DESK, type Stand, STANDS, STEP_Z, WALL, type Wing } from '../data/interiors';
 import type { Point } from '../data/layout';
 import { regionOf } from '../sim/regions';
 import type { FindId, World } from '../sim/types';
-import { icon } from '../ui/icons';
+import { icon, type IconName } from '../ui/icons';
 import { ball, block, cone, dome, jewel, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 const HEIGHT = 2.7;
@@ -16,11 +16,11 @@ const TRIM = '#fff8ea';
 /** Height of the stool a pupil sits on. */
 export const STOOL = 0.42;
 
-type Add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple, size?: Triple | number) => void;
-const adder = <K extends string>(s: Shaper<K>, key: K): Add => (shape, color, at, turn, size) => void s.add(key, shape, color, { at, turn, size });
+export type Add = (shape: THREE.BufferGeometry, color: string, at: Triple, turn?: Triple, size?: Triple | number) => void;
+export const adder = <K extends string>(s: Shaper<K>, key: K): Add => (shape, color, at, turn, size) => void s.add(key, shape, color, { at, turn, size });
 
 /** Floor, back wall and the walls on both sides of a room, open at the front. */
-function shell(add: Add, x0: number, x1: number, wall: string, floor: string, doors: { left: boolean; right: boolean }): void {
+export function shell(add: Add, x0: number, x1: number, wall: string, floor: string, doors: { left: boolean; right: boolean }): void {
   const [w, x] = [x1 - x0, (x0 + x1) / 2];
   const middle = (BACK + FRONT) / 2;
   add(block(w, 0.1, DEPTH), floor, [x, -0.05, middle]);
@@ -37,7 +37,7 @@ function shell(add: Add, x0: number, x1: number, wall: string, floor: string, do
   }
 }
 
-function doormat(add: Add, { x, z }: Point): void {
+export function doormat(add: Add, { x, z }: Point): void {
   add(block(1.3, 0.03, 0.7), '#5fb548', [x, 0.015, z]);
   add(block(1.1, 0.035, 0.52), '#8ed17a', [x, 0.018, z]);
   add(star(0.17), '#fff3dc', [x, 0.04, z], [-Math.PI / 2, 0, 0]);
@@ -54,15 +54,14 @@ function openBook(add: Add, x: number, y: number, z: number): void {
 // --- Pictures ----------------------------------------------------------------
 
 const COLUMNS = 8;
-const ROWS = Math.ceil(FIND_IDS.length / COLUMNS);
 const CELL = 128;
 /** Pictures lean back a little, towards the viewer. */
 const LEAN = 0.5;
 
-/** All finds drawn side by side, so that everything on show is painted in one go. */
-function sheet(): THREE.Texture {
-  const cells = FIND_IDS.map((id, i) => icon(id).replace('<svg ', `<svg x="${(i % COLUMNS) * CELL + 4}" y="${Math.floor(i / COLUMNS) * CELL + 4}" width="${CELL - 8}" height="${CELL - 8}" `));
-  const [w, h] = [COLUMNS * CELL, ROWS * CELL];
+/** All pictures of a building side by side, so that they are painted in one go. */
+function sheet(names: IconName[], rows: number): THREE.Texture {
+  const cells = names.map((id, i) => icon(id).replace('<svg ', `<svg x="${(i % COLUMNS) * CELL + 4}" y="${Math.floor(i / COLUMNS) * CELL + 4}" width="${CELL - 8}" height="${CELL - 8}" `));
+  const [w, h] = [COLUMNS * CELL, rows * CELL];
   const map = new THREE.TextureLoader().load(`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${cells.join('')}</svg>`)}`);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
@@ -70,12 +69,14 @@ function sheet(): THREE.Texture {
 }
 
 /** Small pictures standing in the room; each can move, turn round and be dark. */
-class Pictures {
+export class Pictures {
   readonly mesh: THREE.Mesh;
   private readonly at: THREE.BufferAttribute;
   private readonly shade: THREE.BufferAttribute;
 
-  constructor(private readonly ids: FindId[]) {
+  constructor(private readonly ids: IconName[]) {
+    const names = [...new Set(ids)];
+    const rows = Math.ceil(names.length / COLUMNS);
     const shape = new THREE.BufferGeometry();
     const n = ids.length * 4;
     this.at = new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -83,13 +84,13 @@ class Pictures {
     const uv = new Float32Array(n * 2);
     const index: number[] = [];
     ids.forEach((id, i) => {
-      const cell = FIND_IDS.indexOf(id);
-      const [u, v] = [(cell % COLUMNS) / COLUMNS, 1 - Math.floor(cell / COLUMNS) / ROWS];
-      uv.set([u, v, u + 1 / COLUMNS, v, u, v - 1 / ROWS, u + 1 / COLUMNS, v - 1 / ROWS], i * 8);
+      const cell = names.indexOf(id);
+      const [u, v] = [(cell % COLUMNS) / COLUMNS, 1 - Math.floor(cell / COLUMNS) / rows];
+      uv.set([u, v, u + 1 / COLUMNS, v, u, v - 1 / rows, u + 1 / COLUMNS, v - 1 / rows], i * 8);
       index.push(...[0, 2, 1, 2, 3, 1].map((k) => i * 4 + k));
     });
     shape.setAttribute('position', this.at).setAttribute('color', this.shade).setAttribute('uv', new THREE.BufferAttribute(uv, 2)).setIndex(index);
-    this.mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: sheet(), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: sheet(names, rows), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false;
   }
 
@@ -100,6 +101,11 @@ class Pictures {
       this.at.setXYZ(i * 4 + corner, x + (sx! * width) / 2, y + sy! * up, z - sy! * back);
       this.shade.setXYZ(i * 4 + corner, light, light, light);
     });
+  }
+
+  /** Nothing to see here now. */
+  hide(i: number): void {
+    this.put(i, 0, -9, 0, 0, 0, 0);
   }
 
   done(): void {

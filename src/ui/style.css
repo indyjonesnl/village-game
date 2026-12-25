@@ -97,6 +97,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .item .price .icon { width: 24px; height: 24px; }
 .stock { min-width: 26px; text-align: center; border-radius: 12px; color: #fff; background: var(--ink); }
 .stock.gold { position: absolute; top: 8px; right: 8px; font-size: 19px; color: var(--ink); background: var(--gold); }
+.item .facts .bargain { position: absolute; top: 4px; left: 6px; width: 34px; height: 34px; }
 .item .facts .in-season { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; }
 .catch .stock { position: relative; left: -24px; flex: none; padding: 2px 9px; font-size: 20px; }
 .detail .label { max-width: 190px; }

@@ -1,3 +1,4 @@
+import { BAKE_TABLES, COUNTERS } from '../data/interiors';
 import * as THREE from 'three';
 import { DECO_COLORS } from '../data/decorations';
 import { STAGE } from '../data/festivals';
@@ -259,8 +260,14 @@ export class Effects {
         if (villager) this.burst(villager.x, 1.7, villager.z, { count, colors: ['#ff6b8b', '#ffb3c6', '#ffffff'], speed: 0.9, up: 2, size: 0.09, life: 1.4, gravity: 0, spread: 0.35 });
         break;
       }
+      case 'ate': {
+        const { x, z } = BAKE_TABLES[event.table]!;
+        this.burst(x, 0.8, z, { count: 14, colors: ['#ffe9c9', '#d9924a', '#ff8fab'], speed: 0.8, up: 1.8, size: 0.06, life: 0.8, spread: 0.3 });
+        break;
+      }
       case 'baking': case 'bakeReady': case 'bakeTaken':
-        this.burst(PLACES.bakery.x, 1.3, PLACES.bakery.z, { count: 18, colors: ['#ffffff', '#ffe9c9', '#ffc93c'], speed: 1, up: 2, size: 0.09, life: 1.2, gravity: 0.5, spread: 0.8 });
+        // What is ready can be smelled outside too.
+        for (const { x, z } of event.type === 'bakeReady' ? [PLACES.bakery, COUNTERS.bakery] : [COUNTERS.bakery]) this.burst(x, 1.3, z, { count: 18, colors: ['#ffffff', '#ffe9c9', '#ffc93c'], speed: 1, up: 2, size: 0.09, life: 1.2, gravity: 0.5, spread: 0.8 });
         break;
       case 'animalPainted': {
         const animal = world.animals.find((a) => a.id === event.animal);

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
+import { COUNTERS } from './data/interiors';
 import { beforeEach, expect, test } from 'vitest';
 import { App, type AppScene } from './app';
 import { InputManager } from './input/manager';
 import { readSave, SaveError, type SaveFile } from './save/format';
 import type { SaveSlot, SaveStore } from './save/store';
-import { PLACES } from './data/layout';
 import { Settings } from './settings';
 import { testAvatar } from './sim/testing';
 import { createWorld } from './sim/world';
@@ -85,7 +85,7 @@ test('a new village: choose, make a character, play, and find it again', async (
 
 test('one child in the shop does not stop the other from walking', async () => {
   await playTogether();
-  Object.assign(app.world.players[1]!, { x: PLACES.shop.x, z: PLACES.shop.z + 1, facing: Math.PI });
+  Object.assign(app.world.players[1]!, { x: COUNTERS.shop.x, z: COUNTERS.shop.z + 0.9, facing: Math.PI });
   app.world.villagers = [];
   await press(1);
   expect(show(1)!.querySelector('.shop')).not.toBeNull();
@@ -102,7 +102,7 @@ test('one child in the shop does not stop the other from walking', async () => {
 
 test('a controller that dies closes its menu; coming back goes on playing', async () => {
   await playTogether();
-  Object.assign(app.world.players[1]!, { x: PLACES.shop.x, z: PLACES.shop.z + 1, facing: Math.PI });
+  Object.assign(app.world.players[1]!, { x: COUNTERS.shop.x, z: COUNTERS.shop.z + 0.9, facing: Math.PI });
   app.world.villagers = [];
   await press(1);
   const kept = pads[1];

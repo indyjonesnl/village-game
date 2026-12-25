@@ -131,6 +131,7 @@ export function soundFor(event: GameEvent): SoundName {
     case 'donated': return 'idea';
     case 'admired': return 'hello';
     case 'donations': return 'coins';
+    case 'ate': return 'hum';
     case 'flowerBought': return 'buy';
     case 'flowerReturned': return 'back';
     case 'flowerPlanted': return 'plant';
