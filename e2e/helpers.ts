@@ -1,12 +1,15 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import type { World } from '../src/sim/types';
+import type { Pack, World } from '../src/sim/types';
 
 export const world = (page: Page): Promise<World> => page.evaluate(() => (window as any).__village.world());
 export const advance = (page: Page, steps: number): Promise<void> => page.evaluate((n) => (window as any).__village.advance(n), steps);
-/** Changes the village directly, to skip long walks. Runs in the page. */
-export const change = <T>(page: Page, action: (w: World, value: T) => void, value?: T): Promise<void> =>
-  page.evaluate(`(${action})(window.__village.world(), ${JSON.stringify(value)})`);
+const MINE = '((w) => (w.players[0] ? w.packs[w.players[0].avatarId] : w.chest))(window.__village.world())';
+/** What the first player has with them. */
+export const mine = (page: Page): Promise<Pack> => page.evaluate(MINE);
+/** Changes the village, or what the first player has, directly, to skip long walks. Runs in the page. */
+export const change = <T>(page: Page, action: (w: World, value: T, mine: Pack) => void, value?: T): Promise<void> =>
+  page.evaluate(`(${action})(window.__village.world(), ${JSON.stringify(value)}, ${MINE})`);
 
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];

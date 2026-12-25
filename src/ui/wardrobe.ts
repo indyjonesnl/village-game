@@ -1,4 +1,4 @@
-import { allowedHats, BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, randomAvatar, SHOES, SKINS, TOPS } from '../data/avatars';
+import { allowedHats, BOTTOMS, COLORS, EMBLEMS, EXTRAS, FACES, HAIRS, OWN_COLORS, randomAvatar, SHOES, SKINS, TOPS } from '../data/avatars';
 import { TEXT } from '../data/en';
 import type { Portraits } from '../render/portraits';
 import type { Avatar, GiftHat } from '../sim/types';
@@ -6,10 +6,11 @@ import { el, picture } from './dom';
 import { icon } from './icons';
 import { MenuGrid, type MenuInput, type Screen } from './menu';
 
-const PARTS = ['skin', 'face', 'hair', 'top', 'bottom', 'shoes', 'hat', 'extra'] as const;
+const PARTS = ['skin', 'face', 'hair', 'top', 'bottom', 'shoes', 'hat', 'extra', 'emblem'] as const;
 type Part = (typeof PARTS)[number];
-type ColorKey = 'hairColor' | 'topColor' | 'bottomColor' | 'shoesColor';
-const COLOR_OF: Partial<Record<Part, ColorKey>> = { hair: 'hairColor', top: 'topColor', bottom: 'bottomColor', shoes: 'shoesColor' };
+type ColorKey = 'color' | 'hairColor' | 'topColor' | 'bottomColor' | 'shoesColor';
+const COLOR_OF: Partial<Record<Part, ColorKey>> = { hair: 'hairColor', top: 'topColor', bottom: 'bottomColor', shoes: 'shoesColor', emblem: 'color' };
+const paints = (key: ColorKey): readonly string[] => (key === 'color' ? OWN_COLORS : COLORS);
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /** Dressing up: left and right pick a part, up and down change it, Do and the shoulder buttons change its colour. */
@@ -21,7 +22,7 @@ export class WardrobeScreen implements Screen {
       ...PARTS.map((part) => ({ id: part, icon: part, label: TEXT[part], enabled: true })),
       { id: 'done', icon: 'tick', label: TEXT.done, enabled: true },
     ],
-    10,
+    11,
   );
   private readonly canvas = el('canvas', 'model');
   private readonly swatches = el('div', 'swatches');
@@ -39,6 +40,8 @@ export class WardrobeScreen implements Screen {
     private readonly random: () => number = Math.random,
     /** What is printed on the buttons for the colour before and after. */
     private readonly buttonFor: (action: 'prev' | 'next') => string = () => '',
+    /** The other characters of the village: nobody can have the same mark or own colour. */
+    private readonly others: Avatar[] = [],
   ) {
     this.look = { ...look };
     this.canvas.width = 300;
@@ -57,7 +60,7 @@ export class WardrobeScreen implements Screen {
   refresh(seconds: number): void {
     this.time += seconds;
     this.since += seconds;
-    this.portraits.draw(this.look, this.canvas, { turn: Math.sin(this.time * 0.8) * 0.7, pose: this.since < 0.5 ? 'hop' : 'idle', time: this.since < 0.5 ? this.since : this.time });
+    this.portraits.draw(this.look, this.canvas, { turn: Math.sin(this.time * 0.8) * 0.7 + (this.part === 'emblem' ? Math.PI : 0), pose: this.since < 0.5 ? 'hop' : 'idle', time: this.since < 0.5 ? this.since : this.time });
   }
 
   private options(part: Part): (number | GiftHat | null)[] {
@@ -70,6 +73,7 @@ export class WardrobeScreen implements Screen {
       case 'shoes': return range(SHOES);
       case 'hat': return allowedHats(this.gifts);
       case 'extra': return [null, ...range(EXTRAS)];
+      case 'emblem': return range(EMBLEMS.length).filter((i) => !this.others.some((other) => other.emblem === i));
     }
   }
 
@@ -86,10 +90,18 @@ export class WardrobeScreen implements Screen {
     this.since = 0;
   }
 
+  private taken(key: ColorKey, color: number): boolean {
+    return key === 'color' && this.others.some((other) => other.color === color);
+  }
+
   private recolor(dir: number): void {
     const key = this.part && COLOR_OF[this.part];
     if (!key) return;
-    this.look = { ...this.look, [key]: (this.look[key] + dir + COLORS.length) % COLORS.length };
+    const count = paints(key).length;
+    let next = this.look[key];
+    do next = (next + dir + count) % count;
+    while (this.taken(key, next));
+    this.look = { ...this.look, [key]: next };
     this.showColors();
   }
 
@@ -104,14 +116,15 @@ export class WardrobeScreen implements Screen {
     };
     this.swatches.replaceChildren(
       cap('prev', -1),
-      ...COLORS.map((color, i) => {
+      ...paints(key).flatMap((color, i) => {
+        if (this.taken(key, i)) return [];
         const swatch = el('span', i === this.look[key] ? 'swatch chosen' : 'swatch');
         swatch.style.background = color;
         swatch.addEventListener('click', () => {
           this.look = { ...this.look, [key]: i };
           this.showColors();
         });
-        return swatch;
+        return [swatch];
       }),
       cap('next', 1),
     );
@@ -123,7 +136,8 @@ export class WardrobeScreen implements Screen {
       return 'close';
     }
     if (id === 'dice') {
-      this.look = { ...randomAvatar(this.random, this.look.id), name: this.look.name };
+      // A surprise look keeps the mark: that is how everybody knows whose things are whose.
+      this.look = { ...randomAvatar(this.random, this.look.id), name: this.look.name, emblem: this.look.emblem, color: this.look.color };
       this.since = 0;
     } else if (this.part && COLOR_OF[this.part]) this.recolor(1);
     else this.change(1);

@@ -8,13 +8,14 @@ import { animalFree } from './animals';
 import { festivalOf } from './seasons';
 import { type Command, type GameEvent, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { packOf } from './packs';
+import { mine, testAvatar } from './testing';
 import { DAY, HOUR, MORNING } from './time';
 import type { SeasonId, World } from './types';
 import { createWorld } from './world';
 
 const LAST = SEASON_DAYS - 1;
-const file = (world: unknown) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: unknown) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 const partyDay = (season: SeasonId): number => SEASON_IDS.indexOf(season) * SEASON_DAYS + LAST;
 
 const until = (w: World, clock: number): GameEvent[] => {
@@ -179,7 +180,7 @@ test('spring: no egg lies hidden right behind a building', () => {
 test('spring: twelve eggs lie where children can reach them, and the count is shared', () => {
   const { w, act } = party('spring', 2);
   expect(w.party.eggs).toHaveLength(EGGS);
-  const { coins } = w;
+  const { coins } = mine(w);
   const events: GameEvent[] = [];
   let turn = 0;
   for (const egg of [...w.party.eggs]) {
@@ -192,7 +193,7 @@ test('spring: twelve eggs lie where children can reach them, and the count is sh
   expect(new Set(found.map((e) => e.slot)).size).toBe(2);
   expect(types(events).filter((t) => t === 'allEggs')).toHaveLength(1);
   expect(w.party.eggs).toEqual([]);
-  expect(w.coins).toBeGreaterThan(coins);
+  expect(mine(w).coins).toBeGreaterThan(coins);
   expect(events.filter((e) => e.type === 'gift')).toEqual([{ type: 'gift', hat: FESTIVALS.spring.hat }]);
   expect(act({ type: 'do', slot: 0 })).toBeDefined();
 });
@@ -229,21 +230,21 @@ test('summer: rockets go up from the evening on, or as soon as everybody playing
 
 test('autumn: every new kind makes the soup better, golden crops are kept, and a bowl is enough to join in', () => {
   const { w, act } = party('autumn');
-  w.basket.carrot = { normal: 2, golden: 1 };
-  const { coins } = w;
+  mine(w).basket.carrot = { normal: 2, golden: 1 };
+  const { coins } = mine(w);
   const first = act({ type: 'soup', slot: 0, crop: 'carrot' });
   expect(first).toContainEqual({ type: 'soupAdded', slot: 0, crop: 'carrot', kinds: 1 });
   expect(first).toContainEqual({ type: 'gift', hat: FESTIVALS.autumn.hat });
-  expect(w.basket.carrot).toEqual({ normal: 1, golden: 1 });
-  const better = w.coins;
+  expect(mine(w).basket.carrot).toEqual({ normal: 1, golden: 1 });
+  const better = mine(w).coins;
   expect(better).toBeGreaterThan(coins);
   // The other child chose the same crop at the same moment: nothing is lost.
   expect(act({ type: 'soup', slot: 0, crop: 'carrot' })).toEqual([]);
-  expect(w.coins).toBe(better);
-  expect(w.basket.carrot).toEqual({ normal: 1, golden: 1 });
-  w.basket.pumpkin.golden = 1;
+  expect(mine(w).coins).toBe(better);
+  expect(mine(w).basket.carrot).toEqual({ normal: 1, golden: 1 });
+  mine(w).basket.pumpkin.golden = 1;
   expect(act({ type: 'soup', slot: 0, crop: 'pumpkin' })).toEqual([]);
-  expect(w.basket.pumpkin.golden).toBe(1);
+  expect(mine(w).basket.pumpkin.golden).toBe(1);
   expect(w.party.soup).toEqual(['carrot']);
 
   const poor = party('autumn');
@@ -264,10 +265,10 @@ test('winter: the tree never gets too full, and there is one parcel for each chi
   for (const slot of [0, 1] as const) {
     Object.assign(w.players[slot]!, { x: PARCELS[slot].x, z: PARCELS[slot].z + 0.9, facing: Math.PI });
     expect(findTarget(w, slot)).toEqual({ kind: 'parcel' });
-    const before = Object.values(w.decoBox).reduce((a, b) => a + b);
+    const before = Object.values(packOf(w, w.players[slot]!).decoBox).reduce((a, b) => a + b);
     const opened = act({ type: 'do', slot }).find((e) => e.type === 'parcelOpened')!;
     expect(SHOP_DECOS).toContain(opened.present);
-    expect(Object.values(w.decoBox).reduce((a, b) => a + b)).toBe(before + 1);
+    expect(Object.values(packOf(w, w.players[slot]!).decoBox).reduce((a, b) => a + b)).toBe(before + 1);
     expect(findTarget(w, slot)).not.toEqual({ kind: 'parcel' });
   }
 });
@@ -292,7 +293,7 @@ test('presents: a hat the first year, a decoration the second, then something fr
     };
     nextYear();
     expect(join()).toEqual([{ type: 'giftPiece', kind: piece }]);
-    expect(w.decoBox[piece]).toBe(1);
+    expect(mine(w).decoBox[piece]).toBe(1);
     nextYear();
     const third = join();
     expect(third).toHaveLength(1);
@@ -304,11 +305,11 @@ test('on ordinary days nothing of a festival can be used', () => {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   w.clock = 20 * HOUR;
-  w.basket.carrot.normal = 1;
+  mine(w).basket.carrot.normal = 1;
   Object.assign(w.players[0]!, { x: STAGE.x, z: STAGE.z + 1.6, facing: Math.PI });
   expect(findTarget(w, 0)?.kind).not.toBe('stage');
   expect(step(w, [{ type: 'rocket', slot: 0, color: 0 }, { type: 'soup', slot: 0, crop: 'carrot' }, { type: 'eatSoup', slot: 0 }, { type: 'hang', slot: 0, kind: 0 }])).toEqual([]);
-  expect(w.basket.carrot.normal).toBe(1);
+  expect(mine(w).basket.carrot.normal).toBe(1);
 });
 
 test('a festival is saved; villages from before it, or with odd values, join in on the same day', () => {

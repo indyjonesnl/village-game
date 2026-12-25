@@ -3,6 +3,7 @@ import type { Portraits } from '../render/portraits';
 import { MAX_AVATARS } from '../sim/players';
 import type { Avatar } from '../sim/types';
 import { el, picture } from './dom';
+import { emblemMark } from './emblem';
 import { icon } from './icons';
 import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
@@ -28,6 +29,7 @@ export class CharacterScreen implements Screen {
       icon: this.canvases[i]!,
       label: avatar.name || TEXT.character,
       enabled: true,
+      extra: emblemMark(avatar, 'emblem owner'),
     }));
     if (avatars.length < MAX_AVATARS) items.push({ id: 'new', icon: 'plus', label: TEXT.newCharacter, enabled: true });
     items.push(backItem(backButton()));

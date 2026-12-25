@@ -1,9 +1,10 @@
 import { ALWAYS_WET_SHARE, CROPS, GOLDEN_CHANCE, WET_HOURS } from '../data/crops';
 import { EXTRA_CHANCE, SEASON_GOLD } from '../data/seasons';
+import { ownerOf, ownerPack } from './packs';
 import { nextRandom } from './rng';
 import { inSeason } from './seasons';
 import { HOUR } from './time';
-import type { Crop, CropId, Tile, World } from './types';
+import type { Crop, CropId, Pack, Tile, World } from './types';
 
 export const WET_TICKS = WET_HOURS * HOUR;
 
@@ -36,17 +37,17 @@ export function growTiles(world: World): void {
   });
 }
 
-export function plant(world: World, index: number, crop: CropId): boolean {
+export function plant(world: World, pack: Pack, index: number, crop: CropId): boolean {
   const tile = world.tiles[index];
   if (!tile || tile.crop || tile.sprinkler) return false;
   if (crop !== 'carrot') {
-    if (world.seeds[crop] < 1) return false;
-    world.seeds[crop]--;
+    if (pack.seeds[crop] < 1) return false;
+    pack.seeds[crop]--;
     // The cheap ones go into the ground first, so what is left keeps its full worth.
-    const { cheap } = world.bargain;
+    const { cheap } = pack;
     if (cheap[crop]) cheap[crop]--;
   }
-  tile.crop = { id: crop, growth: 0, wetGrowth: 0 };
+  tile.crop = { id: crop, growth: 0, wetGrowth: 0, ...ownerOf(world, pack) };
   world.deeds.plant++;
   return true;
 }
@@ -63,17 +64,21 @@ export function water(world: World, index: number): boolean {
   return true;
 }
 
-/** Puts a ripe crop in the basket and leaves the soil empty. */
-export function pickCrop(world: World, tile: Tile, golden: boolean): void {
+/** Puts a ripe crop in this basket and leaves the soil empty. */
+export function pickCrop(world: World, pack: Pack, tile: Tile, golden: boolean): void {
   const { id } = tile.crop!;
-  world.basket[id][golden ? 'golden' : 'normal']++;
+  pack.basket[id][golden ? 'golden' : 'normal']++;
   world.deeds.harvest++;
   if (id === 'strawberry') world.deeds.harvestStrawberry++;
   if (id === 'pumpkin') world.deeds.harvestPumpkin++;
   tile.crop = null;
 }
 
-export function harvest(world: World, index: number): { crop: CropId; golden: boolean; extra: boolean } | null {
+/** New coins for helping with somebody else's crop. */
+export const HELP_COINS = 2;
+
+/** Picks a crop. It goes to whoever planted it; a helper gets a few coins. */
+export function harvest(world: World, pack: Pack, index: number): { crop: CropId; golden: boolean; extra: boolean; helped?: true } | null {
   const tile = world.tiles[index];
   const crop = tile?.crop;
   if (!tile || !crop || !isRipe(crop)) return null;
@@ -85,7 +90,10 @@ export function harvest(world: World, index: number): { crop: CropId; golden: bo
   const lesson = !world.goldenSeen && wetShare >= ALWAYS_WET_SHARE;
   const golden = lucky || lesson;
   if (golden) world.goldenSeen = true;
-  pickCrop(world, tile, golden);
-  if (extra) world.basket[crop.id].normal++;
-  return { crop: crop.id, golden, extra };
+  const owner = ownerPack(world, crop, pack);
+  pickCrop(world, owner, tile, golden);
+  if (extra) owner.basket[crop.id].normal++;
+  if (owner === pack) return { crop: crop.id, golden, extra };
+  pack.coins += HELP_COINS;
+  return { crop: crop.id, golden, extra, helped: true };
 }

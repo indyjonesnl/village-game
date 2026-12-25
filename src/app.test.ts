@@ -6,7 +6,7 @@ import { InputManager } from './input/manager';
 import { readSave, SaveError, type SaveFile } from './save/format';
 import type { SaveSlot, SaveStore } from './save/store';
 import { Settings } from './settings';
-import { testAvatar } from './sim/testing';
+import { mine, testAvatar } from './sim/testing';
 import { createWorld } from './sim/world';
 
 let files: Map<SaveSlot, SaveFile>;
@@ -53,7 +53,7 @@ async function start(withStore: SaveStore | null = store()) {
 async function playTogether() {
   const world = createWorld(1);
   world.avatars = [testAvatar('a'), testAvatar('b')];
-  files.set(0, { format: 'village-game', version: 1, savedAt: time, picture: '', world });
+  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
   await start();
   await press(0);
   await press(0);
@@ -161,10 +161,10 @@ test('leaving keeps the other child playing; the last one leaving saves and show
   };
   await leave(0);
   expect(app.world.players.map((p) => p.slot)).toEqual([1]);
-  app.world.coins = 77;
+  mine(app.world).coins = 77;
   await leave(1);
   expect(root.querySelector('.title')).not.toBeNull();
-  expect(files.get(0)!.world.coins).toBe(77);
+  expect(files.get(0)!.world.packs.b!.coins).toBe(77);
 });
 
 test('without storage the game can still be played, with a warning picture', async () => {
@@ -183,8 +183,8 @@ test('without storage the game can still be played, with a warning picture', asy
 async function openWith(broken: Partial<Record<'list' | 'load', (call: number) => void>>) {
   const world = createWorld(1);
   world.avatars = [testAvatar('a')];
-  world.coins = 999;
-  files.set(0, { format: 'village-game', version: 1, savedAt: time, picture: '', world });
+  world.chest.coins = 999;
+  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
   const good = store() as any;
   const calls = { list: 0, load: 0 };
   await start({
@@ -201,7 +201,7 @@ test('storage that fails once still finds the village', async () => {
   await openWith({ list: (n) => n === 1 && oops(), load: (n) => n === 1 && oops() });
   await press(0);
   await press(0);
-  expect(app.world.coins).toBe(999);
+  expect(app.world.chest.coins).toBe(999);
 });
 
 test('a village that cannot be read is never written over', async () => {
@@ -215,7 +215,7 @@ test('a village that cannot be read is never written over', async () => {
   expect(app.world.players).toHaveLength(1);
   expect(show(0)!.querySelector('.not-saving')!.classList.contains('shown')).toBe(true);
   await frame(1300);
-  expect(files.get(0)!.world.coins).toBe(999);
+  expect(files.get(0)!.world.chest.coins).toBe(999);
 });
 
 test('a damaged village leads back to the title', async () => {
@@ -227,7 +227,7 @@ test('a damaged village leads back to the title', async () => {
   await press(0);
   expect(root.querySelector('.title')).not.toBeNull();
   expect(root.querySelector('.characters')).toBeNull();
-  expect(files.get(0)!.world.coins).toBe(999);
+  expect(files.get(0)!.world.chest.coins).toBe(999);
 });
 
 test('a village without characters is not kept', async () => {
@@ -277,11 +277,11 @@ test('coming back after days gives a present', async () => {
   await playTogether();
   const file = files.get(0)!;
   file.savedAt = time - 4 * 86_400_000;
-  file.world.coins = 1;
+  mine(file.world).coins = 1;
   await start();
   await press(0);
   await press(0);
-  expect(app.world.coins).toBe(21);
+  expect(mine(app.world).coins).toBe(21);
   expect(root.querySelector('.card')!.textContent).toContain('+20');
   expect(root.querySelector('.card')).not.toBeNull();
 });

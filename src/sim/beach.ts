@@ -6,10 +6,11 @@ import { solidAt } from './ground';
 import { aroundIsland } from './island';
 import { type Area, freeIn } from './movement';
 import { regionOf } from './regions';
+import { packOf } from './packs';
 import { nextRandom } from './rng';
 import { inHole } from './snow';
 import { dayOrNight, STEPS_PER_SECOND } from './time';
-import type { FindId, FishId, Line, Player, ShellId, Slot, World } from './types';
+import type { FindId, FishId, Line, Pack, Player, ShellId, Slot, World } from './types';
 
 export { isBeach } from './regions';
 export const beachOpen = (world: World): boolean => world.ideas.includes('beachPath');
@@ -39,15 +40,15 @@ export interface Found {
 }
 
 /** The first of a kind is kept for the museum; the others can be sold. */
-export function addFind(world: World, id: FindId, golden: boolean): Found {
+export function addFind(world: World, pack: Pack, id: FindId, golden: boolean): Found {
   const first = !world.found.includes(id);
   if (first) {
     world.found.push(id);
     world.deeds.finds = world.found.length;
     if (id in INSECTS) world.deeds.insects++;
     // The penguin beside the hole in the ice would not understand waiting for a second one.
-    if (id in FISH && FISH[id as FishId].water === 'ice') world.basket[id].normal++;
-  } else world.basket[id][golden ? 'golden' : 'normal']++;
+    if (id in FISH && FISH[id as FishId].water === 'ice') pack.basket[id].normal++;
+  } else pack.basket[id][golden ? 'golden' : 'normal']++;
   return { id, golden: golden && !first, first };
 }
 
@@ -77,7 +78,7 @@ export function collectShells(world: World): (Found & Point & { slot: Slot })[] 
   const found: (Found & Point & { slot: Slot })[] = [];
   world.shells = world.shells.filter(({ id, golden, x, z }) => {
     const player = world.players.find((p) => Math.hypot(p.x - x, p.z - z) < 0.9);
-    if (player) found.push({ slot: player.slot, ...addFind(world, id, golden), x, z });
+    if (player) found.push({ slot: player.slot, ...addFind(world, packOf(world, player), id, golden), x, z });
     return !player;
   });
   return found;
@@ -123,7 +124,7 @@ type Tug = { type: 'fishBites' | 'fishAway'; slot: Slot; x: number; z: number } 
 
 function land(world: World, player: Player, line: Line, chance: number): Tug {
   player.line = null;
-  return { type: 'found', slot: player.slot, ...addFind(world, line.fish, nextRandom(world) < chance), x: line.x, z: line.z };
+  return { type: 'found', slot: player.slot, ...addFind(world, packOf(world, player), line.fish, nextRandom(world) < chance), x: line.x, z: line.z };
 }
 
 function miss(world: World, player: Player, line: Line): Tug {
@@ -155,11 +156,11 @@ export function fish(world: World, player: Player): Tug[] {
 export const museumOpen = (world: World): boolean => world.villagers.some((v) => v.id === 'curator');
 
 /** Gives the first of a kind to the museum. Returns the present that comes with it, if any. */
-export function donate(world: World, id: FindId): { count: number; present: (typeof MUSEUM_PRESENTS)[number] | undefined } | null {
+export function donate(world: World, pack: Pack, id: FindId): { count: number; present: (typeof MUSEUM_PRESENTS)[number] | undefined } | null {
   if (!museumOpen(world) || !world.found.includes(id) || world.given.includes(id)) return null;
   world.given.push(id);
   const count = world.given.length;
   const present = MUSEUM_PRESENTS.find((p) => p.count === count);
-  if (present?.piece) world.decoBox[present.piece]++;
+  if (present?.piece) pack.decoBox[present.piece]++;
   return { count, present };
 }

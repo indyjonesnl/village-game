@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { change, collectErrors, joinWithNewCharacter, mine, press, startVillage, world } from './helpers';
 
 /** Puts a pretend Xbox controller in the browser. */
 async function plugIn(page: Page) {
@@ -58,9 +58,9 @@ test('a whole visit with a controller only, found back after reloading', async (
   await push(page, A);
   await expect.poll(async () => (await world(page)).players.length).toBe(1);
 
-  await change(page, (w) => {
+  await change(page, (w, _, mine) => {
     w.deeds.harvest = 3;
-    w.coins = 12;
+    mine.coins = 12;
     w.villagers = [];
     Object.assign(w.players[0]!, { x: -1, z: -7, facing: Math.PI });
   });
@@ -75,7 +75,7 @@ test('a whole visit with a controller only, found back after reloading', async (
   await push(page, A);
   await expect(page.locator('.shop')).toBeVisible();
   await push(page, A);
-  await expect.poll(async () => (await world(page)).coins).toBe(7);
+  await expect.poll(async () => (await mine(page)).coins).toBe(7);
   await push(page, B);
   await push(page, 9);
   await expect(page.locator('.pause')).toBeVisible();
@@ -89,7 +89,8 @@ test('a whole visit with a controller only, found back after reloading', async (
   await push(page, A);
   await expect.poll(async () => (await world(page)).players.length).toBe(1);
   const after = await world(page);
-  expect(after).toMatchObject({ coins: 7, ideas: ['sunflower'], avatars, seeds: { sunflower: 1 } });
+  expect(after).toMatchObject({ ideas: ['sunflower'], avatars });
+  expect(await mine(page)).toMatchObject({ coins: 7, seeds: { sunflower: 1 } });
   expect(errors).toEqual([]);
 });
 
@@ -157,7 +158,7 @@ test('without storage the game still plays and shows that it cannot save', async
 test('parents can copy a village out and in again, and delete it', async ({ page }) => {
   await startVillage(page);
   await joinWithNewCharacter(page, 0);
-  await change(page, (w) => void (w.coins = 321));
+  await change(page, (_w, _, mine) => void (mine.coins = 321));
   await press(page, 'Escape');
   while ((await page.locator('.pause .selected').getAttribute('data-id')) !== 'home') await press(page, 'd');
   await press(page, 'e');
@@ -178,15 +179,15 @@ test('parents can copy a village out and in again, and delete it', async ({ page
   await expect(page.locator('.title img.photo')).toHaveCount(1);
   await page.locator('[data-id="1"]').click();
   await expect(page.locator('.characters')).toContainText('Kim');
-  expect((await world(page)).coins).toBe(321);
+  expect(Object.values((await world(page)).packs)).toMatchObject([{ coins: 321 }]);
 });
 
 test('a basket with one of everything still fits: the menu scrolls along with the selection', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await startVillage(page);
   await joinWithNewCharacter(page, 0);
-  await change(page, (w) => {
-    for (const pile of Object.values(w.basket)) pile.normal = 2;
+  await change(page, (w, _, mine) => {
+    for (const pile of Object.values(mine.basket)) pile.normal = 2;
     w.villagers = [];
     Object.assign(w.players[0]!, { x: -1.5, z: 2.2, facing: Math.PI });
   });

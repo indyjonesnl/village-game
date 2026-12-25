@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, SHOES, SKINS, TOPS } from '../data/avatars';
+import { BOTTOMS, COLORS, EXTRAS, FACES, HAIRS, HATS, OWN_COLORS, SHOES, SKINS, TOPS, VILLAGER_LOOKS } from '../data/avatars';
 import type { Avatar } from '../sim/types';
+import { emblemShape } from './emblems';
 import { ball, block, cone, dome, jewel, paint, pill, ring, Shaper, star, type Triple, tube } from './shaper';
 
 export const POSES = ['idle', 'walk', 'hop', 'wave', 'plant', 'water', 'harvest', 'sleep', 'cheer', 'sit', 'fish', 'swing', 'swim', 'float'] as const;
@@ -392,6 +393,20 @@ function hammerShape(): THREE.BufferGeometry {
 }
 const TOOLS: Record<Tool, () => THREE.BufferGeometry> = { net: netShape, pickaxe: pickaxeShape, hammer: hammerShape };
 
+/** The backpack of a player's character, in their own colour. It says whose is whose from behind. */
+function addPack(s: Shaper<Joint>, { extra, emblem, color }: Avatar) {
+  const own = OWN_COLORS[color % OWN_COLORS.length]!;
+  // Under a cape there is no room for one: the mark goes on the cape itself.
+  const cape = extra !== null && extra % EXTRAS === 2;
+  if (!cape) {
+    s.add('torso', pill(0.13, 0.12), own, { at: [0, 0.2, -0.2], size: [1.2, 1, 0.75] });
+    for (const x of [-0.12, 0.12]) s.add('torso', block(0.035, 0.3, 0.02), own, { at: [x, 0.23, 0.145], turn: [-0.15, 0, 0] });
+  }
+  const [y, z, lean] = cape ? [0.1, -0.31, 0.28] : [0.2, -0.292, 0];
+  s.add('torso', tube(0.125, 0.125, 0.02, 20), own, { at: [0, y, z], turn: [Math.PI / 2 + lean, 0, 0] });
+  s.add('torso', emblemShape(emblem, 0.2), WHITE, { at: [0, y, z - 0.008], turn: [lean, Math.PI, 0] });
+}
+
 export function buildAvatar(look: Avatar): AvatarModel {
   const s = new Shaper<Joint>();
   const skin = SKINS[look.skin % SKINS.length]!;
@@ -405,6 +420,8 @@ export function buildAvatar(look: Avatar): AvatarModel {
   addBottom(s, look.bottom % BOTTOMS, pickColor(look.bottomColor), skin);
   addShoes(s, look.shoes % SHOES, pickColor(look.shoesColor));
   if (look.extra !== null) addExtra(s, look.extra % EXTRAS, accent);
+  // Villagers have no things of their own to carry.
+  if (!(look.id in VILLAGER_LOOKS)) addPack(s, look);
   s.add('can', tube(0.09, 0.11, 0.16), '#4cc9f0');
   s.add('can', tube(0.02, 0.03, 0.2, 8), '#4cc9f0', { at: [0, 0.03, 0.17], turn: [1, 0, 0] });
   s.add('can', ring(0.07, 0.014, Math.PI), '#2b86a8', { at: [0, 0.08, 0], turn: [0, Math.PI / 2, 0] });

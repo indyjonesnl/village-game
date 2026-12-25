@@ -17,20 +17,22 @@ import type { DeviceId } from '../input/device';
 import type { SaveStatus } from '../save/session';
 import { inBasket } from '../sim/bakery';
 import { stockOf } from '../sim/economy';
+import { packAt, packOf } from '../sim/packs';
 import { heldChoices, playerAt } from '../sim/players';
 import { regionOf } from '../sim/regions';
 import { findTarget, type Target } from '../sim/targeting';
 import { DAY } from '../sim/time';
 import { SEASON_DAYS } from '../data/seasons';
 import { festivalOf, seasonDay, seasonOf } from '../sim/seasons';
-import type { FlowerId, Player, Slot, World } from '../sim/types';
+import type { FlowerId, Pack, Player, Slot, World } from '../sim/types';
 import type { Hint } from '../sim/villagers';
 import { animate, el, picture, setText } from './dom';
+import { emblemMark } from './emblem';
 import { icon, type IconName } from './icons';
 
 export type Locate = (slot: Slot, x: number, y: number, z: number) => { x: number; y: number } | null;
 
-const PLACE_HEIGHT = { crate: 2.1, animalStore: 2.3, decoCart: 2.4, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1 };
+const PLACE_HEIGHT = { crate: 2.1, animalStore: 2.3, decoCart: 2.4, ideaTree: 2.2, bed: 1.4, wardrobe: 2.3, homeDoor: 2.1, chest: 1.5 };
 export const HINTS: Record<Hint, { icon: IconName; text: TextKey }> = {
   ideas: { icon: 'ideas', text: 'hintIdeas' },
   harvest: { icon: 'basket', text: 'hintHarvest' },
@@ -108,11 +110,15 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       return { icon: 'sledge', ...SLEDGE_STAND, y: 1.9 };
     case 'wild': {
       const { x, z, trust, fed, known } = world.wild.find((a) => a.kind === target.id)!;
-      return { icon: trust >= TRUST || known ? 'come' : fed ? 'heart' : (WILD[target.id].food.find((id) => world.basket[id].normal > 0) ?? WILD[target.id].wish), x, y: 1.5, z };
+      return { icon: trust >= TRUST || known ? 'come' : fed ? 'heart' : (WILD[target.id].food.find((id) => packAt(world, slot).basket[id].normal > 0) ?? WILD[target.id].wish), x, y: 1.5, z };
     }
     case 'rock':
       return { icon: 'pickaxe', ...ORES[target.index]!, y: 1.7 };
-    case 'chest':
+    case 'child': {
+      const { x, z } = playerAt(world, target.slot)!;
+      return { icon: 'present', x, y: 2, z };
+    }
+    case 'clam':
       return { icon: CHESTS[target.index]!.kind === 'clam' ? 'pearl' : 'chest', ...CHESTS[target.index]!, y: 1.5 };
     case 'palm':
       return { icon: ISLAND_PALMS[target.index]!.fruit, ...ISLAND_PALMS[target.index]!, y: 2.1 };
@@ -134,7 +140,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'bargain':
       return { icon: world.bargain.item!, ...BARGAIN_STAND, y: 2 };
     case 'table':
-      return { icon: BAKE_IDS.find((id) => world.basket[id].normal > 0)!, ...BAKE_TABLES[target.index]!, y: 1.5 };
+      return { icon: BAKE_IDS.find((id) => packAt(world, slot).basket[id].normal > 0)!, ...BAKE_TABLES[target.index]!, y: 1.5 };
     case 'exit':
       return { icon: 'leave', ...INTERIORS[target.place].mat, y: 0.7 };
     case 'stand': {
@@ -154,20 +160,20 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'bakery':
       return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...COUNTERS.bakery, y: 1.9 };
     default: {
-      const icons = { crate: 'coin', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home' } as const;
+      const icons = { crate: 'coin', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home', chest: 'chest' } as const;
       return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
     }
   }
 }
 
-function countInHand(world: World, player: Player): string {
+function countInHand(pack: Pack, player: Player): string {
   if (player.held === 'carrot') return '∞';
   if (player.held === 'rod' || player.held === 'net' || player.held === 'pickaxe' || player.held === 'trowel') return '';
-  if (player.held === 'bigSprinkler') return String(world.bigSprinklers);
+  if (player.held === 'bigSprinkler') return String(pack.bigSprinklers);
   const flower = FLOWER_IDS.find((id) => id === player.held);
-  if (flower) return String(world.flowerSeeds[flower]);
-  if (player.held !== 'decoBox') return String(stockOf(world, player.held as Parameters<typeof stockOf>[1]));
-  return String(player.deco ? world.decoBox[player.deco] : Object.values(world.decoBox).reduce((sum, n) => sum + n, 0));
+  if (flower) return String(pack.flowerSeeds[flower]);
+  if (player.held !== 'decoBox') return String(stockOf(pack, player.held as Parameters<typeof stockOf>[1]));
+  return String(player.deco ? pack.decoBox[player.deco] : Object.values(pack.decoBox).reduce((sum, n) => sum + n, 0));
 }
 
 /** What one player sees on top of the village. */
@@ -190,12 +196,14 @@ export class Hud {
   private readonly rideStars = el('span', 'number');
   private readonly ride = el('div', 'holding ride', picture(icon('star')), this.rideStars);
   private readonly cosiness = el('span', 'cosiness', picture(icon('heart')), this.hearts);
-  private readonly purse = el('div', 'purse', picture(icon('coin')), this.coins, this.cosiness);
+  /** Whose half of the screen this is. */
+  private readonly emblem = el('span', 'whose');
+  private readonly purse = el('div', 'purse', this.emblem, picture(icon('coin')), this.coins, this.cosiness);
   /** Good news waits its turn. */
   private readonly cards: HTMLElement[] = [];
   private cardLeft = 0;
   private hint: { villager: string; left: number } | null = null;
-  private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0, calendar: -1 };
+  private shown = { held: '', action: '', choices: '', coins: 0, cosy: 0, calendar: -1, mark: '' };
 
   constructor(private readonly slot: Slot, private readonly locate: Locate, private readonly doButton: (device: DeviceId | null) => string) {
     this.el = el('div', 'hud', this.curtain, this.purse, this.sky, this.season, this.action, this.bubble, this.catch, this.notSaving, el('div', 'hand', this.choices, el('div', 'holding', this.held, this.count), this.ride));
@@ -260,9 +268,14 @@ export class Hud {
     const player = playerAt(world, this.slot);
     this.el.classList.toggle('hidden', !player);
     if (!player) return;
-    if (world.coins !== this.shown.coins) animate(this.purse, world.coins > this.shown.coins ? 'pop' : 'dip');
-    this.shown.coins = world.coins;
-    setText(this.coins, String(world.coins));
+    const pack = packOf(world, player);
+    const self = world.avatars.find((avatar) => avatar.id === player.avatarId);
+    const mark = self ? `${self.emblem},${self.color}` : '';
+    if (self && mark !== this.shown.mark) this.emblem.replaceChildren(emblemMark(self));
+    this.shown.mark = mark;
+    if (pack.coins !== this.shown.coins) animate(this.purse, pack.coins > this.shown.coins ? 'pop' : 'dip');
+    this.shown.coins = pack.coins;
+    setText(this.coins, String(pack.coins));
 
     // On a sledge both hands are busy: there the stars count.
     this.el.classList.toggle('sledging', player.sledge !== null);
@@ -274,14 +287,14 @@ export class Hud {
       this.held.setAttribute('aria-label', TEXT[inHand]);
       animate(this.held, 'pop');
     }
-    setText(this.count, countInHand(world, player));
+    setText(this.count, countInHand(pack, player));
     if (world.cosy.length !== this.shown.cosy) {
       this.shown.cosy = world.cosy.length;
       setText(this.hearts, String(world.cosy.length));
       this.cosiness.classList.toggle('shown', world.cosy.length > 0);
       animate(this.cosiness, 'pop');
     }
-    const choices = heldChoices(world);
+    const choices = heldChoices(world, pack);
     const key = `${choices.join()}|${player.held}`;
     if (key !== this.shown.choices) {
       this.shown.choices = key;
@@ -328,7 +341,7 @@ export class Hud {
       this.moveTo(bubble, this.inView(at) ? at : null);
       if (!wish) continue;
       const key = `${wish.item}${wish.count}`;
-      bubble.classList.toggle('ready', inBasket(world, wish.item) >= wish.count);
+      bubble.classList.toggle('ready', inBasket(packOf(world, player), wish.item) >= wish.count);
       if (bubble.dataset.wish === key) continue;
       bubble.dataset.wish = key;
       bubble.firstElementChild!.replaceChildren(picture(icon(wish.item)), String(wish.count));

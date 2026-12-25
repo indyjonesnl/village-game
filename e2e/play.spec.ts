@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advance, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { advance, collectErrors, joinWithNewCharacter, mine, press, startVillage, world } from './helpers';
 
 test('a carrot from seed to basket, then a second player joins', async ({ page }) => {
   const errors = collectErrors(page);
@@ -16,7 +16,7 @@ test('a carrot from seed to basket, then a second player joins', async ({ page }
   await advance(page, 3100);
   await press(page, 'e');
   await expect.poll(async () => (await world(page)).deeds.harvest).toBe(1);
-  const { carrot } = (await world(page)).basket;
+  const { carrot } = (await mine(page)).basket;
   // Carrots are in season in spring, so one in two gives an extra one.
   expect([1, 2]).toContain(carrot.normal + carrot.golden);
 

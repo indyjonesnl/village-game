@@ -2,9 +2,11 @@ import { BASIC_FLOWERS, BOUQUET_SIZE, FLOWER_IDS, FLOWER_PRICE, FLOWERS, MAX_FLO
 import { flowerShopOpen } from './economy';
 import { fenceAt } from './fences';
 import { covers, flowerAt, isGrass } from './ground';
+import { HELP_COINS } from './farming';
+import { allPacks, ownerOf, ownerPack, packOf } from './packs';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
-import type { BouquetId, Flower, FlowerId, Player, World } from './types';
+import type { BouquetId, Flower, FlowerId, Pack, Player, World } from './types';
 
 export { flowerShopOpen } from './economy';
 
@@ -22,26 +24,31 @@ export const canPlantFlower = (world: World, gx: number, gz: number): boolean =>
   !fenceAt(world, gx, gz) &&
   !world.decorations.some((deco) => covers(deco, gx, gz, 0.3));
 
-const seedling = (kind: FlowerId, { gx, gz }: Cell): Flower => ({ kind, gx, gz, bloom: false, wet: false, tries: 0 });
+const seedling = (kind: FlowerId, { gx, gz }: Cell, { by }: { by?: string }): Flower => ({ kind, gx, gz, bloom: false, wet: false, tries: 0, ...(by === undefined ? {} : { by }) });
 
-export function plantFlower(world: World, kind: FlowerId, cell: Cell): boolean {
-  if (world.flowerSeeds[kind] < 1 || !canPlantFlower(world, cell.gx, cell.gz)) return false;
-  world.flowerSeeds[kind]--;
-  world.flowers.push(seedling(kind, cell));
+export function plantFlower(world: World, pack: Pack, kind: FlowerId, cell: Cell): boolean {
+  if (pack.flowerSeeds[kind] < 1 || !canPlantFlower(world, cell.gx, cell.gz)) return false;
+  pack.flowerSeeds[kind]--;
+  world.flowers.push(seedling(kind, cell, ownerOf(world, pack)));
   return true;
 }
 
 /** Out of the ground and into the hand, to stand somewhere else. What bloomed on it is picked. */
 export function takeFlower(world: World, player: Player, flower: Flower): void {
   world.flowers = world.flowers.filter((f) => f !== flower);
-  world.flowerSeeds[flower.kind]++;
-  if (flower.bloom) world.picked[flower.kind]++;
-  player.held = flower.kind;
+  const mine = packOf(world, player);
+  const pack = ownerPack(world, flower, mine);
+  pack.flowerSeeds[flower.kind]++;
+  if (flower.bloom) pack.picked[flower.kind]++;
+  if (pack === mine) player.held = flower.kind;
 }
 
-export function pickFlower(world: World, flower: Flower): void {
+/** Picks a bloom for whoever planted it; a helper gets a few coins. */
+export function pickFlower(world: World, pack: Pack, flower: Flower): void {
+  const owner = ownerPack(world, flower, pack);
   flower.bloom = false;
-  world.picked[flower.kind]++;
+  owner.picked[flower.kind]++;
+  if (owner !== pack) pack.coins += HELP_COINS;
 }
 
 const touching = (a: Cell, b: Cell): boolean => Math.max(Math.abs(a.gx - b.gx), Math.abs(a.gz - b.gz)) <= 1;
@@ -68,7 +75,7 @@ function sprout(world: World, kind: FlowerId, parents: Flower[], cells: Cell[]):
     for (const parent of parents) parent.tries++;
     return null;
   }
-  const flower = seedling(kind, cells[Math.floor(nextRandom(world) * cells.length)]!);
+  const flower = seedling(kind, cells[Math.floor(nextRandom(world) * cells.length)]!, parents[0]!);
   world.flowers.push(flower);
   return flower;
 }
@@ -113,46 +120,47 @@ export function flowersMorning(world: World): Flower[] {
 // --- The flower shop -------------------------------------------------------
 
 export function buyFlower(world: World, player: Player, kind: FlowerId): boolean {
-  if (!flowerShopOpen(world) || !BASIC_FLOWERS.includes(kind) || world.coins < FLOWER_PRICE) return false;
-  world.coins -= FLOWER_PRICE;
-  world.flowerSeeds[kind]++;
+  const pack = packOf(world, player);
+  if (!flowerShopOpen(world) || !BASIC_FLOWERS.includes(kind) || pack.coins < FLOWER_PRICE) return false;
+  pack.coins -= FLOWER_PRICE;
+  pack.flowerSeeds[kind]++;
   player.held = kind;
   return true;
 }
 
-export function returnFlower(world: World, kind: FlowerId): boolean {
-  if (!BASIC_FLOWERS.includes(kind) || world.flowerSeeds[kind] < 1) return false;
-  world.flowerSeeds[kind]--;
-  world.coins += FLOWER_PRICE;
+export function returnFlower(pack: Pack, kind: FlowerId): boolean {
+  if (!BASIC_FLOWERS.includes(kind) || pack.flowerSeeds[kind] < 1) return false;
+  pack.flowerSeeds[kind]--;
+  pack.coins += FLOWER_PRICE;
   return true;
 }
 
 /** Sells one flower of a kind, or all of them. Returns the coins earned. */
-export function sellFlowers(world: World, kind: FlowerId | 'all'): number {
+export function sellFlowers(pack: Pack, kind: FlowerId | 'all'): number {
   let earned = 0;
   for (const id of FLOWER_IDS) {
-    const count = kind === 'all' ? world.picked[id] : kind === id ? Math.min(1, world.picked[id]) : 0;
-    world.picked[id] -= count;
+    const count = kind === 'all' ? pack.picked[id] : kind === id ? Math.min(1, pack.picked[id]) : 0;
+    pack.picked[id] -= count;
     earned += count * FLOWERS[id].sellPrice;
   }
-  world.coins += earned;
+  pack.coins += earned;
   return earned;
 }
 
 /** The plainest flowers that make this bouquet, or null when there are too few. A simple one is not worth a rainbow flower. */
-export function bouquetFlowers(world: World, id: BouquetId): FlowerId[] | null {
+export function bouquetFlowers(pack: Pack, id: BouquetId): FlowerId[] | null {
   const most = (kind: FlowerId) => (id === 'fineBouquet' ? 1 : kind === 'rainbowFlower' ? 0 : BOUQUET_SIZE);
-  const flowers = FLOWER_IDS.flatMap((kind) => Array.from({ length: Math.min(most(kind), world.picked[kind]) }, () => kind));
+  const flowers = FLOWER_IDS.flatMap((kind) => Array.from({ length: Math.min(most(kind), pack.picked[kind]) }, () => kind));
   return flowers.length < BOUQUET_SIZE ? null : flowers.slice(0, BOUQUET_SIZE);
 }
 
-export function tieBouquet(world: World, id: BouquetId): boolean {
-  const flowers = flowerShopOpen(world) ? bouquetFlowers(world, id) : null;
+export function tieBouquet(world: World, pack: Pack, id: BouquetId): boolean {
+  const flowers = flowerShopOpen(world) ? bouquetFlowers(pack, id) : null;
   if (!flowers) return false;
-  for (const kind of flowers) world.picked[kind]--;
-  world.basket[id].normal++;
+  for (const kind of flowers) pack.picked[kind]--;
+  pack.basket[id].normal++;
   return true;
 }
 
 /** Whether the children have this colour, or could simply buy it. */
-export const knowsFlower = (world: World, kind: FlowerId): boolean => BASIC_FLOWERS.includes(kind) || world.picked[kind] + world.flowerSeeds[kind] > 0 || world.flowers.some((f) => f.kind === kind);
+export const knowsFlower = (world: World, kind: FlowerId): boolean => BASIC_FLOWERS.includes(kind) || allPacks(world).some((pack) => pack.picked[kind] + pack.flowerSeeds[kind] > 0) || world.flowers.some((f) => f.kind === kind);

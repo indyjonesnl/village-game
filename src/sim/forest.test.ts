@@ -14,12 +14,12 @@ import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import { type Command, type GameEvent, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import { HOUR, MORNING } from './time';
 import type { FlowerId, InsectId, Slot, World } from './types';
 import { createWorld } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 function village(open = true) {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
@@ -44,9 +44,9 @@ test('the idea opens the gate; one child goes to the forest and back while the o
   Object.assign(p, { x: PLACES.forestGate.x + 1, z: PLACES.forestGate.z, facing: -Math.PI / 2 });
   expect(findTarget(w, 0)).toBeNull();
   w.ideas.push('sunflower', 'bigField');
-  w.coins = 200;
+  mine(w).coins = 200;
   w.deeds.plant = 40;
-  expect(step(w, [{ type: 'buyIdea', slot: 0, id: 'forestPath' }])).toContainEqual({ type: 'ideaBought', slot: 0, id: 'forestPath' });
+  expect(payFor(w, 'forestPath')).toContainEqual({ type: 'ideaBought', slot: 0, id: 'forestPath' });
   expect(findTarget(w, 0)).toEqual({ kind: 'gate', to: 'forest' });
   expect(act(w)).toContainEqual({ type: 'travelled', slot: 0, to: 'forest' });
   expect([regionOf(p.x), regionOf(q.x)]).toEqual(['forest', 'village']);
@@ -62,9 +62,9 @@ test('there is something to find at once: insects, logs, mushrooms and berries',
   toMorning(w);
   expect([w.insects, w.forage, w.logs.some((n) => n > 0)]).toEqual([[], [], false]);
   w.ideas.push('sunflower', 'bigField');
-  w.coins = 200;
+  mine(w).coins = 200;
   w.deeds.plant = 40;
-  step(w, [{ type: 'buyIdea', slot: 0, id: 'forestPath' }]);
+  payFor(w, 'forestPath');
   expect(w.forage).toHaveLength(MAX_FORAGE);
   expect(new Set(w.forage.map((f) => f.id)).size).toBe(2);
   expect(w.logs).toEqual(LOG_TREES.map(() => KNOCKS));
@@ -89,9 +89,9 @@ test('nobody gets stuck in the forest, and the far side of the brook can be reac
 
 test('the net waits in every hand once the forest is open', () => {
   const { w } = village(false);
-  expect(heldChoices(w)).not.toContain('net');
+  expect(heldChoices(w, mine(w))).not.toContain('net');
   w.ideas.push('forestPath');
-  expect(heldChoices(w)).toContain('net');
+  expect(heldChoices(w, mine(w))).toContain('net');
 });
 
 test('a resting insect is caught with one swing, and only with the net', () => {
@@ -229,9 +229,9 @@ test('three knocks give a log; the tree stays and has another one next morning',
   expect(findTarget(w, 0)).toEqual({ kind: 'tree', index: 3 });
   expect(act(w)).toContainEqual({ type: 'knocked', slot: 0, tree: 3, x: tree.x, z: tree.z, log: false });
   act(w);
-  expect(w.basket.wood.normal).toBe(0);
+  expect(mine(w).basket.wood.normal).toBe(0);
   expect(act(w)).toContainEqual({ type: 'knocked', slot: 0, tree: 3, x: tree.x, z: tree.z, log: true });
-  expect([w.basket.wood.normal, findTarget(w, 0)]).toEqual([1, null]);
+  expect([mine(w).basket.wood.normal, findTarget(w, 0)]).toEqual([1, null]);
   toMorning(w);
   expect(findTarget(w, 0)).toEqual({ kind: 'tree', index: 3 });
 });
@@ -242,7 +242,7 @@ test('mushrooms and berries are picked by walking over them, and come back in th
   const [first] = w.forage;
   Object.assign(p, { x: first!.x, z: first!.z });
   expect(step(w, [])).toContainEqual({ type: 'foraged', slot: 0, ...first });
-  expect(w.basket[first!.id].normal).toBeGreaterThan(0);
+  expect(mine(w).basket[first!.id].normal).toBeGreaterThan(0);
   Object.assign(p, { x: 0, z: 0 });
   toMorning(w);
   expect(w.forage).toHaveLength(MAX_FORAGE);
@@ -250,21 +250,21 @@ test('mushrooms and berries are picked by walking over them, and come back in th
 
 test('selling everything keeps the wood; it is only sold by itself', () => {
   const { w } = village();
-  w.basket.wood.normal = 3;
-  expect([basketCount(w), basketValue(w)]).toEqual([0, 0]);
-  w.basket.mushroom.normal = 2;
+  mine(w).basket.wood.normal = 3;
+  expect([basketCount(mine(w)), basketValue(mine(w))]).toEqual([0, 0]);
+  mine(w).basket.mushroom.normal = 2;
   step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);
-  expect([w.basket.wood.normal, w.basket.mushroom.normal, w.coins]).toEqual([3, 0, 2 * sellPrice('mushroom')]);
+  expect([mine(w).basket.wood.normal, mine(w).basket.mushroom.normal, mine(w).coins]).toEqual([3, 0, 2 * sellPrice('mushroom')]);
   Object.assign(w.players[0]!, { x: PLACES.crate.x, z: PLACES.crate.z + 1.2, facing: Math.PI });
   w.villagers = [];
   expect(act(w), 'the crate also opens for wood alone').toContainEqual({ type: 'openMenu', slot: 0, menu: 'sell' });
   step(w, [{ type: 'sell', slot: 0, crop: 'wood' }]);
-  expect(w.basket.wood.normal).toBe(2);
+  expect(mine(w).basket.wood.normal).toBe(2);
 });
 
 test('the clearing holds decorations and fences, but not the gate, the brook or the bridge, and no flowers', () => {
   const { w } = village();
-  w.flowerSeeds.redFlower = 1;
+  mine(w).flowerSeeds.redFlower = 1;
   expect(fits(w, 'bench', -186, 0, 0)).toBe(true);
   expect(canFence(w, -186, 0)).toBe(true);
   expect(canPlantFlower(w, -186, 0)).toBe(false);
@@ -301,7 +301,7 @@ test('24 finds bring one more hat, and earlier presents stay where they were', (
 test('older villages open with a closed forest, and nonsense is refused', () => {
   const old = JSON.parse(JSON.stringify(createWorld(1)));
   for (const key of ['insects', 'forage', 'logs']) delete old[key];
-  for (const id of [...INSECT_IDS, 'wood', 'mushroom', 'berries', 'forestPie']) delete old.basket[id];
+  for (const id of [...INSECT_IDS, 'wood', 'mushroom', 'berries', 'forestPie']) delete old.chest.basket[id];
   expect(readSave(file(old)).world).toEqual(createWorld(1));
   const { w } = village();
   toMorning(w);
@@ -318,8 +318,8 @@ test('two wild children in the forest break nothing', { timeout: 60_000 }, () =>
   for (let seed = 1; seed <= 4; seed++) {
     const { w } = village();
     w.rng = seed;
-    w.decoBox.bench = w.decoBox.bush = 20;
-    w.fencePieces = 20;
+    mine(w).decoBox.bench = mine(w).decoBox.bush = 20;
+    mine(w).fencePieces = 20;
     const dice = createWorld(seed + 70);
     const roll = (n: number) => Math.floor(nextRandom(dice) * n);
     const heading = [0, 0];
@@ -338,7 +338,7 @@ test('two wild children in the forest break nothing', { timeout: 60_000 }, () =>
       caught += events.filter((e) => e.type === 'found').length;
       logs += events.filter((e) => e.type === 'knocked' && e.log).length;
       for (const p of w.players) if (!p.seat && regionOf(p.x) === 'forest' && !free(w, p.x, p.z, 0.39)) throw new Error(`stuck at ${p.x}, ${p.z}`);
-      if (Object.values(w.basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
+      if (Object.values(mine(w).basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
       if (w.insects.length > MAX_INSECTS.forest + MAX_INSECTS.village) throw new Error('a plague');
       if (i % 4000 === 0) expect(readSave(file(w)).world.found).toEqual(w.found);
     }

@@ -12,12 +12,12 @@ import { heldChoices } from './players';
 import { nextRandom } from './rng';
 import { type Command, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import { MORNING } from './time';
 import type { Flower, FlowerId, World } from './types';
 import { createWorld } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 function village(open = true) {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
@@ -25,7 +25,7 @@ function village(open = true) {
     w.ideas.push('sunflower', 'strawberry', 'flowerShop');
     toMorning(w);
   }
-  w.coins = 1000;
+  mine(w).coins = 1000;
   return { w, p: w.players[0]! };
 }
 const toMorning = (w: World) => {
@@ -44,8 +44,8 @@ test('five cosiness hearts and 200 coins: the florist moves in and the shop open
   expect(findTarget(w, 0)).toBeNull();
   w.ideas.push('sunflower', 'strawberry');
   w.deeds.cosy = 5;
-  expect(step(w, [{ type: 'buyIdea', slot: 0, id: 'flowerShop' }])).toContainEqual({ type: 'ideaBought', slot: 0, id: 'flowerShop' });
-  expect(w.coins).toBe(800);
+  expect(payFor(w, 'flowerShop')).toContainEqual({ type: 'ideaBought', slot: 0, id: 'flowerShop' });
+  expect(mine(w).coins).toBe(800);
   expect(step(w, [{ type: 'buyFlower', slot: 0, kind: 'redFlower' }])).toEqual([]);
   expect(toMorning(w)).toContainEqual({ type: 'villagerArrived', id: 'florist' });
   expect(act(w)).toContainEqual({ type: 'wentIn', slot: 0 });
@@ -56,12 +56,12 @@ test('five cosiness hearts and 200 coins: the florist moves in and the shop open
 test('only the three basic colours are for sale, and they can be given back', () => {
   const { w, p } = village();
   for (const kind of FLOWER_IDS) step(w, [{ type: 'buyFlower', slot: 0, kind }]);
-  expect(w.coins).toBe(970);
-  expect(FLOWER_IDS.filter((id) => w.flowerSeeds[id])).toEqual(['redFlower', 'yellowFlower', 'blueFlower']);
+  expect(mine(w).coins).toBe(970);
+  expect(FLOWER_IDS.filter((id) => mine(w).flowerSeeds[id])).toEqual(['redFlower', 'yellowFlower', 'blueFlower']);
   expect(p.held, 'ready to plant').toBe('blueFlower');
   step(w, [{ type: 'returnFlower', slot: 0, kind: 'blueFlower' }, { type: 'returnFlower', slot: 0, kind: 'blueFlower' }]);
-  expect([w.coins, w.flowerSeeds.blueFlower, p.held]).toEqual([980, 0, 'carrot']);
-  w.flowerSeeds.orangeFlower = 1;
+  expect([mine(w).coins, mine(w).flowerSeeds.blueFlower, p.held]).toEqual([980, 0, 'carrot']);
+  mine(w).flowerSeeds.orangeFlower = 1;
   expect(step(w, [{ type: 'returnFlower', slot: 0, kind: 'orangeFlower' }])).toEqual([]);
 });
 
@@ -71,13 +71,13 @@ test('plant, water, wait for the morning, pick, and it blooms again', () => {
   lookAt(w, 0, 19);
   expect(findTarget(w, 0)).toEqual({ kind: 'flower', gx: 0, gz: 19, action: 'plant' });
   expect(act(w)).toContainEqual({ type: 'flowerPlanted', slot: 0, kind: 'redFlower', x: 0, z: 19 });
-  expect([p.held, w.flowerSeeds.redFlower, w.flowers.length]).toEqual(['carrot', 0, 1]);
+  expect([p.held, mine(w).flowerSeeds.redFlower, w.flowers.length]).toEqual(['carrot', 0, 1]);
   expect(act(w)).toContainEqual({ type: 'flowersWatered', slot: 0, at: [{ x: 0, z: 19 }] });
   expect(findTarget(w, 0), 'nothing left to do').toBeNull();
   for (let day = 1; day <= 2; day++) {
     toMorning(w);
     expect(act(w)).toContainEqual({ type: 'flowerPicked', slot: 0, kind: 'redFlower', x: 0, z: 19 });
-    expect(w.picked.redFlower).toBe(day);
+    expect(mine(w).picked.redFlower).toBe(day);
     expect(w.flowers[0]).toMatchObject({ bloom: false });
   }
   for (let i = 0; i < 20; i++) toMorning(w);
@@ -95,13 +95,13 @@ test('the big watering can also waters the flowers around', () => {
 
 test('the trowel moves flowers, also the colours that are not for sale', () => {
   const { w, p } = village();
-  expect(heldChoices(w)).not.toContain('trowel');
+  expect(heldChoices(w, mine(w))).not.toContain('trowel');
   w.flowers = [grown('orangeFlower', 0, 19)];
-  expect(heldChoices(w)).toContain('trowel');
+  expect(heldChoices(w, mine(w))).toContain('trowel');
   p.held = 'trowel';
   lookAt(w, 0, 19);
   expect(act(w)).toContainEqual({ type: 'flowerTaken', slot: 0, kind: 'orangeFlower', x: 0, z: 19 });
-  expect([w.flowers, w.flowerSeeds.orangeFlower, p.held]).toEqual([[], 1, 'orangeFlower']);
+  expect([w.flowers, mine(w).flowerSeeds.orangeFlower, p.held]).toEqual([[], 1, 'orangeFlower']);
   lookAt(w, 2, 19);
   act(w);
   expect(w.flowers).toMatchObject([{ kind: 'orangeFlower', gx: 2, gz: 19 }]);
@@ -113,13 +113,13 @@ test('taking up a flower in bloom also picks it', () => {
   p.held = 'trowel';
   lookAt(w, 0, 18);
   act(w);
-  expect([w.flowers.length, w.flowerSeeds.rainbowFlower, w.picked.rainbowFlower]).toEqual([0, 1, 1]);
+  expect([w.flowers.length, mine(w).flowerSeeds.rainbowFlower, mine(w).picked.rainbowFlower]).toEqual([0, 1, 1]);
 });
 
 test('a simple bouquet never uses the precious rainbow flowers', () => {
   const { w } = village();
-  w.picked.rainbowFlower = 5;
-  expect(bouquetFlowers(w, 'bouquet')).toBeNull();
+  mine(w).picked.rainbowFlower = 5;
+  expect(bouquetFlowers(mine(w), 'bouquet')).toBeNull();
 });
 
 test('flowers keep off paths, the field and the beach, and share their place with nothing', () => {
@@ -193,21 +193,21 @@ test('mixing never plants on taken ground or beyond the limit', () => {
 
 test('bouquets use the plainest flowers first; three colours make a finer one', () => {
   const { w } = village();
-  Object.assign(w.picked, { redFlower: 2, yellowFlower: 1, purpleFlower: 1, rainbowFlower: 1 });
+  Object.assign(mine(w).picked, { redFlower: 2, yellowFlower: 1, purpleFlower: 1, rainbowFlower: 1 });
   step(w, [{ type: 'tieBouquet', slot: 0, id: 'fineBouquet' }]);
-  expect(w.picked).toMatchObject({ redFlower: 1, yellowFlower: 0, purpleFlower: 0, rainbowFlower: 1 });
-  expect(w.basket.fineBouquet.normal).toBe(1);
+  expect(mine(w).picked).toMatchObject({ redFlower: 1, yellowFlower: 0, purpleFlower: 0, rainbowFlower: 1 });
+  expect(mine(w).basket.fineBouquet.normal).toBe(1);
   expect(step(w, [{ type: 'tieBouquet', slot: 0, id: 'bouquet' }])).toEqual([]);
-  w.picked.redFlower = 3;
+  mine(w).picked.redFlower = 3;
   expect(step(w, [{ type: 'tieBouquet', slot: 0, id: 'bouquet' }])).toEqual([{ type: 'bouquetTied', slot: 0, id: 'bouquet' }]);
-  expect([w.picked.redFlower, w.basket.bouquet.normal, sellPrice('bouquet'), sellPrice('fineBouquet')]).toEqual([0, 1, 30, 60]);
+  expect([mine(w).picked.redFlower, mine(w).basket.bouquet.normal, sellPrice('bouquet'), sellPrice('fineBouquet')]).toEqual([0, 1, 30, 60]);
 });
 
 test('loose flowers are sold at the flower shop only', () => {
   const { w } = village();
-  Object.assign(w.picked, { redFlower: 2, greenFlower: 1, rainbowFlower: 1 });
+  Object.assign(mine(w).picked, { redFlower: 2, greenFlower: 1, rainbowFlower: 1 });
   step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);
-  expect(w.coins).toBe(1000);
+  expect(mine(w).coins).toBe(1000);
   expect(step(w, [{ type: 'sellFlowers', slot: 0, kind: 'redFlower' }])).toEqual([{ type: 'sold', slot: 0, coins: 4 }]);
   expect(step(w, [{ type: 'sellFlowers', slot: 0, kind: 'all' }])).toEqual([{ type: 'sold', slot: 0, coins: 37 }]);
   expect(step(w, [{ type: 'sellFlowers', slot: 0, kind: 'all' }])).toEqual([]);
@@ -215,10 +215,10 @@ test('loose flowers are sold at the flower shop only', () => {
 
 test('everybody loves a bouquet', () => {
   const { w } = village();
-  w.basket.bouquet.normal = 1;
-  w.basket.egg.normal = 1;
-  expect(giveGift(w, 'shopkeeper', 'bouquet')).toBeGreaterThan(giveGift(w, 'child', 'egg'));
-  w.basket.bouquet.normal = 1;
+  mine(w).basket.bouquet.normal = 1;
+  mine(w).basket.egg.normal = 1;
+  expect(giveGift(w, mine(w), 'shopkeeper', 'bouquet')).toBeGreaterThan(giveGift(w, mine(w), 'child', 'egg'));
+  mine(w).basket.bouquet.normal = 1;
   expect(step(w, [{ type: 'giveGift', slot: 0, villager: 'gardener', item: 'bouquet' }])).toContainEqual({ type: 'gifted', slot: 0, villager: 'gardener', favourite: true });
 });
 
@@ -233,21 +233,22 @@ test('a befriended florist waters every flower in the morning', () => {
 
 test('older villages open without flowers; flowers are kept, lost ground returns them, nonsense is refused', () => {
   const old = JSON.parse(JSON.stringify(createWorld(1)));
-  for (const key of ['flowers', 'flowerSeeds', 'picked', 'school']) delete old[key];
-  for (const id of ['bouquet', 'fineBouquet']) delete old.basket[id];
+  for (const key of ['flowers', 'school']) delete old[key];
+  for (const key of ['flowerSeeds', 'picked']) delete old.chest[key];
+  for (const id of ['bouquet', 'fineBouquet']) delete old.chest.basket[id];
   for (const id of ['florist', 'teacher']) delete old.friends[id];
   expect(readSave(file(old)).world).toEqual(createWorld(1));
   const { w } = village();
   w.flowers = [grown('greenFlower', 0, 19), grown('redFlower', 0, 4)];
-  w.picked.blueFlower = 2;
+  mine(w).picked.blueFlower = 2;
   const { world } = readSave(file(w));
-  expect([world.flowers, world.flowerSeeds.redFlower, world.picked.blueFlower]).toEqual([[w.flowers[0]], 1, 2]);
-  expect(world.picked.redFlower, 'a bloom that had to move is kept').toBe(w.flowers[1]!.bloom ? 1 : 0);
+  expect([world.flowers, mine(world).flowerSeeds.redFlower, world.packs.a!.picked.blueFlower]).toEqual([[w.flowers[0]], 1, 2]);
+  expect(mine(world).picked.redFlower, 'a bloom that had to move is kept').toBe(w.flowers[1]!.bloom ? 1 : 0);
   for (const spoil of [
     (bad: any) => (bad.flowers[0].kind = 'weed'),
     (bad: any) => (bad.flowers[0].gx = 0.5),
     (bad: any) => bad.flowers.push({ ...bad.flowers[0] }),
-    (bad: any) => (bad.picked.redFlower = -1),
+    (bad: any) => (bad.packs.a.picked.redFlower = -1),
   ]) {
     const bad = JSON.parse(JSON.stringify(w));
     spoil(bad);
@@ -275,10 +276,10 @@ test('a wild child among the flowers loses nothing', { timeout: 60_000 }, () => 
     step(w, commands);
     if (i % 1000 === 0) {
       toMorning(w);
-      w.coins += 50;
+      mine(w).coins += 50;
       expect(readSave(file(w)).world.flowers).toEqual(w.flowers);
     }
-    if ([w.coins, ...Object.values(w.flowerSeeds), ...Object.values(w.picked)].some((n) => n < 0)) throw new Error('negative');
+    if ([mine(w).coins, ...Object.values(mine(w).flowerSeeds), ...Object.values(mine(w).picked)].some((n) => n < 0)) throw new Error('negative');
   }
   expect(new Set(kinds(w)).size).toBeGreaterThan(3);
 });

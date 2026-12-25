@@ -5,8 +5,9 @@ import type { Portraits } from '../render/portraits';
 import { inBasket } from '../sim/bakery';
 import { PRODUCT_IDS } from '../sim/economy';
 import { heartsOf } from '../sim/friends';
+import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
-import type { FriendId, ProductId, Slot, World } from '../sim/types';
+import type { FriendId, Pack, ProductId, Slot, World } from '../sim/types';
 import { hintFor } from '../sim/villagers';
 import { animate, el, picture } from './dom';
 import { HINTS } from './hud';
@@ -40,7 +41,7 @@ export class FriendCard implements Screen {
     this.wish = world().friends[id].wish;
     this.el = el('div', 'panel friend', el('div', 'heading', this.canvas, this.hearts), this.grid.el, this.detail);
     this.grid.onClick = (item) => this.choose(item);
-    const { icon: name, text } = HINTS[hintFor(world())];
+    const { icon: name, text } = HINTS[hintFor(world(), this.pack)];
     this.detail.append(picture(icon(name)), el('span', 'label', TEXT[text]));
     this.refresh();
   }
@@ -53,11 +54,16 @@ export class FriendCard implements Screen {
 
   private canGrant(): boolean {
     const { wish } = this;
-    return !!wish && this.stillWished() && inBasket(this.world(), wish.item) >= wish.count;
+    return !!wish && this.stillWished() && inBasket(this.pack, wish.item) >= wish.count;
   }
 
   private canGive(item: ProductId): boolean {
-    return !this.world().friends[this.id].gifted && inBasket(this.world(), item) > 0;
+    return !this.world().friends[this.id].gifted && inBasket(this.pack, item) > 0;
+  }
+
+  /** What this player has with them. */
+  private get pack(): Pack {
+    return packAt(this.world(), this.slot);
   }
 
   refresh(seconds = 0): void {
@@ -65,23 +71,23 @@ export class FriendCard implements Screen {
     this.portraits.draw(VILLAGER_LOOKS[this.id]!, this.canvas, { turn: Math.sin(this.time) * 0.3, pose: this.time < 1.2 ? 'wave' : 'idle', time: this.time });
     const world = this.world();
     const friend = world.friends[this.id];
-    const state = JSON.stringify([friend, world.basket]);
+    const state = JSON.stringify([friend, this.pack.basket]);
     if (state === this.shown) return;
     this.shown = state;
     const hearts = heartsOf(world, this.id);
     this.hearts.replaceChildren(...Array.from({ length: MAX_HEARTS }, (_, i) => picture(icon('heart'), i < hearts ? 'icon' : 'icon dark')));
-    if (!friend.gifted) for (const item of PRODUCT_IDS) if (item !== 'wood' && item !== 'stone' && inBasket(world, item) > 0) this.offered.add(item);
+    if (!friend.gifted) for (const item of PRODUCT_IDS) if (item !== 'wood' && item !== 'stone' && inBasket(this.pack, item) > 0) this.offered.add(item);
     const items: MenuItem[] = PRODUCT_IDS.filter((item) => this.offered.has(item)).map((item) => ({
       id: item,
       icon: item,
       label: TEXT[item],
       enabled: this.canGive(item),
-      extra: el('div', 'facts', el('span', 'stock', String(inBasket(world, item))), world.basket[item].golden ? el('span', 'stock gold', String(world.basket[item].golden)) : null, isFavourite(this.id, item) ? picture(icon('heart'), 'icon gives') : null),
+      extra: el('div', 'facts', el('span', 'stock', String(inBasket(this.pack, item))), this.pack.basket[item].golden ? el('span', 'stock gold', String(this.pack.basket[item].golden)) : null, isFavourite(this.id, item) ? picture(icon('heart'), 'icon gives') : null),
     }));
     if (this.wish) {
       const { item, count } = this.wish;
       const done = !this.stillWished();
-      const have = Math.min(count, inBasket(world, item));
+      const have = Math.min(count, inBasket(this.pack, item));
       const facts = done ? picture(icon('tick'), 'icon gives') : el('span', have >= count ? 'number good' : 'number', `${have}/${count}`);
       items.unshift({ id: 'wish', icon: item, label: TEXT.wish, enabled: this.canGrant(), extra: el('div', 'facts', facts, picture(icon('present'), 'icon gives')) });
     }

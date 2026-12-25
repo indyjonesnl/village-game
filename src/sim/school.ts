@@ -1,5 +1,5 @@
 import { CRAFT_MORNINGS, HARD, MAX_LEVEL, SCHOOL_PRESENTS, STREAK } from '../data/school';
-import type { LessonId, World } from './types';
+import type { LessonId, Pack, World } from './types';
 
 export const schoolOpen = (world: World): boolean => world.villagers.some((v) => v.id === 'teacher');
 
@@ -7,7 +7,7 @@ export const schoolOpen = (world: World): boolean => world.villagers.some((v) =>
 export const levelOf = (world: World, pupil: string, game: LessonId): number => world.school.pupils[pupil]?.[game]?.level ?? 0;
 
 /** Every finished game is a star, however it went. Returns the present that comes with it, if any. */
-export function finishLesson(world: World, pupil: string, game: LessonId, mistakes: number): { stars: number; present: (typeof SCHOOL_PRESENTS)[number] | undefined } {
+export function finishLesson(world: World, pack: Pack, pupil: string, game: LessonId, mistakes: number): { stars: number; present: (typeof SCHOOL_PRESENTS)[number] | undefined } {
   const { school } = world;
   const record = ((school.pupils[pupil] ??= {})[game] ??= { level: 0, good: 0, hard: 0 });
   record.good = mistakes === 0 ? record.good + 1 : 0;
@@ -16,7 +16,7 @@ export function finishLesson(world: World, pupil: string, game: LessonId, mistak
   if (record.hard === STREAK) Object.assign(record, { level: Math.max(0, record.level - 1), hard: 0 });
   const stars = ++school.stars;
   const present = SCHOOL_PRESENTS.find((p) => p.stars === stars);
-  if (present) world.decoBox[present.piece]++;
+  if (present) pack.decoBox[present.piece]++;
   return { stars, present };
 }
 

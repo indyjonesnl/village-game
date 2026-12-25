@@ -1,8 +1,9 @@
 import { TEXT } from '../data/en';
 import { CRAFT_IDS, CRAFTS } from '../data/workshop';
 import { inBasket } from '../sim/bakery';
+import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
-import type { CraftId, Slot, World } from '../sim/types';
+import type { CraftId, Pack, Slot, World } from '../sim/types';
 import { canCraft, gemsOf, hasHelper } from '../sim/workshop';
 import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
@@ -28,9 +29,14 @@ export class WorkshopScreen implements Screen {
     this.refresh();
   }
 
+  /** What this player has with them. */
+  private get pack(): Pack {
+    return packAt(this.world(), this.slot);
+  }
+
   refresh(): void {
     const world = this.world();
-    const have = { wood: inBasket(world, 'wood'), stone: inBasket(world, 'stone'), gems: gemsOf(world), coin: world.coins };
+    const have = { wood: inBasket(this.pack, 'wood'), stone: inBasket(this.pack, 'stone'), gems: gemsOf(this.pack), coin: this.pack.coins };
     const state = JSON.stringify([have, CRAFT_IDS.map((id) => hasHelper(world, id))]);
     if (state === this.shown) return;
     this.shown = state;
@@ -40,7 +46,7 @@ export class WorkshopScreen implements Screen {
         const { wood, stone, gems, coins } = CRAFTS[id];
         const needs = Object.entries({ wood, stone, gems, coin: coins }) as [keyof typeof have, number][];
         const chips = needs.filter(([, count]) => count > 0).map(([part, count]) => el('span', have[part] >= count ? 'need' : 'need missing', picture(icon(part)), String(count)));
-        return { id, icon: id, label: TEXT[id], enabled: canCraft(world, id), extra: el('div', 'needs', ...(hasHelper(world, id) ? [el('span', 'need', picture(icon('tick')))] : chips)) };
+        return { id, icon: id, label: TEXT[id], enabled: canCraft(world, this.pack, id), extra: el('div', 'needs', ...(hasHelper(world, id) ? [el('span', 'need', picture(icon('tick')))] : chips)) };
       }),
       backItem(this.backButton()),
     ]);
@@ -49,7 +55,7 @@ export class WorkshopScreen implements Screen {
 
   private choose(id: string): void {
     if (id === 'back') this.leaving = true;
-    else if (canCraft(this.world(), id as CraftId)) {
+    else if (canCraft(this.world(), this.pack, id as CraftId)) {
       this.send({ type: 'craft', slot: this.slot, id: id as CraftId });
       // It is in the player's hand now, ready to be placed.
       this.leaving = true;

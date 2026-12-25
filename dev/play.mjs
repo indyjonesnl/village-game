@@ -21,7 +21,8 @@ await page.evaluate(() => {
   const ripe = { carrot: 6000, sunflower: 8000, strawberry: 12000, pumpkin: 24000 };
   w.tiles.forEach((t, i) => (t.crop = { id: ids[i % 4], growth: Math.floor([0.1, 0.5, 1][Math.floor(i / 4)] * ripe[ids[i % 4]]), wetGrowth: 0 }));
   w.tiles[5].crop = null; w.tiles[5].sprinkler = true;
-  w.coins = 95; w.ideas = ['sunflower', 'strawberry']; w.seeds.sunflower = 3; w.seeds.strawberry = 1;
+  const pack = w.packs[w.players[0].avatarId];
+  pack.coins = 95; w.ideas = ['sunflower', 'strawberry']; pack.seeds.sunflower = 3; pack.seeds.strawberry = 1;
   w.deeds = { harvest: 13, water: 22, plant: 9, harvestStrawberry: 2 };
   Object.assign(w.players[0], { x: -2.4, z: 2, facing: -1.5 });
 });

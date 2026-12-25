@@ -4,9 +4,11 @@ import { STYLES, stylePicture } from '../data/house';
 import { decoById } from '../sim/decorations';
 import { isIndoors } from '../sim/house';
 import { playerAt } from '../sim/players';
+import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
-import type { DecoKind, Slot, World } from '../sim/types';
+import type { DecoKind, Pack, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
+import { emblemMark } from './emblem';
 import { icon } from './icons';
 import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
 
@@ -31,6 +33,11 @@ export abstract class DecoScreen implements Screen {
     this.grid = new MenuGrid([], columns);
     this.el = el('div', `panel ${className}`, heading.length ? el('div', 'heading', ...heading) : null, this.grid.el);
     this.grid.onClick = (id) => this.pick(id);
+  }
+
+  /** What this player has with them. */
+  protected get pack(): Pack {
+    return packAt(this.world(), this.slot);
   }
 
   /** Whether there was an earlier page to go to. */
@@ -75,14 +82,14 @@ export abstract class DecoScreen implements Screen {
 
 const stock = (count: number) => el('span', 'stock', String(count));
 
-const possible = ({ coins, decoBox }: World, kind: DecoKind, givingBack: boolean): boolean => (givingBack ? decoBox[kind] > 0 : coins >= DECORATIONS[kind].price);
+const possible = ({ coins, decoBox }: Pack, kind: DecoKind, givingBack: boolean): boolean => (givingBack ? decoBox[kind] > 0 : coins >= DECORATIONS[kind].price);
 const priceTag = (price: number) => el('span', 'price', picture(icon('coin')), String(price));
-const forSale = (world: World, kind: DecoKind, givingBack: boolean): MenuItem => ({
+const forSale = (pack: Pack, kind: DecoKind, givingBack: boolean): MenuItem => ({
   id: kind,
   icon: kind,
   label: TEXT[kind],
-  enabled: possible(world, kind, givingBack),
-  extra: el('div', 'facts', priceTag(DECORATIONS[kind].price), world.decoBox[kind] ? stock(world.decoBox[kind]) : null),
+  enabled: possible(pack, kind, givingBack),
+  extra: el('div', 'facts', priceTag(DECORATIONS[kind].price), pack.decoBox[kind] ? stock(pack.decoBox[kind]) : null),
 });
 
 /** The gardener's cart: everything for the garden, or giving it back. */
@@ -98,15 +105,15 @@ export class DecoCartScreen extends DecoScreen {
   }
 
   protected state() {
-    const { coins, decoBox } = this.world();
+    const { coins, decoBox } = this.pack;
     return [coins, decoBox, this.givingBack];
   }
 
   protected show(): void {
-    setText(this.coins, String(this.world().coins));
+    setText(this.coins, String(this.pack.coins));
     this.el.classList.toggle('giving-back', this.givingBack);
     this.grid.setItems([
-      ...GARDEN_SHOP.map((kind) => forSale(this.world(), kind, this.givingBack)),
+      ...GARDEN_SHOP.map((kind) => forSale(this.pack, kind, this.givingBack)),
       { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true },
       backItem(this.backButton()),
     ]);
@@ -115,7 +122,7 @@ export class DecoCartScreen extends DecoScreen {
 
   protected choose(id: string): void {
     if (id === 'giveBack') this.givingBack = !this.givingBack;
-    else if (possible(this.world(), id as DecoKind, this.givingBack)) this.send({ type: this.givingBack ? 'returnDeco' : 'buyDeco', slot: this.slot, kind: id as DecoKind });
+    else if (possible(this.pack, id as DecoKind, this.givingBack)) this.send({ type: this.givingBack ? 'returnDeco' : 'buyDeco', slot: this.slot, kind: id as DecoKind });
     else animate(this.grid.button(id)!, 'wobble');
   }
 }
@@ -141,7 +148,8 @@ export class CatalogScreen extends DecoScreen {
   }
 
   protected state() {
-    const { coins, decoBox, home } = this.world();
+    const { coins, decoBox } = this.pack;
+    const { home } = this.world();
     return [coins, decoBox, home, this.page, this.givingBack];
   }
 
@@ -165,7 +173,7 @@ export class CatalogScreen extends DecoScreen {
 
   protected show(): void {
     const world = this.world();
-    setText(this.coins, String(world.coins));
+    setText(this.coins, String(this.pack.coins));
     const back = backItem(this.backButton());
     const { page } = this;
     if (page === 'start')
@@ -177,7 +185,7 @@ export class CatalogScreen extends DecoScreen {
         back,
       ]);
     if (page === 'furniture' || page === 'fun') {
-      this.grid.setItems([...PAGES[page].map((kind) => forSale(world, kind, this.givingBack)), { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }, back]);
+      this.grid.setItems([...PAGES[page].map((kind) => forSale(this.pack, kind, this.givingBack)), { id: 'giveBack', icon: 'giveBack', label: TEXT.giveBack, enabled: true }, back]);
       this.grid.button('giveBack')!.classList.toggle('on', this.givingBack);
       return;
     }
@@ -187,7 +195,7 @@ export class CatalogScreen extends DecoScreen {
         id: `${page}${i}`,
         icon: picture(stylePicture(style, 2), 'icon swatch'),
         label: `${TEXT[page === 'wall' ? 'wallpaper' : 'flooring']} ${i + 1}`,
-        enabled: owned.includes(i) || world.coins >= style.price,
+        enabled: owned.includes(i) || this.pack.coins >= style.price,
         extra: el('div', 'facts', owned.includes(i) ? picture(icon('tick'), 'icon gives') : priceTag(style.price)),
       })),
       back,
@@ -228,12 +236,14 @@ export class DecoBoxScreen extends DecoScreen {
   }
 
   protected state() {
-    const { decoBox, cosy } = this.world();
+    const { decoBox } = this.pack;
+    const { cosy } = this.world();
     return [decoBox, cosy.length, this.page];
   }
 
   protected show(): void {
-    const { decoBox, cosy } = this.world();
+    const { decoBox } = this.pack;
+    const { cosy } = this.world();
     const next = COSY_PRESENTS.find((present) => present.hearts > cosy.length);
     this.cosy.replaceChildren(picture(icon('heart')), el('span', 'number', next ? `${cosy.length}/${next.hearts}` : String(cosy.length)), ...(next ? [picture(icon('present'))] : []));
     const all = DECO_KINDS.filter((kind) => decoBox[kind] > 0);
@@ -280,9 +290,10 @@ export class DecoCard extends DecoScreen {
   }
 
   protected show(): void {
-    const { color } = decoById(this.world(), this.id)!;
+    const { color, by } = decoById(this.world(), this.id)!;
+    const owner = this.world().avatars.find((avatar) => avatar.id === by);
     this.grid.setItems([
-      { id: 'take', icon: 'decoBox', label: TEXT.take, enabled: true },
+      { id: 'take', icon: 'decoBox', label: TEXT.take, enabled: true, extra: owner && emblemMark(owner, 'emblem owner') },
       ...DECO_COLORS.map((paint, i): MenuItem => ({ id: `color${i}`, icon: paintPot(paint), label: TEXT[COLOR_NAMES[i]!], enabled: true })),
       backItem(this.backButton()),
     ]);

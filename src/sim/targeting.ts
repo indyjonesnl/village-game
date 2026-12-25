@@ -22,6 +22,7 @@ import { flowerAt } from './ground';
 import { roomOpen, wallBetween } from './house';
 import { islandOpen } from './island';
 import { cartRuns, hallOpen, mountainOpen } from './mountains';
+import { packOf } from './packs';
 import { playerAt } from './players';
 import { festivalOf } from './seasons';
 import { regionOf } from './regions';
@@ -36,7 +37,7 @@ import type { DecoKind, FindId, FriendId, LessonId, Player, Slot, World } from '
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' | 'chest' }
   | { kind: 'catalog'; room: number }
   /** The way into the museum or the school, and out again. */
   | { kind: 'enter' | 'exit'; place: InteriorId }
@@ -55,7 +56,7 @@ export type Target =
   | { kind: 'rock'; index: number }
   | { kind: 'mineCart'; hall: number }
   /** A clam or chest with something in it, and a palm with fruit. */
-  | { kind: 'chest' | 'palm'; index: number }
+  | { kind: 'clam' | 'palm'; index: number }
   /** A tree with a log in it, and an insect for whoever holds the net. */
   | { kind: 'tree'; index: number }
   | { kind: 'insect'; id: number }
@@ -69,6 +70,8 @@ export type Target =
   | { kind: 'flower'; gx: number; gz: number; action: 'plant' | 'take' | 'pick' | 'water' }
   | { kind: 'animal'; id: number; action: 'pet' | 'card' | 'stay' }
   | { kind: 'villager'; id: FriendId }
+  /** The other child, to give something to. */
+  | { kind: 'child'; slot: Slot }
   | null;
 
 const REACH = 1.8;
@@ -101,10 +104,17 @@ function score(player: Player, point: Point, size: number): number | null {
   return angle > HALF_ANGLE ? null : distance + angle * 0.5;
 }
 
+const facesFriend = (player: Player, other: Player): boolean => {
+  const [dx, dz] = [other.x - player.x, other.z - player.z];
+  const distance = Math.hypot(dx, dz);
+  return distance > 0.2 && distance < 1.5 && (dx * Math.sin(player.facing) + dz * Math.cos(player.facing)) / distance > 0.85;
+};
+
 /** What Do would act on. Things without a useful action are skipped. */
 export function findTarget(world: World, slot: Slot): Target {
   const player = playerAt(world, slot);
   if (!player || player.seat || player.sledge) return null;
+  const pack = packOf(world, player);
   if (player.line) return { kind: 'line', x: player.line.x, z: player.line.z, bites: player.line.bite > 0 };
   let best: Target = null;
   let bestScore = Infinity;
@@ -116,7 +126,7 @@ export function findTarget(world: World, slot: Slot): Target {
   };
   if (festivalOf(world)) consider({ kind: 'stage' }, STAGE, 0, STAGE.r);
   if (hasParcel(world, player)) consider({ kind: 'parcel' }, PARCELS[slot], -0.3);
-  if (anythingToSell(world)) consider({ kind: 'crate' }, PLACES.crate);
+  if (anythingToSell(pack)) consider({ kind: 'crate' }, PLACES.crate);
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
   for (const place of INTERIOR_IDS) if (OPEN[place](world)) consider({ kind: 'enter', place }, PLACES[place]);
   const region = regionOf(player.x);
@@ -125,7 +135,7 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'exit', place: region }, INTERIORS[region].mat);
     consider({ kind: region }, { x: Math.max(x - w / 2, Math.min(player.x, x + w / 2)), z });
     if (region === 'shop' && world.bargain.item) consider({ kind: 'bargain' }, BARGAIN_STAND);
-    if (region === 'bakery' && BAKE_IDS.some((id) => world.basket[id].normal > 0)) BAKE_TABLES.forEach((table, index) => consider({ kind: 'table', index }, table, 0, 0.3));
+    if (region === 'bakery' && BAKE_IDS.some((id) => pack.basket[id].normal > 0)) BAKE_TABLES.forEach((table, index) => consider({ kind: 'table', index }, table, 0, 0.3));
   }
   if (region === 'museum') {
     consider({ kind: 'exit', place: 'museum' }, INTERIORS.museum.mat);
@@ -164,14 +174,14 @@ export function findTarget(world: World, slot: Slot): Target {
     consider({ kind: 'gate', to: 'beach' }, ISLAND_GATE);
     consider({ kind: 'gate', to: 'island' }, LIGHT);
   }
-  world.chests.forEach((full, index) => full && consider({ kind: 'chest', index }, CHESTS[index]!, 0, 0.5));
+  world.chests.forEach((full, index) => full && consider({ kind: 'clam', index }, CHESTS[index]!, 0, 0.5));
   world.palms.forEach((shakes, index) => shakes > 0 && consider({ kind: 'palm', index }, ISLAND_PALMS[index]!, 0, 0.4));
   for (const wild of world.wild) consider({ kind: 'wild', id: wild.kind }, wild);
   if (cartRuns(world)) CARTS.forEach((cart, hall) => hallOpen(world, hall) && consider({ kind: 'mineCart', hall }, cart, 0, 0.3));
   world.rocks.forEach((taps, index) => taps > 0 && consider({ kind: 'rock', index }, ORES[index]!, 0, 0.5));
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
-  for (const kind of ['decoCart', 'bed', 'wardrobe', 'homeDoor'] as const) if (kind !== 'bed' || !player.woke) consider({ kind }, PLACES[kind]);
+  for (const kind of ['decoCart', 'chest', 'bed', 'wardrobe', 'homeDoor'] as const) if (kind !== 'bed' || !player.woke) consider({ kind }, PLACES[kind]);
   consider({ kind: 'doormat' }, DOORMAT);
   ROOMS.forEach((room, i) => roomOpen(world, i) && consider({ kind: 'catalog', room: i }, room.catalog));
   // The net is for insects first; whatever else is near can wait.
@@ -190,7 +200,7 @@ export function findTarget(world: World, slot: Slot): Target {
     if (follower) return { kind: 'animal', id: follower.id, action: 'stay' };
     const cell = cellAhead(player);
     if (fenceAt(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'pick' };
-    if (world.fencePieces > 0 && canFence(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'place' };
+    if (pack.fencePieces > 0 && canFence(world, cell.gx, cell.gz)) return { kind: 'fence', ...cell, action: 'place' };
   }
   const gardening = FLOWER_IDS.some((id) => id === player.held);
   if ((gardening || player.held === 'trowel') && !best) {
@@ -222,6 +232,9 @@ export function findTarget(world: World, slot: Slot): Target {
     if (action && !(action === 'sleep' && player.woke)) consider({ kind: 'deco', id: d.id, action }, { x: d.gx, z: d.gz }, 0.3, 0.3);
   }
   if (!best && follower) return { kind: 'animal', id: follower.id, action: 'stay' };
+  // Only when looking straight at each other's face, so playing side by side never opens a menu.
+  const friend = best ? undefined : world.players.find((other) => other !== player && !other.sledge && facesFriend(player, other));
+  if (friend) return { kind: 'child', slot: friend.slot };
   // The box opens only where there is nothing else to do.
   return best ?? (player.held === 'decoBox' ? { kind: 'decoBox' } : null);
 }

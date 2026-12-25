@@ -1,11 +1,12 @@
 import { TEXT } from '../data/en';
 import { IDEAS } from '../data/ideas';
-import { canBuyIdea, ideaById, ideaStatus } from '../sim/ideas';
+import { canPayIdea, ideaById, ideaStatus, leftToPay } from '../sim/ideas';
+import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
-import type { Deeds, IdeaId, Slot, World } from '../sim/types';
+import type { Deeds, IdeaId, Pack, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
 import { icon, type IconName } from './icons';
-import { backItem, MenuGrid, type MenuInput, type Screen } from './menu';
+import { backItem, HoldRepeat, MenuGrid, type MenuInput, type Screen } from './menu';
 
 /** The tree grows upwards: first ideas at the bottom. */
 const PLACES: Record<IdeaId, { x: number; y: number }> = {
@@ -45,6 +46,7 @@ export class IdeaTreeScreen implements Screen {
   private readonly detail = el('div', 'detail');
   private shown = '';
   private leaving = false;
+  private readonly hold = new HoldRepeat();
 
   constructor(
     private readonly world: () => World,
@@ -58,23 +60,32 @@ export class IdeaTreeScreen implements Screen {
     this.refresh();
   }
 
+  /** What this player has with them. */
+  private get pack(): Pack {
+    return packAt(this.world(), this.slot);
+  }
+
   refresh(): void {
     const world = this.world();
-    const state = JSON.stringify([world.ideas, world.deeds, world.coins, this.grid.current?.id]);
+    const state = JSON.stringify([world.ideas, world.deeds, world.savings, this.pack.coins, this.grid.current?.id]);
     if (state === this.shown) return;
-    setText(this.coins, String(world.coins));
+    setText(this.coins, String(this.pack.coins));
     const visible = IDEAS.filter((idea) => ideaStatus(world, idea.id) !== 'hidden');
     this.grid.setItems([
       ...visible.map((idea) => {
         const bar = el('div', 'bar', el('div', 'fill'));
-        (bar.firstChild as HTMLElement).style.width = `${Math.min(1, world.deeds[idea.deed] / idea.count) * 100}%`;
+        // Once enough was done, the bar shows how full the piggy bank is.
+        const saving = ideaStatus(world, idea.id) === 'full' && idea.coins > 0;
+        const share = saving ? 1 - leftToPay(world, idea.id) / idea.coins : world.deeds[idea.deed] / idea.count;
+        bar.classList.toggle('saving', saving);
+        (bar.firstChild as HTMLElement).style.width = `${Math.min(1, share) * 100}%`;
         return { id: idea.id, icon: idea.id, label: TEXT[idea.id], enabled: ideaStatus(world, idea.id) !== 'silhouette', at: PLACES[idea.id], extra: bar };
       }),
       backItem(this.backButton(), BACK_PLACE),
     ]);
     for (const idea of visible) this.grid.button(idea.id)!.dataset.status = ideaStatus(world, idea.id);
     this.showDetail();
-    this.shown = JSON.stringify([world.ideas, world.deeds, world.coins, this.grid.current?.id]);
+    this.shown = JSON.stringify([world.ideas, world.deeds, world.savings, this.pack.coins, this.grid.current?.id]);
   }
 
   private showDetail(): void {
@@ -85,12 +96,13 @@ export class IdeaTreeScreen implements Screen {
     const status = ideaStatus(world, id);
     if (status === 'owned') return this.detail.replaceChildren(picture(icon('tick')));
     if (status === 'silhouette') return this.detail.replaceChildren(picture(icon(idea.needs!)), picture(icon('play'), 'icon small'), picture(icon(id), 'icon dark'));
+    const saved = idea.coins - leftToPay(world, id);
     const done = Math.min(world.deeds[idea.deed], idea.count);
     this.detail.replaceChildren(
       picture(icon(DEED_ICONS[idea.deed])),
       el('span', done >= idea.count ? 'number good' : 'number', `${done}/${idea.count}`),
-      picture(icon('coin')),
-      el('span', world.coins >= idea.coins ? 'number good' : 'number', String(idea.coins)),
+      picture(icon('piggyBank')),
+      el('span', this.pack.coins >= leftToPay(world, id) ? 'number good' : 'number', saved > 0 ? `${saved}/${idea.coins}` : String(idea.coins)),
       // Children save their fruit for an idea unless this says that picking is what counts.
       ...(idea.deed.startsWith('harvest') ? [el('span', 'label', TEXT.pickedSoFar)] : []),
       ...(idea.deed === 'hearts' ? [el('span', 'label', TEXT.heartsFromFriends)] : []),
@@ -103,14 +115,16 @@ export class IdeaTreeScreen implements Screen {
 
   private choose(id: IdeaId | 'back'): void {
     if (id === 'back') this.leaving = true;
-    else if (canBuyIdea(this.world(), id)) this.send({ type: 'buyIdea', slot: this.slot, id });
+    else if (canPayIdea(this.world(), this.pack, id)) this.send({ type: 'payIdea', slot: this.slot, id });
     else if (ideaStatus(this.world(), id) !== 'owned') animate(this.grid.button(id)!, 'wobble');
   }
 
   handle(input: MenuInput): 'stay' | 'close' {
     if (input.pressed.has('hop')) return 'close';
     this.grid.move(input.dx, input.dz);
-    if (input.pressed.has('do') && this.grid.current) this.choose(this.grid.current.id as IdeaId | 'back');
+    const id = this.grid.current?.id as IdeaId | 'back' | undefined;
+    // Holding the button puts in more; it never goes on to another idea.
+    if (id && this.hold.fires(input, id !== 'back' && canPayIdea(this.world(), this.pack, id))) this.choose(id);
     return this.leaving ? 'close' : 'stay';
   }
 }

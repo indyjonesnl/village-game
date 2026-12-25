@@ -4,7 +4,7 @@ import { HOUSES, PLACES, SPOTS, tileCenter } from '../data/layout';
 import { canFence } from './fences';
 import { findTarget } from './targeting';
 import { step } from './step';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 import { createWorld, FIELD_IDEAS, fieldFor } from './world';
 
 /** Open grass, away from everything. */
@@ -16,7 +16,7 @@ function village() {
   w.arrival = 'done';
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   Object.assign(w.players[0]!, LAWN, { facing: 0, held: 'fence' });
-  w.fencePieces = 5;
+  mine(w).fencePieces = 5;
   w.players[0]!.held = 'fence';
   return w;
 }
@@ -38,19 +38,19 @@ test('do places the piece in front, do again gives it back', () => {
   const w = village();
   expect(findTarget(w, 0)).toEqual({ kind: 'fence', gx: -2, gz: 21, action: 'place' });
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'fencePlaced', slot: 0, gx: -2, gz: 21 });
-  expect([w.fencePieces, w.fences]).toEqual([4, [{ gx: -2, gz: 21 }]]);
+  expect([mine(w).fencePieces, w.fences]).toEqual([4, [{ gx: -2, gz: 21, by: 'a' }]]);
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'fencePicked', slot: 0, gx: -2, gz: 21 });
-  expect([w.fencePieces, w.fences]).toEqual([5, []]);
+  expect([mine(w).fencePieces, w.fences]).toEqual([5, []]);
 });
 
 test('hands can still hold fences when all pieces stand, so they can be picked up', () => {
   const w = village();
-  w.fencePieces = 1;
+  mine(w).fencePieces = 1;
   step(w, [{ type: 'do', slot: 0 }]);
-  expect(w.fencePieces).toBe(0);
+  expect(mine(w).fencePieces).toBe(0);
   expect(w.players[0]!.held).toBe('fence');
   step(w, [{ type: 'do', slot: 0 }]);
-  expect(w.fencePieces).toBe(1);
+  expect(mine(w).fencePieces).toBe(1);
 });
 
 test('with something else in hand a fence is left alone', () => {
@@ -84,11 +84,11 @@ test('picking one up while moving does not put it straight back', () => {
 
 test('pieces cost coins, can be given back, and need the store to be open', () => {
   const w = village();
-  w.coins = FENCE_PRICE;
+  mine(w).coins = FENCE_PRICE;
   expect(step(w, [{ type: 'buy', slot: 0, item: 'fence' }])).toContainEqual({ type: 'bought', slot: 0, item: 'fence' });
-  expect([w.coins, w.fencePieces]).toEqual([0, 6]);
+  expect([mine(w).coins, mine(w).fencePieces]).toEqual([0, 6]);
   step(w, [{ type: 'sellBack', slot: 0, item: 'fence' }]);
-  expect([w.coins, w.fencePieces]).toEqual([FENCE_PRICE, 5]);
+  expect([mine(w).coins, mine(w).fencePieces]).toEqual([FENCE_PRICE, 5]);
   w.arrival = 'pending';
   expect(step(w, [{ type: 'buy', slot: 0, item: 'fence' }])).toEqual([]);
 });

@@ -28,15 +28,15 @@ export class PartyScreen extends DecoScreen {
 
   protected state() {
     const world = this.world();
-    return [CROP_IDS.map((id) => world.basket[id].normal), world.party.soup];
+    return [CROP_IDS.map((id) => this.pack.basket[id].normal), world.party.soup];
   }
 
   private crops(): MenuItem[] {
     const world = this.world();
-    for (const id of CROP_IDS) if (world.basket[id].normal > 0) this.offered.add(id);
+    for (const id of CROP_IDS) if (this.pack.basket[id].normal > 0) this.offered.add(id);
     return CROP_IDS.filter((id) => this.offered.has(id)).map((id) => {
       const inside = world.party.soup.includes(id);
-      return { id, icon: id, label: TEXT[id], enabled: !inside && world.basket[id].normal > 0, extra: inside ? picture(icon('tick'), 'icon gives') : el('span', 'cap', String(world.basket[id].normal)) };
+      return { id, icon: id, label: TEXT[id], enabled: !inside && this.pack.basket[id].normal > 0, extra: inside ? picture(icon('tick'), 'icon gives') : el('span', 'cap', String(this.pack.basket[id].normal)) };
     });
   }
 

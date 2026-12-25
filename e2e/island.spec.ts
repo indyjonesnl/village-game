@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advance, change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { advance, change, collectErrors, joinWithNewCharacter, mine, press, startVillage, world } from './helpers';
 
 test('sail to the island, shake a palm, dive and open the chest', async ({ page }) => {
   const errors = collectErrors(page);
@@ -19,7 +19,7 @@ test('sail to the island, shake a palm, dive and open the chest', async ({ page 
     await press(page, 'e');
     await expect.poll(async () => (await world(page)).palms[0]).toBe(left);
   }
-  expect((await world(page)).basket.coconut.normal).toBe(2);
+  expect((await mine(page)).basket.coconut.normal).toBe(2);
 
   // Into the lagoon, and under water.
   await change(page, (w) => Object.assign(w.players[0]!, { x: -749, z: -5 }));

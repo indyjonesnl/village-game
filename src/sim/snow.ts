@@ -5,6 +5,7 @@ import { addFind, type Found, pickFind } from './beach';
 import { solidAt } from './ground';
 import { move } from './house';
 import { type Area, freeIn, PLAYER_RADIUS } from './movement';
+import { packOf } from './packs';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import { STEPS_PER_SECOND } from './time';
@@ -65,7 +66,7 @@ export function collectCrystals(world: World): (Found & Point & { slot: Slot })[
   const found: (Found & Point & { slot: Slot })[] = [];
   world.crystals = world.crystals.filter(({ id, golden, x, z }) => {
     const player = world.players.find((p) => near(p, { x, z }, 0.9));
-    if (player) found.push({ slot: player.slot, ...addFind(world, id, golden), x, z });
+    if (player) found.push({ slot: player.slot, ...addFind(world, packOf(world, player), id, golden), x, z });
     return !player;
   });
   return found;
@@ -123,7 +124,7 @@ export function ride(world: World, player: Player): SnowEvent[] {
   if (player.z > RUN.end) return events;
   const stars = sledge.stars.length;
   const coins = RIDE_COINS + stars * STAR_COINS;
-  world.coins += coins;
+  packOf(world, player).coins += coins;
   Object.assign(player, { sledge: null, x: SLEDGE_STAND.x + (slot === 0 ? -0.8 : 0.8), z: SLEDGE_STAND.z + 1.5, facing: 0, hopTicks: 0 });
   return [...events, { type: 'slid', slot, stars, coins }];
 }
@@ -203,5 +204,5 @@ function stack(world: World, player: Player, index: number, spot: number): SnowE
   const events: SnowEvent[] = [{ type: 'snowmanMade', slot, spot, ...at }];
   if (world.snowmanDay === world.day) return events;
   world.snowmanDay = world.day;
-  return [...events, { type: 'found', slot, ...addFind(world, randomCrystal(world), false), ...at }];
+  return [...events, { type: 'found', slot, ...addFind(world, packOf(world, player), randomCrystal(world), false), ...at }];
 }

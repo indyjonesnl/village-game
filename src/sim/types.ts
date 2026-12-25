@@ -38,14 +38,37 @@ export type DecoKind =
 export type Held = CropId | FlowerId | 'trowel' | 'sprinkler' | 'bigSprinkler' | 'fence' | 'rod' | 'net' | 'pickaxe' | 'decoBox';
 export type GiftHat = 'goldenCrown' | 'sprinklerCap' | 'partyHat' | 'rainbowHat' | 'butterflyHat' | 'starHat' | 'chefHat' | 'nightCap' | 'houseHat' | 'sailorHat' | 'fishHat' | 'petalHat' | 'gradCap' | 'ladybirdHat' | 'minerHat' | 'gemCrown' | 'penguinHat' | 'parrotHat' | 'chickHat' | 'rocketHat' | 'pumpkinHat' | 'treeHat';
 
-export interface Crop {
+/** What one character has with them, or what lies in the shared chest. */
+export interface Pack {
+  coins: number;
+  seeds: Record<PaidSeed, number>;
+  /** How many of the seeds were bought at half price. */
+  cheap: Partial<Record<PaidSeed, number>>;
+  /** Not placed yet, like the fences and decorations below. */
+  sprinklers: number;
+  bigSprinklers: number;
+  basket: Record<ProductId, { normal: number; golden: number }>;
+  fencePieces: number;
+  decoBox: Record<DecoKind, number>;
+  flowerSeeds: Record<FlowerId, number>;
+  /** Picked, for bouquets or to sell. */
+  picked: Record<FlowerId, number>;
+}
+
+/** The character it belongs to; nobody in particular when it was there before the backpacks. */
+interface Owned {
+  by?: string;
+}
+
+export interface Crop extends Owned {
   id: CropId;
   growth: number;
   /** The part of `growth` earned on wet soil. */
   wetGrowth: number;
 }
 
-export interface Tile {
+/** The owner is that of the sprinkler; a crop has its own. */
+export interface Tile extends Owned {
   gx: number;
   gz: number;
   crop: Crop | null;
@@ -88,6 +111,9 @@ export interface Avatar {
   shoesColor: number;
   hat: number | GiftHat | null;
   extra: number | null;
+  /** Their own picture and colour, on everything that is theirs. No two characters have the same. */
+  emblem: number;
+  color: number;
 }
 
 export interface SeatRef {
@@ -175,7 +201,6 @@ export interface Villager {
 
 export interface Bargain {
   item: PaidSeed | null;
-  cheap: Partial<Record<PaidSeed, number>>;
 }
 
 export interface Friend {
@@ -189,13 +214,13 @@ export interface Friend {
 }
 
 /** Something in the baker's oven; ready when no steps are left. */
-export interface Bake {
+export interface Bake extends Owned {
   id: BakeId;
   golden: boolean;
   ticks: number;
 }
 
-export interface Decoration {
+export interface Decoration extends Owned {
   id: number;
   kind: DecoKind;
   gx: number;
@@ -215,12 +240,12 @@ export interface Home {
 }
 
 /** A fence piece fills one square metre around whole coordinates. */
-export interface Fence {
+export interface Fence extends Owned {
   gx: number;
   gz: number;
 }
 
-export interface Animal {
+export interface Animal extends Owned {
   id: number;
   kind: AnimalKind;
   name: string;
@@ -241,7 +266,7 @@ export interface Animal {
 }
 
 /** An egg, some wool or a present from an animal, waiting on the grass. */
-export interface Good {
+export interface Good extends Owned {
   /** Flowers are there to plant. */
   id: ProductId | FlowerId;
   golden: boolean;
@@ -325,7 +350,7 @@ export interface Forage {
 }
 
 /** A flower on the grass, in the square around whole coordinates. */
-export interface Flower {
+export interface Flower extends Owned {
   kind: FlowerId;
   gx: number;
   gz: number;
@@ -384,10 +409,12 @@ export interface World {
   party: Party;
   /** In how many years the children joined in each festival. */
   partied: Record<SeasonId, number>;
-  coins: number;
-  seeds: Record<PaidSeed, number>;
-  sprinklers: number;
-  basket: Record<ProductId, { normal: number; golden: number }>;
+  /** What each character has, by character. */
+  packs: Record<string, Pack>;
+  /** For everybody, beside the front door. */
+  chest: Pack;
+  /** Coins the children have put towards ideas so far. */
+  savings: Partial<Record<IdeaId, number>>;
   tiles: Tile[];
   deeds: Deeds;
   ideas: IdeaId[];
@@ -399,12 +426,8 @@ export interface World {
   villagers: Villager[];
   animals: Animal[];
   fences: Fence[];
-  /** Pieces not placed yet. */
-  fencePieces: number;
   goods: Good[];
   decorations: Decoration[];
-  /** Pieces not placed yet. */
-  decoBox: Record<DecoKind, number>;
   /** Every kind that ever stood in the village: its cosiness hearts. */
   cosy: DecoKind[];
   friends: Record<FriendId, Friend>;
@@ -420,20 +443,14 @@ export interface World {
   rocks: number[];
   /** Rocks opened since the last one with a gem or a fossil. */
   dull: number;
-  /** Large sprinklers not placed yet. */
-  bigSprinklers: number;
   /** Every kind ever found; the first of each is kept for the museum. */
   found: FindId[];
   given: FindId[];
   flowers: Flower[];
-  /** Not planted yet. */
-  flowerSeeds: Record<FlowerId, number>;
-  /** Picked, for bouquets or to sell. */
-  picked: Record<FlowerId, number>;
   school: School;
   /** Coins in the box at the museum. */
   donations: number;
-  /** Today's half-price seeds, and how many seeds in stock were bought that way. */
+  /** Today's half-price seeds. */
   bargain: Bargain;
   crystals: Crystal[];
   wild: Wild[];

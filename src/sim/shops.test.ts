@@ -9,13 +9,13 @@ import { free, move } from './house';
 import { regionOf } from './regions';
 import { step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 import { HOUR, MORNING } from './time';
 import type { FriendId, World } from './types';
 import { createWorld } from './world';
 
 const SHOPS: [ShopId, FriendId][] = [['shop', 'shopkeeper'], ['bakery', 'baker'], ['flowerShop', 'florist'], ['workshop', 'smith']];
-const file = (world: unknown) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(world)) });
+const file = (world: unknown) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(world)) });
 
 function village(children = 1): World {
   const w = createWorld(5);
@@ -116,7 +116,7 @@ test('whoever comes late walks around the counter to their place, and out again 
 
 test('every morning one kind of seed costs half, and giving back never earns anything', () => {
   const w = village();
-  w.coins = 1000;
+  mine(w).coins = 1000;
   const seen = new Set<string>();
   for (let day = 0; day < 40; day++) {
     morning(w);
@@ -130,35 +130,35 @@ test('every morning one kind of seed costs half, and giving back never earns any
   expect(seen).toEqual(new Set(shopItems(w).filter((id) => id !== 'sprinkler')));
   // Cheap today, dear tomorrow.
   w.bargain.item = 'strawberry';
-  const { coins } = w;
-  buy(w, 'strawberry');
-  buy(w, 'strawberry');
+  const { coins } = mine(w);
+  buy(w, mine(w), 'strawberry');
+  buy(w, mine(w), 'strawberry');
   w.bargain.item = 'wheat';
-  buy(w, 'strawberry');
-  expect(refundOf(w, 'strawberry')).toBe(CROPS.strawberry.seedPrice);
-  while (sellBack(w, 'strawberry'));
-  expect(w.coins).toBe(coins);
+  buy(w, mine(w), 'strawberry');
+  expect(refundOf(mine(w), 'strawberry')).toBe(CROPS.strawberry.seedPrice);
+  while (sellBack(mine(w), 'strawberry'));
+  expect(mine(w).coins).toBe(coins);
 });
 
 test('seeds that were planted are no longer counted as cheap ones', () => {
   const w = village();
-  w.coins = 1000;
+  mine(w).coins = 1000;
   w.bargain.item = 'strawberry';
-  buy(w, 'strawberry');
-  expect(plant(w, 0, 'strawberry')).toBe(true);
+  buy(w, mine(w), 'strawberry');
+  expect(plant(w, mine(w), 0, 'strawberry')).toBe(true);
   w.bargain.item = null;
-  buy(w, 'strawberry');
-  expect(refundOf(w, 'strawberry')).toBe(CROPS.strawberry.seedPrice);
+  buy(w, mine(w), 'strawberry');
+  expect(refundOf(mine(w), 'strawberry')).toBe(CROPS.strawberry.seedPrice);
 });
 
 test('seeds from a friend keep their full worth after a bargain was planted', () => {
   const w = village();
-  w.coins = 1000;
+  mine(w).coins = 1000;
   w.bargain.item = 'strawberry';
-  for (let i = 0; i < 3; i++) buy(w, 'strawberry');
-  for (let i = 0; i < 3; i++) expect(plant(w, i, 'strawberry')).toBe(true);
-  w.seeds.strawberry += 3;
-  expect(refundOf(w, 'strawberry')).toBe(CROPS.strawberry.seedPrice);
+  for (let i = 0; i < 3; i++) buy(w, mine(w), 'strawberry');
+  for (let i = 0; i < 3; i++) expect(plant(w, mine(w), i, 'strawberry')).toBe(true);
+  mine(w).seeds.strawberry += 3;
+  expect(refundOf(mine(w), 'strawberry')).toBe(CROPS.strawberry.seedPrice);
 });
 
 test('when both children follow each other in, whoever runs the shop walks in and does not pop up', () => {
@@ -200,15 +200,15 @@ test('at a table in the bakery children choose something to eat, never a golden 
   const w = village();
   const [table] = BAKE_TABLES;
   put(w, { x: table!.x, z: table!.z + 0.9 });
-  w.basket.bread.golden = 2;
+  mine(w).basket.bread.golden = 2;
   expect(findTarget(w, 0)?.kind).not.toBe('table');
-  w.basket.bread.normal = 1;
+  mine(w).basket.bread.normal = 1;
   expect(findTarget(w, 0)).toEqual({ kind: 'table', index: 0 });
   expect(press(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'treat' });
   expect(step(w, [{ type: 'treat', slot: 0, id: 'pizza' }])).toEqual([]);
   expect(step(w, [{ type: 'treat', slot: 0, id: 'bread' }])).toContainEqual({ type: 'ate', slot: 0, id: 'bread', table: 0 });
-  expect(w.basket.bread).toEqual({ normal: 0, golden: 2 });
-  w.basket.bread.normal = 1;
+  expect(mine(w).basket.bread).toEqual({ normal: 0, golden: 2 });
+  mine(w).basket.bread.normal = 1;
   put(w, { x: 0, z: 14 });
   expect(step(w, [{ type: 'treat', slot: 0, id: 'bread' }]), 'only at a table').toEqual([]);
 });
@@ -226,7 +226,7 @@ test('villagers come to sit in the bakery, and eating together makes better frie
   const guest = seated();
   if (!guest) throw new Error('nobody came');
   const { points } = w.friends[guest.id];
-  w.basket.bread.normal = 3;
+  mine(w).basket.bread.normal = 3;
   put(w, { x: BAKE_TABLES[0]!.x, z: BAKE_TABLES[0]!.z + 0.9 });
   step(w, [{ type: 'treat', slot: 0, id: 'bread' }]);
   expect(w.friends[guest.id].points).toBe(points + 2);
@@ -249,17 +249,18 @@ test('two guests never share a chair', () => {
 
 test('the bargain and the cheap seeds are saved, and older villages open without them', () => {
   const w = village();
-  w.coins = 100;
+  mine(w).coins = 100;
   w.bargain.item = 'sunflower';
-  buy(w, 'sunflower');
-  expect(readSave(file(w)).world.bargain).toEqual({ item: 'sunflower', cheap: { sunflower: 1 } });
+  buy(w, mine(w), 'sunflower');
+  expect(readSave(file(w)).world.bargain).toEqual({ item: 'sunflower' });
+  expect(Object.values(readSave(file(w)).world.packs).concat(readSave(file(w)).world.chest).map((pack) => pack.cheap)).toContainEqual({ sunflower: 1 });
   const old = file(w);
   delete old.world.bargain;
   for (const id of Object.keys(old.world.friends)) delete old.world.friends[id].treated;
   const opened = readSave(old).world;
-  expect(opened.bargain).toEqual({ item: null, cheap: {} });
+  expect(opened.bargain).toEqual({ item: null });
   expect(opened.friends.baker.treated).toBe(false);
   const bad = file(w);
   bad.world.bargain = { item: 'sprinkler', cheap: { sunflower: -3 } };
-  expect(readSave(bad).world.bargain).toEqual({ item: null, cheap: {} });
+  expect(readSave(bad).world.bargain).toEqual({ item: null });
 });

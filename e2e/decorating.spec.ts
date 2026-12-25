@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { change, collectErrors, joinWithNewCharacter, press, startVillage, world, mine } from './helpers';
 
 test('buy a bench, put it down, paint it, sit on it, and find it back', async ({ page }) => {
   const errors = collectErrors(page);
   await startVillage(page);
   await joinWithNewCharacter(page, 0);
-  await change(page, (w) => {
+  await change(page, (w, _, mine) => {
     w.villagers = [];
-    w.coins = 40;
+    mine.coins = 40;
     Object.assign(w.players[0]!, { x: -14.5, z: -5, facing: Math.PI });
   });
   await press(page, 'e');
@@ -15,7 +15,8 @@ test('buy a bench, put it down, paint it, sit on it, and find it back', async ({
   while ((await page.locator('.deco-cart .selected').getAttribute('data-id')) !== 'bench') await press(page, 'd');
   await press(page, 'e', 'Space');
   await expect(page.locator('.deco-cart')).toHaveCount(0);
-  expect(await world(page)).toMatchObject({ coins: 10, decoBox: { bench: 1 }, players: [{ held: 'decoBox', deco: 'bench' }] });
+  expect(await mine(page)).toMatchObject({ coins: 10, decoBox: { bench: 1 } });
+  expect(await world(page)).toMatchObject({ players: [{ held: 'decoBox', deco: 'bench' }] });
 
   await change(page, (w) => void Object.assign(w.players[0]!, { x: -2, z: 19, facing: Math.PI }));
   await press(page, 'e');
@@ -43,6 +44,7 @@ test('buy a bench, put it down, paint it, sit on it, and find it back', async ({
   await expect(page.locator('.title img.photo')).toHaveCount(1);
   await press(page, 'e');
   await expect(page.locator('.characters')).toBeVisible();
-  expect(await world(page)).toMatchObject({ decorations: [{ kind: 'bench', color: 1 }], cosy: ['bench'], coins: 10 });
+  expect(await world(page)).toMatchObject({ decorations: [{ kind: 'bench', color: 1 }], cosy: ['bench'] });
+  expect(Object.values((await world(page)).packs)).toMatchObject([{ coins: 10 }]);
   expect(errors).toEqual([]);
 });

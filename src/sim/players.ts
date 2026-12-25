@@ -1,3 +1,4 @@
+import { EMBLEMS, OWN_COLORS } from '../data/avatars';
 import { DECORATIONS } from '../data/decorations';
 import { FLOWER_IDS } from '../data/flowers';
 import { PLACES, type Point } from '../data/layout';
@@ -8,10 +9,11 @@ import { forestOpen } from './forest';
 import { covers } from './ground';
 import { free, move } from './house';
 import { mountainOpen } from './mountains';
+import { packOf } from './packs';
 import { PLAYER_RADIUS } from './movement';
 import { lean, onIce, skate, snowOpen } from './snow';
 import { STEPS_PER_SECOND } from './time';
-import type { Avatar, Held, Player, Slot, World } from './types';
+import type { Avatar, Held, Pack, Player, Slot, World } from './types';
 
 export const MAX_AVATARS = 4;
 export const HOP_TICKS = 10;
@@ -19,12 +21,23 @@ const WALK_SPEED = 4;
 
 export const playerAt = (world: World, slot: Slot): Player | undefined => world.players.find((p) => p.slot === slot);
 
+/** The emblem or colour they want, or the next one that no other character has. */
+export function freeMark(others: readonly Avatar[], part: 'emblem' | 'color', wanted: number): number {
+  const count = part === 'emblem' ? EMBLEMS.length : OWN_COLORS.length;
+  const taken = others.map((a) => a[part]);
+  const options = Array.from({ length: count }, (_, i) => ((Number.isInteger(wanted) && wanted > 0 ? wanted : 0) + i) % count);
+  return options.find((option) => !taken.includes(option)) ?? 0;
+}
+
 /** Adds or updates a character. Returns false when the village is full. */
 export function saveAvatar(world: World, avatar: Avatar): boolean {
+  const others = world.avatars.filter((a) => a.id !== avatar.id);
+  const own = { ...avatar, emblem: freeMark(others, 'emblem', avatar.emblem), color: freeMark(others, 'color', avatar.color) };
   const index = world.avatars.findIndex((a) => a.id === avatar.id);
-  if (index >= 0) world.avatars[index] = { ...avatar };
-  else if (world.avatars.length < MAX_AVATARS) world.avatars.push({ ...avatar });
+  if (index >= 0) world.avatars[index] = own;
+  else if (world.avatars.length < MAX_AVATARS) world.avatars.push(own);
   else return false;
+  packOf(world, { avatarId: avatar.id });
   return true;
 }
 
@@ -75,18 +88,18 @@ export function walk(world: World, player: Player, x: number, z: number): void {
   if (player.hopTicks === 0 && fenceAt(world, Math.round(player.x), Math.round(player.z))) player.hopTicks = HOP_TICKS;
 }
 
-const hasDecorations = (world: World): boolean => world.decorations.length > 0 || Object.values(world.decoBox).some((n) => n > 0);
+const hasDecorations = (world: World, pack: Pack): boolean => world.decorations.length > 0 || Object.values(pack.decoBox).some((n) => n > 0);
 
 /** What a player can hold: carrots always, the rest while in stock. */
-export function heldChoices(world: World): Held[] {
-  const stocked: Held[] = SHOP_ORDER.filter((item) => stockOf(world, item) > 0);
+export function heldChoices(world: World, pack: Pack): Held[] {
+  const stocked: Held[] = SHOP_ORDER.filter((item) => stockOf(pack, item) > 0);
   // Without this, the last piece in the grass could never be picked up again.
-  const flowers: Held[] = FLOWER_IDS.filter((id) => world.flowerSeeds[id] > 0);
-  return ['carrot', ...stocked, ...(world.bigSprinklers > 0 ? (['bigSprinkler'] as const) : []), ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) || snowOpen(world) ? (['rod'] as const) : []), ...(forestOpen(world) ? (['net'] as const) : []), ...(mountainOpen(world) ? (['pickaxe'] as const) : []), ...(world.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world) ? (['decoBox'] as const) : [])];
+  const flowers: Held[] = FLOWER_IDS.filter((id) => pack.flowerSeeds[id] > 0);
+  return ['carrot', ...stocked, ...(pack.bigSprinklers > 0 ? (['bigSprinkler'] as const) : []), ...flowers, ...(world.flowers.length > 0 ? (['trowel'] as const) : []), ...(beachOpen(world) || snowOpen(world) ? (['rod'] as const) : []), ...(forestOpen(world) ? (['net'] as const) : []), ...(mountainOpen(world) ? (['pickaxe'] as const) : []), ...(pack.fencePieces + world.fences.length > 0 ? (['fence'] as const) : []), ...(hasDecorations(world, pack) ? (['decoBox'] as const) : [])];
 }
 
 export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {
-  const choices = heldChoices(world);
+  const choices = heldChoices(world, packOf(world, player));
   const next = (choices.indexOf(player.held) + dir + choices.length) % choices.length;
   player.held = choices[next]!;
   player.deco = null;
@@ -95,10 +108,11 @@ export function cycleHeld(world: World, player: Player, dir: -1 | 1): void {
 
 /** Hands never hold something that ran out. */
 export function dropMissingItems(world: World): void {
-  const choices = heldChoices(world);
   for (const player of world.players) {
+    const pack = packOf(world, player);
+    const choices = heldChoices(world, pack);
     if (!choices.includes(player.held)) player.held = 'carrot';
     if (player.held !== 'rod') player.line = null;
-    if (player.deco && world.decoBox[player.deco] < 1) player.deco = null;
+    if (player.deco && pack.decoBox[player.deco] < 1) player.deco = null;
   }
 }

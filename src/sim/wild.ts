@@ -2,6 +2,7 @@ import { ANIMAL_COLORS, ANIMAL_NAMES, MAX_ANIMALS } from '../data/animals';
 import type { Point } from '../data/layout';
 import { TRUST, WILD, WILD_KINDS, type WildKind } from '../data/wild';
 import { animalFree } from './animals';
+import { ownerOf, packOf } from './packs';
 import { nextRandom } from './rng';
 import { STEPS_PER_SECOND } from './time';
 import type { Animal, Player, Slot, Wild, World } from './types';
@@ -63,9 +64,10 @@ export function meetWild(world: World, player: Player, wild: Wild): Meeting {
   if (wild.known?.length) return room ? comeBack(world, player, wild) : { type: 'villageFull', slot };
   if (wild.trust >= TRUST) return room ? join(world, player, wild) : { type: 'villageFull', slot };
   if (wild.fed) return { type: 'wildPetted', slot, kind, x, z };
-  const food = WILD[kind].food.find((id) => world.basket[id].normal > 0);
+  const { basket } = packOf(world, player);
+  const food = WILD[kind].food.find((id) => basket[id].normal > 0);
   if (!food) return { type: 'wildWish', slot, kind, x, z };
-  world.basket[food].normal--;
+  basket[food].normal--;
   wild.fed = true;
   wild.trust++;
   return wild.trust >= TRUST && room ? join(world, player, wild) : { type: 'wildFed', slot, kind, trust: wild.trust, x, z };
@@ -100,6 +102,7 @@ export function newAnimal(world: World, player: Player, kind: Animal['kind'], { 
     x, z, facing: 0, goalX: x, goalZ: z, waitTicks: 0,
     follow: player.slot, petted: false, fed: 0, days: 0,
   };
+  Object.assign(animal, ownerOf(world, packOf(world, player)));
   world.animals.push(animal);
   return animal;
 }

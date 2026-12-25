@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CROP_IDS } from '../data/crops';
 import { TILE, tileCenter } from '../data/layout';
 import { canWater, isRipe, isWet, ripeAt } from '../sim/farming';
+import { ownColor } from '../sim/packs';
 import { inSeason } from '../sim/seasons';
 import type { CropId, World } from '../sim/types';
 import { FIELD_IDEAS, fieldFor } from '../sim/world';
@@ -165,6 +166,9 @@ export class FieldView {
   private readonly sprinklers: THREE.InstancedMesh;
   private readonly bigSprinklers: THREE.InstancedMesh;
   private readonly spray: THREE.InstancedMesh;
+  /** Beside every crop that belongs to somebody, in their own colour. */
+  private readonly flags: THREE.InstancedMesh;
+  private readonly tint = new THREE.Color();
   private readonly at = new THREE.Object3D();
 
   constructor() {
@@ -198,7 +202,9 @@ export class FieldView {
     spray.add('s', ring(0.01, 0.005), '#bdeafc');
     this.spray = instanced(spray.geometry('s'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8 }), MAX_TILES);
     this.spray.castShadow = false;
-    this.group.add(this.soil, ...this.crops.values(), this.drops, this.twinkles, this.sprinklers, this.bigSprinklers, this.spray);
+    const flag = new Shaper<'f'>().add('f', tube(0.014, 0.018, 0.5, 6), '#ffffff', { at: [0, 0.25, 0] }).add('f', cone(0.1, 0.24, 3), '#ffffff', { at: [0.12, 0.42, 0], turn: [0, 0, -Math.PI / 2], size: [1, 1, 0.25] });
+    this.flags = instanced(flag.geometry('f'), paint, MAX_TILES);
+    this.group.add(this.flags, this.soil, ...this.crops.values(), this.drops, this.twinkles, this.sprinklers, this.bigSprinklers, this.spray);
   }
 
   private put(mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn = 0, scale = 1, stretch = 1) {
@@ -210,8 +216,10 @@ export class FieldView {
   }
 
   update(world: World, time: number): void {
-    const meshes = [this.soil, ...this.crops.values(), this.drops, this.twinkles, this.sprinklers, this.bigSprinklers, this.spray];
+    const meshes = [this.flags, this.soil, ...this.crops.values(), this.drops, this.twinkles, this.sprinklers, this.bigSprinklers, this.spray];
     for (const mesh of meshes) mesh.count = 0;
+    // Alone in the village, everything is your own anyway.
+    const shared = world.avatars.length > 1;
     world.tiles.forEach((tile, i) => {
       const { x, z } = tileCenter(tile);
       const wet = isWet(world, i);
@@ -230,6 +238,11 @@ export class FieldView {
       const wobble = ripe ? 1 + Math.sin(time * 4 + i) * 0.06 : 1;
       const within = ripe ? 1 : 0.85 + ((share * 3) % 1) * 0.25;
       this.put(this.crops.get(`${crop.id}${stage}`)!, x, 0.05, z, (i * 1.7) % 0.6, within, wobble);
+      const color = shared ? ownColor(world, crop.by) : undefined;
+      if (color) {
+        this.flags.setColorAt(this.flags.count, this.tint.set(color));
+        this.put(this.flags, x - 0.42, 0.05, z + 0.42, Math.sin(time * 1.3 + i) * 0.25);
+      }
       if (inSeason(world, crop.id)) this.put(this.twinkles, x - 0.38, 0.6 + Math.sin(time * 1.6 + i * 2) * 0.12, z + 0.2, 0, 0.75 + Math.sin(time * 2.4 + i * 1.7) * 0.3);
       if (canWater(world, i)) this.put(this.drops, x + 0.4, 0.75 + Math.sin(time * 3 + i) * 0.06, z);
     });
@@ -237,6 +250,6 @@ export class FieldView {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
-    if (this.soil.instanceColor) this.soil.instanceColor.needsUpdate = true;
+    for (const mesh of [this.soil, this.flags]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 }

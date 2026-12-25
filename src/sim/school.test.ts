@@ -6,12 +6,13 @@ import { readSave } from '../save/format';
 import { countingLesson, nextLesson, pairsLesson, tuneLesson } from './lessons';
 import { step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { allPacks } from './packs';
+import { mine, payFor, testAvatar } from './testing';
 import { HOUR, MORNING } from './time';
 import type { LessonId, World } from './types';
 import { createWorld } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 const toMorning = (w: World) => {
   w.clock = MORNING - 1;
   return step(w, []);
@@ -21,7 +22,7 @@ function village() {
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
   w.ideas.push('bigCan', 'sprinkler', 'bakery');
   toMorning(w);
-  w.coins = 1000;
+  mine(w).coins = 1000;
   return w;
 }
 const open = () => {
@@ -38,8 +39,8 @@ test('ten hearts and 400 coins: the teacher moves in and the school opens', () =
   expect(findTarget(w, 0)).toBeNull();
   expect(learn(w, 0)).toEqual([]);
   w.deeds.hearts = 10;
-  step(w, [{ type: 'buyIdea', slot: 0, id: 'school' }]);
-  expect(w.coins).toBe(600);
+  payFor(w, 'school');
+  expect(mine(w).coins).toBe(600);
   expect(toMorning(w)).toContainEqual({ type: 'villagerArrived', id: 'teacher' });
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'wentIn', slot: 0 });
 });
@@ -53,7 +54,7 @@ test('every game gives a star, however it went, and stars bring presents', () =>
     for (const e of events) if (e.type === 'giftPiece') presents.push([n, e.kind]);
   }
   expect(presents).toEqual([[5, 'chalkboard'], [15, 'globe'], [30, 'schoolBell'], [50, 'schoolBag']]);
-  expect(presents.every(([, kind]) => w.decoBox[kind as 'globe'] === 1)).toBe(true);
+  expect(presents.every(([, kind]) => allPacks(w).some((pack) => pack.decoBox[kind as 'globe'] === 1))).toBe(true);
 });
 
 test('each child has a level of their own for each game, which rises and falls quietly', () => {
@@ -150,7 +151,7 @@ test('with a befriended teacher the class makes something every third morning', 
   w.friends.teacher.points = 16;
   const helped = Array.from({ length: 9 }, () => toMorning(w)).map((events) => events.some((e) => e.type === 'friendsHelped'));
   expect(helped.filter(Boolean)).toHaveLength(3);
-  expect(Object.values(w.decoBox).reduce((a, b) => a + b, 0)).toBe(3);
+  expect(Object.values(mine(w).decoBox).reduce((a, b) => a + b, 0)).toBe(3);
 });
 
 test('school results are saved, and nonsense is refused', () => {

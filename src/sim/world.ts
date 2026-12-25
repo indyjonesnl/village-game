@@ -1,6 +1,9 @@
 import { DECO_KINDS } from '../data/decorations';
 import { FIND_IDS } from '../data/finds';
-import { FLOWER_IDS } from '../data/flowers';
+import { BOUQUET_IDS, FLOWER_IDS } from '../data/flowers';
+import { GOOD_IDS } from '../data/animals';
+import { BAKE_IDS } from '../data/bakery';
+import { CROP_IDS } from '../data/crops';
 import { FRIEND_IDS } from '../data/friends';
 import { FORAGE_IDS, LOG_TREES } from '../data/forest';
 import { CHESTS, FRUIT_IDS, ISLAND_PALMS } from '../data/island';
@@ -10,7 +13,7 @@ import { SEASON_IDS } from '../data/seasons';
 import { BALL, BALL_STARTS, SNOWMAN_SPOTS } from '../data/snow';
 import { ORES } from '../data/mountains';
 import { HOUR } from './time';
-import type { FindId, FlowerId, ForageId, Friend, FruitId, Home, Party, School, SeasonId, Snowball, Snowman, Tile, World } from './types';
+import type { FlowerId, Friend, Home, Pack, PaidSeed, Party, ProductId, School, SeasonId, Snowball, Snowman, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -51,6 +54,24 @@ export const newSchool = (): School => ({ stars: 0, mornings: 0, pupils: {} });
 export const newParty = (): Party => ({ started: false, thanked: false, eggs: [], found: 0, lit: false, soup: [], hung: [], hangs: 0, opened: [] });
 export const noFestivals = () => Object.fromEntries(SEASON_IDS.map((id) => [id, 0])) as Record<SeasonId, number>;
 
+const zero = <T extends string>(ids: readonly T[]) => Object.fromEntries(ids.map((id) => [id, 0])) as Record<T, number>;
+/** Everything that goes in a basket. */
+const PRODUCTS: ProductId[] = [...CROP_IDS, ...GOOD_IDS, ...BAKE_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, ...FRUIT_IDS, 'wood', 'stone', ...FIND_IDS];
+
+/** An empty backpack, or chest. */
+export const newPack = (): Pack => ({
+  coins: 0,
+  seeds: zero(CROP_IDS.filter((id): id is PaidSeed => id !== 'carrot')),
+  cheap: {},
+  sprinklers: 0,
+  bigSprinklers: 0,
+  basket: Object.fromEntries(PRODUCTS.map((id) => [id, { normal: 0, golden: 0 }])) as Pack['basket'],
+  fencePieces: 0,
+  decoBox: zero(DECO_KINDS),
+  flowerSeeds: noFlowers(),
+  picked: noFlowers(),
+});
+
 export function createWorld(seed: number): World {
   return {
     rng: seed >>> 0,
@@ -61,37 +82,9 @@ export function createWorld(seed: number): World {
     rain: 0,
     party: newParty(),
     partied: noFestivals(),
-    coins: 0,
-    seeds: { sunflower: 0, wheat: 0, strawberry: 0, tomato: 0, cabbage: 0, pumpkin: 0, watermelon: 0, pineapple: 0 },
-    sprinklers: 0,
-    basket: {
-      carrot: { normal: 0, golden: 0 },
-      sunflower: { normal: 0, golden: 0 },
-      strawberry: { normal: 0, golden: 0 },
-      tomato: { normal: 0, golden: 0 },
-      cabbage: { normal: 0, golden: 0 },
-      pumpkin: { normal: 0, golden: 0 },
-      watermelon: { normal: 0, golden: 0 },
-      pineapple: { normal: 0, golden: 0 },
-      wheat: { normal: 0, golden: 0 },
-      bread: { normal: 0, golden: 0 },
-      cookies: { normal: 0, golden: 0 },
-      carrotCake: { normal: 0, golden: 0 },
-      strawberryTart: { normal: 0, golden: 0 },
-      pizza: { normal: 0, golden: 0 },
-      pumpkinPie: { normal: 0, golden: 0 },
-      forestPie: { normal: 0, golden: 0 },
-      tropicalCake: { normal: 0, golden: 0 },
-      ...(Object.fromEntries(FRUIT_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<FruitId, { normal: number; golden: number }>),
-      wood: { normal: 0, golden: 0 },
-      stone: { normal: 0, golden: 0 },
-      ...(Object.fromEntries(FORAGE_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<ForageId, { normal: number; golden: number }>),
-      egg: { normal: 0, golden: 0 },
-      wool: { normal: 0, golden: 0 },
-      bouquet: { normal: 0, golden: 0 },
-      fineBouquet: { normal: 0, golden: 0 },
-      ...(Object.fromEntries(FIND_IDS.map((id) => [id, { normal: 0, golden: 0 }])) as Record<FindId, { normal: number; golden: number }>),
-    },
+    packs: {},
+    chest: newPack(),
+    savings: {},
     tiles: fieldFor([]),
     deeds: { harvest: 0, water: 0, plant: 0, harvestStrawberry: 0, harvestPumpkin: 0, hearts: 0, cosy: 0, finds: 0, insects: 0, materials: 0 },
     ideas: [],
@@ -114,10 +107,8 @@ export function createWorld(seed: number): World {
     })),
     animals: [],
     fences: [],
-    fencePieces: 0,
     goods: [],
     decorations: [],
-    decoBox: Object.fromEntries(DECO_KINDS.map((kind) => [kind, 0])) as World['decoBox'],
     cosy: [],
     friends: Object.fromEntries(FRIEND_IDS.map((id) => [id, newFriend()])) as World['friends'],
     oven: [],
@@ -128,15 +119,12 @@ export function createWorld(seed: number): World {
     logs: noLogs(),
     rocks: ORES.map(() => 0),
     dull: 0,
-    bigSprinklers: 0,
     found: [],
     given: [],
     flowers: [],
-    flowerSeeds: noFlowers(),
-    picked: noFlowers(),
     school: newSchool(),
     donations: 0,
-    bargain: { item: null, cheap: {} },
+    bargain: { item: null },
     crystals: [],
     wild: [],
     snowballs: newBalls(),

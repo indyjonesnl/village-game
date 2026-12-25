@@ -14,6 +14,7 @@ import { storeOpen } from './economy';
 import { solidAt } from './ground';
 import { ENTRANCE, free, move } from './house';
 import { playerAt } from './players';
+import { ownerPack, packOf } from './packs';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import { festivalOf } from './seasons';
@@ -21,7 +22,7 @@ import { isFlower, stash } from './goods';
 import { inLagoon } from './island';
 import { backToTheWild, newAnimal } from './wild';
 import { HOUR, MORNING, STEPS_PER_SECOND } from './time';
-import type { Animal, AnimalKind, Good, Player, ProductId, Slot, World } from './types';
+import type { Animal, AnimalKind, Good, Pack, Player, ProductId, Slot, World } from './types';
 
 const RADIUS = 0.3;
 const SPEED: Record<AnimalKind, number> = { chicken: 0.9, bunny: 1.3, capybara: 0.6, penguin: 0.6, fox: 1.2, parrot: 1, turtle: 0.4 };
@@ -78,14 +79,15 @@ export const stay = (world: World, a: Animal, player: Player): void => settle(wo
 
 export function buyAnimal(world: World, player: Player, kind: AnimalKind): Animal | null {
   const { price } = ANIMALS[kind];
-  if (!storeOpen(world) || price === 0 || world.animals.length >= MAX_ANIMALS || world.coins < price) return null;
-  world.coins -= price;
+  const pack = packOf(world, player);
+  if (!storeOpen(world) || price === 0 || world.animals.length >= MAX_ANIMALS || pack.coins < price) return null;
+  pack.coins -= price;
   return newAnimal(world, player, kind, move(world, player.x, player.z, 0.9, 0.3, RADIUS));
 }
 
-export function returnAnimal(world: World, a: Animal): void {
+export function returnAnimal(world: World, pack: Pack, a: Animal): void {
   world.animals = world.animals.filter((other) => other !== a);
-  world.coins += ANIMALS[a.kind].price;
+  ownerPack(world, a, pack).coins += ANIMALS[a.kind].price;
   if (isWild(a.kind)) backToTheWild(world, a.kind, a);
 }
 
@@ -93,14 +95,14 @@ export function returnAnimal(world: World, a: Animal): void {
 export const eats = (kind: AnimalKind, food: ProductId): boolean => (CROP_IDS as ProductId[]).includes(food) || ANIMALS[kind].favourites.includes(food);
 
 /** Gives one ordinary crop from the basket. Golden ones are for the children. */
-export function canFeed(world: World, a: Animal, food: ProductId): boolean {
+export function canFeed(pack: Pack, a: Animal, food: ProductId): boolean {
   // A friend may have fed it already, but there is always room for its favourite.
-  return eats(a.kind, food) && world.basket[food].normal > 0 && (a.fed === 0 || (a.fed === 1 && ANIMALS[a.kind].favourites.includes(food)));
+  return eats(a.kind, food) && pack.basket[food].normal > 0 && (a.fed === 0 || (a.fed === 1 && ANIMALS[a.kind].favourites.includes(food)));
 }
 
-export function feed(world: World, a: Animal, food: ProductId): boolean {
-  if (!canFeed(world, a, food)) return false;
-  world.basket[food].normal--;
+export function feed(pack: Pack, a: Animal, food: ProductId): boolean {
+  if (!canFeed(pack, a, food)) return false;
+  pack.basket[food].normal--;
   a.fed = ANIMALS[a.kind].favourites.includes(food) ? 2 : 1;
   return true;
 }
@@ -202,7 +204,7 @@ export function animalMorning(world: World): void {
       const spot = { x: a.x + Math.sin(angle) * 0.5, z: a.z + Math.cos(angle) * 0.5 };
       const { x, z } = animalFree(world, spot.x, spot.z) ? spot : a;
       const id = bring(world, good.ids);
-      world.goods.push({ id, golden: nextRandom(world) < chance && id !== 'wood' && !isFlower(id), x, z });
+      world.goods.push({ id, golden: nextRandom(world) < chance && id !== 'wood' && !isFlower(id), x, z, ...(a.by === undefined ? {} : { by: a.by }) });
       a.days -= good.mornings;
     }
   }
@@ -216,8 +218,9 @@ export function collectGoods(world: World): (Good & { slot: Slot })[] {
   world.goods = world.goods.filter((good) => {
     const player = world.players.find((p) => !p.inBed && Math.hypot(p.x - good.x, p.z - good.z) < PICK_UP);
     if (!player) return true;
-    stash(world, good);
-    found.push({ ...good, slot: player.slot });
+    stash(packOf(world, player), good);
+    const { by: _, ...what } = good;
+    found.push({ ...what, slot: player.slot });
     return false;
   });
   return found;

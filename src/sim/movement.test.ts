@@ -5,7 +5,7 @@ import { nextRandom } from './rng';
 import { findTarget } from './targeting';
 import { createWorld, FIELD_IDEAS, fieldFor } from './world';
 import { step } from './step';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 
 /** Half-metre cells a player can walk to from the first spawn point. */
 function reachable(): Set<string> {
@@ -61,8 +61,8 @@ test('every place and all 48 tiles can be used from somewhere reachable', () => 
   const w = createWorld(1);
   w.tiles = fieldFor(FIELD_IDEAS);
   w.villagers = [];
-  w.basket.carrot.normal = 1;
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  mine(w).basket.carrot.normal = 1;
   const p = w.players[0]!;
   const found = new Set<string>();
   for (const cell of reachable()) {
@@ -73,7 +73,7 @@ test('every place and all 48 tiles can be used from somewhere reachable', () => 
       if (t) found.add(t.kind === 'tile' ? `tile${t.index}` : t.kind);
     }
   }
-  for (const kind of ['crate', 'enter', 'ideaTree', 'homeDoor']) expect(found).toContain(kind);
+  for (const kind of ['crate', 'enter', 'ideaTree', 'homeDoor', 'chest']) expect(found).toContain(kind);
   for (let i = 0; i < 48; i++) expect(found).toContain(`tile${i}`);
 });
 

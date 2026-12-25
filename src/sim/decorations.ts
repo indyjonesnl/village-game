@@ -3,7 +3,8 @@ import { BED, DOORMAT, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS,
 import type { Point } from '../data/layout';
 import { covers, halfSize, isGrass } from './ground';
 import { isIndoors, roomOpen, wallBetween } from './house';
-import type { Decoration, DecoKind, Player, SeatRef, World } from './types';
+import { ownerOf, ownerPack, packOf } from './packs';
+import type { Decoration, DecoKind, Pack, Player, SeatRef, World } from './types';
 
 const QUARTER = Math.PI / 2;
 /** Pictures belong to the squares along the back wall. */
@@ -91,46 +92,50 @@ export function decoAhead(world: World, player: Player): Decoration | undefined 
 
 export function buyDeco(world: World, player: Player, kind: DecoKind): boolean {
   const { price } = DECORATIONS[kind];
-  if (!SHOP_DECOS.includes(kind) || world.coins < price) return false;
-  world.coins -= price;
-  world.decoBox[kind]++;
+  const pack = packOf(world, player);
+  if (!SHOP_DECOS.includes(kind) || pack.coins < price) return false;
+  pack.coins -= price;
+  pack.decoBox[kind]++;
   // In the hand at once, ready to be placed.
   player.held = 'decoBox';
   player.deco = kind;
   return true;
 }
 
-export function returnDeco(world: World, kind: DecoKind): boolean {
-  if (!SHOP_DECOS.includes(kind) || world.decoBox[kind] < 1) return false;
-  world.decoBox[kind]--;
-  world.coins += DECORATIONS[kind].price;
+export function returnDeco(pack: Pack, kind: DecoKind): boolean {
+  if (!SHOP_DECOS.includes(kind) || pack.decoBox[kind] < 1) return false;
+  pack.decoBox[kind]--;
+  pack.coins += DECORATIONS[kind].price;
   return true;
 }
 
 export function placeDeco(world: World, player: Player, kind: DecoKind): Decoration | null {
   const { gx, gz, turn } = decoSpot(player, kind);
-  if (world.decoBox[kind] < 1 || !canDecorate(world, kind, gx, gz, turn)) return null;
-  world.decoBox[kind]--;
-  const deco: Decoration = { id: Math.max(0, ...world.decorations.map((d) => d.id)) + 1, kind, gx, gz, turn, color: player.decoColor };
+  const pack = packOf(world, player);
+  if (pack.decoBox[kind] < 1 || !canDecorate(world, kind, gx, gz, turn)) return null;
+  pack.decoBox[kind]--;
+  const deco: Decoration = { id: Math.max(0, ...world.decorations.map((d) => d.id)) + 1, kind, gx, gz, turn, color: player.decoColor, ...ownerOf(world, pack) };
   world.decorations.push(deco);
   return deco;
 }
 
-/** Back into the box and into the hand, so moving something is easy. */
+/** Back into the box of its owner, and into the hand, so moving something is easy. */
 export function takeDeco(world: World, player: Player, deco: Decoration): void {
   world.decorations = world.decorations.filter((d) => d !== deco);
-  world.decoBox[deco.kind]++;
-  Object.assign(player, { held: 'decoBox', deco: deco.kind, decoColor: deco.color });
+  const mine = packOf(world, player);
+  const pack = ownerPack(world, deco, mine);
+  pack.decoBox[deco.kind]++;
+  if (pack === mine) Object.assign(player, { held: 'decoBox', deco: deco.kind, decoColor: deco.color });
 }
 
 /** A new kind makes the village cosier. Returns the present that comes with this heart, if any. */
-export function growCosy(world: World, kind: DecoKind): { hearts: number; present: (typeof COSY_PRESENTS)[number] | undefined } | null {
+export function growCosy(world: World, pack: Pack, kind: DecoKind): { hearts: number; present: (typeof COSY_PRESENTS)[number] | undefined } | null {
   if (!COSY_KINDS.includes(kind) || world.cosy.includes(kind)) return null;
   world.cosy.push(kind);
   world.deeds.cosy = world.cosy.length;
   const hearts = world.cosy.length;
   const present = COSY_PRESENTS.find((p) => p.hearts === hearts);
-  if (present?.piece) world.decoBox[present.piece]++;
+  if (present?.piece) pack.decoBox[present.piece]++;
   return { hearts, present };
 }
 

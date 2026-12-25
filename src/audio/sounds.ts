@@ -86,6 +86,9 @@ export function soundFor(event: GameEvent): SoundName {
     case 'bought': return 'buy';
     case 'soldBack': return 'back';
     case 'ideaBought': return 'idea';
+    case 'ideaPaid': return 'coins';
+    case 'moved': return event.key === 'coins' ? 'coins' : event.to === 'friend' ? 'hello' : event.to === 'me' ? 'pick' : 'place';
+    case 'chestEmptied': return 'gift';
     case 'sprinklerPlaced': case 'fencePlaced': case 'decoPlaced': return 'place';
     case 'sprinklerPicked': case 'fencePicked': case 'decoTaken': return 'pick';
     case 'decoPainted': return 'open';

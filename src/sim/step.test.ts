@@ -4,7 +4,7 @@ import { PLACES, tileCenter } from '../data/layout';
 import { heldChoices } from './players';
 import { step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import type { Slot, World } from './types';
 import { createWorld } from './world';
 
@@ -61,7 +61,7 @@ test('both players pressing Do on one ripe crop harvests it once', () => {
   const events = step(w, [{ type: 'do', slot: 0 }, { type: 'do', slot: 1 }]);
   expect(events.filter((e) => e.type === 'harvested')).toHaveLength(1);
   expect(events).toContainEqual({ type: 'planted', slot: 1, tiles: [5] });
-  expect(w.basket.carrot.normal).toBe(1);
+  expect(mine(w).basket.carrot.normal).toBe(1);
 });
 
 test('the big can waters three in a row, two at the edge', () => {
@@ -77,7 +77,7 @@ test('the big can waters three in a row, two at the edge', () => {
 test('the seed bag plants while seeds last, then the hand returns to carrots', () => {
   const w = village();
   w.ideas = ['seedBag'];
-  w.seeds.sunflower = 2;
+  mine(w).seeds.sunflower = 2;
   w.players[0]!.held = 'sunflower';
   standOn(w, 0, at(w, 1, 1));
   step(w, [{ type: 'do', slot: 0 }]);
@@ -88,7 +88,7 @@ test('the seed bag plants while seeds last, then the hand returns to carrots', (
 
 test('when one child uses the last seed, the other one falls back to carrots too', () => {
   const w = village(2);
-  w.seeds.sunflower = 1;
+  mine(w).seeds.sunflower = 1;
   for (const p of w.players) p.held = 'sunflower';
   standOn(w, 0, 0);
   step(w, [{ type: 'do', slot: 0 }]);
@@ -97,14 +97,14 @@ test('when one child uses the last seed, the other one falls back to carrots too
 
 test('a sprinkler can be placed and picked up again', () => {
   const w = village();
-  w.sprinklers = 1;
+  mine(w).sprinklers = 1;
   w.players[0]!.held = 'sprinkler';
   standOn(w, 0, 5);
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'sprinklerPlaced', slot: 0, tile: 5 });
-  expect(w.sprinklers).toBe(0);
+  expect(mine(w).sprinklers).toBe(0);
   for (const t of w.tiles) if (!t.sprinkler) t.crop = { id: 'carrot', growth: 0, wetGrowth: 0 }, (t.wetTicks = 100);
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'sprinklerPicked', slot: 0, tile: 5 });
-  expect(w.sprinklers).toBe(1);
+  expect(mine(w).sprinklers).toBe(1);
 });
 
 test('other field work comes before picking up a sprinkler', () => {
@@ -118,11 +118,11 @@ test('other field work comes before picking up a sprinkler', () => {
 
 test('cycling goes through carrots and whatever is in stock', () => {
   const w = village();
-  w.seeds.pumpkin = 1;
-  w.seeds.tomato = 1;
-  w.seeds.watermelon = 1;
-  w.sprinklers = 1;
-  expect(heldChoices(w)).toEqual(['carrot', 'tomato', 'pumpkin', 'watermelon', 'sprinkler']);
+  mine(w).seeds.pumpkin = 1;
+  mine(w).seeds.tomato = 1;
+  mine(w).seeds.watermelon = 1;
+  mine(w).sprinklers = 1;
+  expect(heldChoices(w, mine(w))).toEqual(['carrot', 'tomato', 'pumpkin', 'watermelon', 'sprinkler']);
   step(w, [{ type: 'cycle', slot: 0, dir: -1 }]);
   expect(w.players[0]!.held).toBe('sprinkler');
   step(w, [{ type: 'cycle', slot: 0, dir: 1 }]);
@@ -136,9 +136,9 @@ test('crate, shop, tree and wardrobe open menus, open ground gets a wave', () =>
     Object.assign(p, { x: place.x, z: place.z + 1.3, facing: Math.PI });
     return step(w, [{ type: 'do', slot: 0 }]);
   };
-  w.basket.carrot.normal = 2;
+  mine(w).basket.carrot.normal = 2;
   expect(doAt(PLACES.crate)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'sell' });
-  expect(w.basket.carrot.normal, 'nothing is sold without choosing').toBe(2);
+  expect(mine(w).basket.carrot.normal, 'nothing is sold without choosing').toBe(2);
   expect(step(w, [{ type: 'sell', slot: 0, crop: 'carrot' }])).toContainEqual({ type: 'sold', slot: 0, coins: 5 });
   expect(step(w, [{ type: 'sell', slot: 0, crop: 'all' }])).toContainEqual({ type: 'sold', slot: 0, coins: 5 });
   expect(step(w, [{ type: 'sell', slot: 0, crop: 'all' }])).toEqual([]);
@@ -164,10 +164,10 @@ test('selling strawberries does not undo the way to pumpkins', () => {
   const w = village();
   w.ideas = ['sunflower', 'strawberry'];
   w.deeds.harvestStrawberry = 5;
-  w.basket.strawberry.normal = 5;
-  w.coins = 100;
+  mine(w).basket.strawberry.normal = 5;
+  mine(w).coins = 100;
   step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);
-  expect(step(w, [{ type: 'buyIdea', slot: 0, id: 'pumpkin' }])).toContainEqual({ type: 'ideaBought', slot: 0, id: 'pumpkin' });
+  expect(payFor(w, 'pumpkin')).toContainEqual({ type: 'ideaBought', slot: 0, id: 'pumpkin' });
 });
 
 test('leaving removes the player but keeps the character', () => {
@@ -196,12 +196,12 @@ test('saving a character changes its look', () => {
 
 test('commands for an empty slot are ignored', () => {
   const w = village();
-  w.coins = 100;
+  mine(w).coins = 100;
   w.ideas = ['sunflower'];
   const events = step(w, [
     { type: 'do', slot: 1 }, { type: 'hop', slot: 1 }, { type: 'move', slot: 1, x: 1, z: 0 },
     { type: 'buy', slot: 1, item: 'sunflower' }, { type: 'leave', slot: 1 }, { type: 'cycle', slot: 1, dir: 1 },
   ]);
   expect(events).toEqual([]);
-  expect(w.coins).toBe(100);
+  expect(mine(w).coins).toBe(100);
 });

@@ -4,10 +4,11 @@ import { ALL_EGGS_COINS, EGG_COINS, EGG_HINT_HOUR, EGGS, FESTIVALS, GATHERING, O
 import { BOUND, CROSSING, OBSTACLES, type Point, SPOTS } from '../data/layout';
 import { fenceAt } from './fences';
 import { covers, flowerAt, isGrass } from './ground';
+import { packOf, playingPacks } from './packs';
 import { nextRandom } from './rng';
 import { festivalOf } from './seasons';
 import { EVENING, HOUR, MORNING } from './time';
-import type { CropId, DecoKind, GiftHat, Player, Slot, World } from './types';
+import type { CropId, DecoKind, GiftHat, Pack, Player, Slot, World } from './types';
 import { newParty } from './world';
 
 export type Thanks = { hat?: GiftHat; piece?: DecoKind } | undefined;
@@ -49,7 +50,7 @@ function thank(world: World): Thanks {
   const year = world.partied[season]++;
   if (year === 0) return { hat: FESTIVALS[season].hat };
   const piece = year === 1 ? FESTIVALS[season].piece : anyDecoration(world);
-  world.decoBox[piece]++;
+  for (const pack of playingPacks(world)) pack.decoBox[piece]++;
   return { piece };
 }
 
@@ -62,7 +63,7 @@ export function collectEggs(world: World): (Point & { slot: Slot; found: number;
     const player = world.players.find((p) => Math.hypot(p.x - x, p.z - z) < 0.9);
     if (!player) return true;
     const found = ++world.party.found;
-    world.coins += EGG_COINS + (found === EGGS ? ALL_EGGS_COINS : 0);
+    for (const pack of playingPacks(world)) pack.coins += EGG_COINS + (found === EGGS ? ALL_EGGS_COINS : 0);
     taken.push({ x, z, slot: player.slot, found, thanks: thank(world) });
     return false;
   });
@@ -82,12 +83,13 @@ export function launch(world: World, color: number): { thanks: Thanks } | null {
 }
 
 /** Every kind goes in once. Golden crops are worth too much for soup. */
-export function addToSoup(world: World, crop: CropId): { kinds: number; thanks: Thanks } | null {
+export function addToSoup(world: World, pack: Pack, crop: CropId): { kinds: number; thanks: Thanks } | null {
   const { soup } = world.party;
-  if (festivalOf(world) !== 'autumn' || !CROP_IDS.includes(crop) || soup.includes(crop) || world.basket[crop].normal === 0) return null;
-  world.basket[crop].normal--;
+  if (festivalOf(world) !== 'autumn' || !CROP_IDS.includes(crop) || soup.includes(crop) || pack.basket[crop].normal === 0) return null;
+  pack.basket[crop].normal--;
   soup.push(crop);
-  world.coins += SOUP_COINS;
+  // The soup is for everybody, and so is what it earns.
+  for (const each of playingPacks(world)) each.coins += SOUP_COINS;
   return { kinds: soup.length, thanks: thank(world) };
 }
 
@@ -108,7 +110,7 @@ export function openParcel(world: World, player: Player): { present: DecoKind; t
   if (!hasParcel(world, player)) return null;
   world.party.opened.push(player.avatarId);
   const present = anyDecoration(world);
-  world.decoBox[present]++;
+  packOf(world, player).decoBox[present]++;
   return { present, thanks: thank(world) };
 }
 

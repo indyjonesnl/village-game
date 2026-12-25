@@ -193,8 +193,14 @@ function ideaTreeMesh(): THREE.Mesh {
 
 function furniture(): THREE.Mesh {
   const s = new Shaper<'f'>();
-  const { crate } = PLACES;
   const at = (p: { x: number; z: number }, x: number, y: number, z: number): Triple => [p.x + x, y, p.z + z];
+  // The chest for sharing, beside the front door.
+  const { crate, chest } = PLACES;
+  s.add('f', block(0.95, 0.42, 0.62), '#a86f3f', { at: at(chest, 0, 0.23, 0) });
+  s.add('f', new THREE.CylinderGeometry(0.31, 0.31, 0.95, 16, 1, false, 0, Math.PI), '#8a5a35', { at: at(chest, 0, 0.44, 0), turn: [0, 0, Math.PI / 2] });
+  for (const x of [-0.36, 0.36]) s.add('f', block(0.09, 0.44, 0.66), '#ffc93c', { at: at(chest, x, 0.23, 0) });
+  s.add('f', block(0.99, 0.06, 0.66), '#ffc93c', { at: at(chest, 0, 0.44, 0) });
+  s.add('f', block(0.18, 0.2, 0.06), '#ffdf70', { at: at(chest, 0, 0.4, 0.34) });
   for (const [y, w] of [[0.12, 1.1], [0.36, 1.1], [0.6, 1.1]] as const) {
     s.add('f', block(w, 0.18, 0.08), WOOD, { at: at(crate, 0, y, 0.4) });
     s.add('f', block(w, 0.18, 0.08), WOOD, { at: at(crate, 0, y, -0.4) });

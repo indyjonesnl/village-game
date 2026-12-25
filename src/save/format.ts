@@ -9,10 +9,10 @@ import { FORAGE_IDS, KNOCKS, LOG_TREES, MAX_FORAGE } from '../data/forest';
 import { ORES, TAPS } from '../data/mountains';
 import { CRYSTAL_IDS, FIND_IDS, INSECTS, SEA_IDS, SHELL_IDS } from '../data/finds';
 import { MAX_SHELLS } from '../data/beach';
-import { CHESTS, FRUIT_IDS, ISLAND_PALMS, MAX_CORALS, SHAKES } from '../data/island';
+import { CHESTS, ISLAND_PALMS, MAX_CORALS, SHAKES } from '../data/island';
 import { BALL_STARTS, MAX_CRYSTALS, SNOWMAN_SPOTS } from '../data/snow';
 import { TRUST, WILD_KINDS } from '../data/wild';
-import { BOUQUET_IDS, FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
+import { FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
 import { LESSONS, MAX_LEVEL } from '../data/school';
 import { DECO_COLORS, COSY_KINDS, DECO_KINDS, MAX_DECORATIONS } from '../data/decorations';
 import { FLOORS, INDOOR_X, ROOMS, WALLPAPERS } from '../data/house';
@@ -24,15 +24,16 @@ import { isSeed, PRODUCT_IDS } from '../sim/economy';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { stash } from '../sim/goods';
 import { isGrass } from '../sim/ground';
-import { MAX_AVATARS } from '../sim/players';
+import { ownerPack } from '../sim/packs';
+import { freeMark, MAX_AVATARS } from '../sim/players';
 import { regionOf } from '../sim/regions';
 import { DAY } from '../sim/time';
-import type { World } from '../sim/types';
-import { fieldFor, newBalls, newFriend, newHome, newParty, newSchool, newSnowmen, noChests, noFestivals, noFlowers, noPalms } from '../sim/world';
+import type { Avatar, Pack, World } from '../sim/types';
+import { fieldFor, newBalls, newFriend, newHome, newPack, newParty, newSchool, newSnowmen, noChests, noFestivals, noPalms } from '../sim/world';
 
 export interface SaveFile {
   format: 'village-game';
-  version: 1;
+  version: 2;
   savedAt: number;
   /** Small JPEG as a data address, or empty. */
   picture: string;
@@ -103,13 +104,18 @@ function checkAvatars(world: Dict) {
     if (avatar.hat !== null && !GIFTS.includes(avatar.hat as string)) count(avatar.hat);
     if (avatar.extra !== null) count(avatar.extra);
   }
+  // Characters from before emblems get the first ones that are free.
+  const marked: Avatar[] = [];
+  for (const avatar of avatars as unknown as Avatar[]) {
+    avatar.emblem = freeMark(marked, 'emblem', avatar.emblem ?? marked.length);
+    avatar.color = freeMark(marked, 'color', avatar.color ?? marked.length);
+    marked.push(avatar);
+  }
 }
 
 /** Villages from before something existed simply have none of it. */
 function addNewThings(world: Dict) {
-  const [seeds, basket, deeds] = [dict(world.seeds), dict(world.basket), dict(world.deeds)];
-  for (const id of ['tomato', 'watermelon', 'wheat', 'pineapple', 'cabbage']) seeds[id] ??= 0;
-  for (const id of ['tomato', 'watermelon', 'egg', 'wool', 'wheat', 'pineapple', 'cabbage', ...FRUIT_IDS, ...BAKE_IDS, ...FIND_IDS, ...BOUQUET_IDS, ...FORAGE_IDS, 'wood', 'stone']) basket[id] ??= { normal: 0, golden: 0 };
+  const deeds = dict(world.deeds);
   for (const key of ['animals', 'fences', 'goods', 'decorations', 'cosy', 'oven', 'shells', 'found', 'given', 'flowers', 'forage', 'logs', 'rocks', 'crystals', 'wild', 'corals']) world[key] ??= [];
   // They fly in again by themselves.
   world.insects = [];
@@ -125,10 +131,6 @@ function addNewThings(world: Dict) {
   world.snowmanDay ??= 0;
   world.chests ??= noChests();
   world.palms ??= noPalms();
-  world.bigSprinklers ??= 0;
-  const box = dict((world.decoBox ??= {}));
-  for (const kind of DECO_KINDS) box[kind] ??= 0;
-  world.fencePieces ??= 0;
   deeds.harvestPumpkin ??= 0;
   deeds.hearts ??= 0;
   deeds.cosy = list(world.cosy).length;
@@ -136,24 +138,69 @@ function addNewThings(world: Dict) {
   deeds.insects = list(world.found).filter((id) => typeof id === 'string' && id in INSECTS).length;
   // Wood that was saved up before the mountains existed was collected by hand too.
   if (deeds.materials === undefined) {
-    const wood = dict(basket.wood);
+    const wood = dict(dict(dict(world.chest).basket).wood);
     count(wood.normal);
     deeds.materials = wood.normal;
   }
   world.home ??= newHome();
-  for (const key of ['flowerSeeds', 'picked']) world[key] = { ...noFlowers(), ...dict(world[key] ?? {}) };
   world.school ??= newSchool();
   const friends = dict((world.friends ??= {}));
   for (const id of FRIEND_IDS) {
     friends[id] ??= newFriend();
     dict(friends[id]).treated = dict(friends[id]).treated === true;
   }
-  if (!goodBargain(world.bargain)) world.bargain = { item: null, cheap: {} };
+  const item = isDict(world.bargain) ? world.bargain.item : null;
+  world.bargain = { item: isSeed(item) ? item : null };
+  if (!isDict(world.savings)) world.savings = {};
 }
 
-function goodBargain(value: unknown): boolean {
-  if (!isDict(value) || !isDict(value.cheap)) return false;
-  return (value.item === null || isSeed(value.item)) && Object.entries(value.cheap).every(([id, n]) => isSeed(id) && Number.isSafeInteger(n) && (n as number) >= 0);
+const PACK_KEYS = Object.keys(newPack()) as (keyof Pack)[];
+
+/** Before the backpacks everything was shared: all of it goes into the chest. */
+function toChest(world: Dict) {
+  const chest: Dict = {};
+  for (const key of PACK_KEYS) {
+    if (world[key] !== undefined) chest[key] = world[key];
+    delete world[key];
+  }
+  if (isDict(world.bargain)) chest.cheap = world.bargain.cheap;
+  world.chest = chest;
+  world.packs = {};
+}
+
+/** Checks a pack, and adds what did not exist yet when it was saved. */
+function readPack(value: unknown): Dict {
+  const pack = dict(value);
+  const empty = newPack();
+  for (const key of ['bigSprinklers', 'fencePieces']) pack[key] ??= 0;
+  for (const key of ['coins', 'sprinklers', 'bigSprinklers', 'fencePieces']) count(pack[key]);
+  for (const key of ['seeds', 'decoBox', 'flowerSeeds', 'picked'] as const) {
+    const had = dict(pack[key] ?? {});
+    pack[key] = Object.fromEntries(Object.keys(empty[key]).map((id) => [id, had[id] ?? 0]));
+    for (const n of Object.values(dict(pack[key]))) count(n);
+  }
+  const had = dict(pack.basket);
+  pack.basket = Object.fromEntries(PRODUCT_IDS.map((id) => [id, had[id] ?? { normal: 0, golden: 0 }]));
+  for (const pile of Object.values(dict(pack.basket)).map(dict)) {
+    count(pile.normal);
+    count(pile.golden);
+  }
+  const cheap = isDict(pack.cheap) ? pack.cheap : {};
+  pack.cheap = Object.fromEntries(Object.entries(cheap).filter(([id, n]) => isSeed(id) && Number.isSafeInteger(n) && (n as number) > 0));
+  return pack;
+}
+
+function checkPacks(world: Dict) {
+  const ids = list(world.avatars).map((a) => dict(a).id as string);
+  world.chest = readPack(world.chest);
+  const packs = dict(world.packs);
+  world.packs = Object.fromEntries(ids.map((id) => [id, readPack(packs[id] ?? newPack())]));
+  // What belongs to nobody we know is for whoever picks it up.
+  const crops = list(world.tiles).flatMap((tile) => dict(tile).crop ?? []);
+  for (const things of [world.tiles, crops, world.fences, world.decorations, world.flowers, world.animals, world.oven, world.goods])
+    for (const thing of list(things).map(dict)) if (!ids.includes(thing.by as string)) delete thing.by;
+  const savings = dict(world.savings);
+  world.savings = Object.fromEntries(IDEAS.flatMap(({ id, coins }) => (Number.isSafeInteger(savings[id]) && (savings[id] as number) > 0 && !list(world.ideas).includes(id) ? [[id, Math.min(savings[id] as number, coins)]] : [])));
 }
 
 function checkFriends(world: Dict) {
@@ -297,10 +344,6 @@ function checkFlowers(world: Dict) {
     flag(flower.wet);
     count(flower.tries);
   }
-  for (const id of FLOWER_IDS) {
-    count(dict(world.flowerSeeds)[id]);
-    count(dict(world.picked)[id]);
-  }
 }
 
 function checkSchool(world: Dict) {
@@ -357,7 +400,6 @@ function checkDecorations(world: Dict) {
     count(piece.color, DECO_COLORS.length - 1);
     if (piece.off !== undefined) check(piece.off === true);
   }
-  for (const kind of DECO_KINDS) count(dict(world.decoBox)[kind]);
   uniqueFrom(world.cosy, COSY_KINDS);
   const home = dict(world.home);
   uniqueFrom(home.walls, WALLPAPERS.map((_, i) => i));
@@ -372,47 +414,43 @@ function checkDecorations(world: Dict) {
 
 /** The village itself may change between versions: what no longer fits goes back to its owner. */
 function tidyGround(world: World) {
-  const fences = world.fences.filter((f) => isGrass(f.gx, f.gz));
-  world.fencePieces += world.fences.length - fences.length;
-  world.fences = fences;
+  const packFor = (thing: { by?: string }) => ownerPack(world, thing, world.chest);
+  world.fences = world.fences.filter((f) => {
+    if (isGrass(f.gx, f.gz)) return true;
+    packFor(f).fencePieces++;
+    return false;
+  });
   world.decorations = world.decorations.filter((d) => {
     if (fits(world, d.kind, d.gx, d.gz, d.turn)) return true;
-    world.decoBox[d.kind]++;
+    packFor(d).decoBox[d.kind]++;
     return false;
   });
   world.flowers = world.flowers.filter((flower) => {
     if (isGrass(flower.gx, flower.gz)) return true;
-    world.flowerSeeds[flower.kind]++;
-    if (flower.bloom) world.picked[flower.kind]++;
+    packFor(flower).flowerSeeds[flower.kind]++;
+    if (flower.bloom) packFor(flower).picked[flower.kind]++;
     return false;
   });
   world.goods = world.goods.filter((good) => {
     if (isGrass(Math.round(good.x), Math.round(good.z))) return true;
-    stash(world, good);
+    stash(packFor(good), good);
     return false;
   });
 }
 
 function checkWorld(world: Dict) {
   addNewThings(world);
-  for (const key of ['rng', 'tick', 'day', 'coins', 'sprinklers', 'bigSprinklers', 'dull', 'fencePieces']) count(world[key]);
+  for (const key of ['rng', 'tick', 'day', 'dull']) count(world[key]);
   count(world.clock, DAY - 1);
   flag(world.goldenSeen);
   oneOf(world.arrival, ['none', 'pending', 'done']);
-  const seeds = dict(world.seeds);
-  const basket = dict(world.basket);
-  for (const id of CROP_IDS) if (id !== 'carrot') count(seeds[id]);
-  for (const id of PRODUCT_IDS) {
-    const pile = dict(basket[id]);
-    count(pile.normal);
-    count(pile.golden);
-  }
   const deeds = dict(world.deeds);
   for (const key of ['harvest', 'water', 'plant', 'harvestStrawberry', 'harvestPumpkin', 'hearts', 'cosy', 'materials']) count(deeds[key]);
   uniqueFrom(world.ideas, IDEAS.map((idea) => idea.id));
   uniqueFrom(world.gifts, GIFTS);
   checkTiles(world);
   checkAvatars(world);
+  checkPacks(world);
   checkAnimals(world);
   checkDecorations(world);
   checkFriends(world);
@@ -439,12 +477,14 @@ function checkWorld(world: Dict) {
 /** Checks a stored village and brings it up to date. Everyone has left it when it loads. */
 export function readSave(raw: unknown): SaveFile {
   if (!isDict(raw) || raw.format !== 'village-game') throw new SaveError('notOurs');
-  if (typeof raw.version === 'number' && raw.version > 1) throw new SaveError('newer');
-  check(raw.version === 1);
+  if (typeof raw.version === 'number' && raw.version > 2) throw new SaveError('newer');
+  check(raw.version === 1 || raw.version === 2);
   const file = structuredClone(raw);
   finite(file.savedAt);
   check(typeof file.picture === 'string' && (file.picture === '' || file.picture.startsWith('data:image/')));
   const world = dict(file.world);
+  if (file.version === 1) toChest(world);
+  file.version = 2;
   checkWorld(world);
   world.players = [];
   tidyGround(world as unknown as World);
@@ -466,9 +506,10 @@ export function importVillage(text: string): SaveFile {
 const AWAY_MS = 3 * 24 * 60 * 60 * 1000;
 export const WELCOME_COINS = 20;
 
-/** A small present after three real days away. Returns whether there was one. */
+/** A small present for every character after three real days away. Returns whether there was one. */
 export function welcomeBack(world: World, savedAt: number, now: number): boolean {
   if (now - savedAt < AWAY_MS) return false;
-  world.coins += WELCOME_COINS;
+  const packs = Object.values(world.packs);
+  for (const pack of packs.length ? packs : [world.chest]) pack.coins += WELCOME_COINS;
   return true;
 }

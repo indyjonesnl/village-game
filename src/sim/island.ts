@@ -4,8 +4,9 @@ import type { Point } from '../data/layout';
 import { addFind, type Found, pickFind } from './beach';
 import { type Area, freeIn } from './movement';
 import { regionOf } from './regions';
+import { packOf } from './packs';
 import { nextRandom } from './rng';
-import type { FruitId, Player, SeaId, Slot, World } from './types';
+import type { FruitId, Pack, Player, SeaId, Slot, World } from './types';
 
 export const islandOpen = (world: World): boolean => world.ideas.includes('boat');
 
@@ -67,22 +68,22 @@ export function collectCorals(world: World): (Found & Point & { slot: Slot })[] 
   const found: (Found & Point & { slot: Slot })[] = [];
   world.corals = world.corals.filter(({ id, golden, x, z }) => {
     const player = world.players.find((p) => near(p, { x, z }, 0.9));
-    if (player) found.push({ slot: player.slot, ...addFind(world, id, golden), x, z });
+    if (player) found.push({ slot: player.slot, ...addFind(world, packOf(world, player), id, golden), x, z });
     return !player;
   });
   return found;
 }
 
 /** Opens a clam or the chest, which then stays empty until the morning. */
-export function openChest(world: World, chest: number): Found {
+export function openChest(world: World, pack: Pack, chest: number): Found {
   world.chests[chest] = false;
-  return addFind(world, findIn(world, CHESTS[chest]!.kind), nextRandom(world) < GOLDEN_FIND.rock);
+  return addFind(world, pack, findIn(world, CHESTS[chest]!.kind), nextRandom(world) < GOLDEN_FIND.rock);
 }
 
 /** Shakes a palm. Returns the fruit when it comes down. */
-export function shake(world: World, palm: number): FruitId | null {
+export function shake(world: World, pack: Pack, palm: number): FruitId | null {
   if (!world.palms[palm] || --world.palms[palm]! > 0) return null;
   const { fruit } = ISLAND_PALMS[palm]!;
-  world.basket[fruit].normal += FRUITS_PER_PALM;
+  pack.basket[fruit].normal += FRUITS_PER_PALM;
   return fruit;
 }

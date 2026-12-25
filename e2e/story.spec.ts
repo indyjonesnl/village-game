@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { advance, change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { advance, change, collectErrors, joinWithNewCharacter, mine, press, startVillage, world } from './helpers';
 
 const NORTH = Math.PI;
 /** Walks are skipped; one real walk is in play.spec.ts. */
@@ -31,7 +31,7 @@ test('two players, from an empty village to the new neighbour', async ({ page })
   await press(page, 'e');
   await expect(page.locator('.sell')).toBeVisible();
   await press(page, 'e');
-  await expect.poll(async () => (await world(page)).coins).toBeGreaterThanOrEqual(10);
+  await expect.poll(async () => (await mine(page)).coins).toBeGreaterThanOrEqual(10);
 
   await change(page, (w) => {
     Object.assign(w.villagers[0]!, { x: 0, z: 6 });
@@ -42,13 +42,17 @@ test('two players, from an empty village to the new neighbour', async ({ page })
   await change(page, (w) => void Object.assign(w.villagers[0]!, { x: 12, z: 14 }));
 
   // An hour of farming, skipped.
-  await change(page, (w) => {
+  await change(page, (w, _, mine) => {
     Object.assign(w.deeds, { harvest: 12, water: 40 });
-    w.coins = 400;
+    mine.coins = 400;
   });
   await put(page, 0, -1, -7, NORTH);
   await press(page, 'e');
-  for (const idea of ['sunflower', 'bigCan', 'sprinkler']) await page.locator(`.ideas [data-id=${idea}]`).click();
+  for (const idea of ['sunflower', 'bigCan', 'sprinkler'] as const)
+    while (!(await world(page)).ideas.includes(idea)) {
+      await page.locator(`.ideas [data-id=${idea}]`).click();
+      await page.waitForTimeout(80);
+    }
   await expect.poll(async () => (await world(page)).ideas).toEqual(['sunflower', 'bigCan', 'sprinkler']);
   await press(page, 'Space');
   await put(page, 0, 6, -4.6, NORTH);
@@ -57,7 +61,7 @@ test('two players, from an empty village to the new neighbour', async ({ page })
   await put(page, 0, 253.2, -0.3, NORTH);
   await press(page, 'e');
   await page.locator('.shop [data-id=sprinkler]').click();
-  await expect.poll(async () => (await world(page)).coins).toBe(400 - 40 - 120 - 40);
+  await expect.poll(async () => (await mine(page)).coins).toBe(400 - 40 - 120 - 40);
   await press(page, 'Space');
 
   await put(page, 0, TILE.x, TILE.z);

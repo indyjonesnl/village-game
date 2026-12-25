@@ -3,8 +3,9 @@ import { CROP_IDS } from '../data/crops';
 import { TEXT } from '../data/en';
 import { animalById, canFeed } from '../sim/animals';
 import { helps } from '../sim/friends';
+import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
-import type { Animal, ProductId, Slot, World } from '../sim/types';
+import type { Animal, Pack, ProductId, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
 import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
@@ -36,6 +37,11 @@ export class AnimalCard implements Screen {
     this.refresh();
   }
 
+  /** What this player has with them. */
+  private get pack(): Pack {
+    return packAt(this.world(), this.slot);
+  }
+
   refresh(): void {
     const world = this.world();
     const animal = animalById(world, this.id);
@@ -44,7 +50,7 @@ export class AnimalCard implements Screen {
     for (const food of menu) if (this.edible(food)) this.offered.add(food);
     // Food that runs out stays in its place: otherwise the selection would slide on to another button.
     const food = menu.filter((crop) => this.offered.has(crop));
-    const state = JSON.stringify([animal.name, animal.petted, animal.fed, this.canPaint(), food.map((crop) => world.basket[crop].normal), this.sure]);
+    const state = JSON.stringify([animal.name, animal.petted, animal.fed, this.canPaint(), food.map((crop) => this.pack.basket[crop].normal), this.sure]);
     if (state === this.shown) return;
     this.shown = state;
     setText(this.name, animal.name);
@@ -57,7 +63,7 @@ export class AnimalCard implements Screen {
         icon: crop,
         label: TEXT[crop],
         enabled: this.edible(crop),
-        extra: el('div', 'facts', el('span', 'stock', String(world.basket[crop].normal)), favourites.includes(crop) ? picture(icon('heart'), 'icon gives') : null),
+        extra: el('div', 'facts', el('span', 'stock', String(this.pack.basket[crop].normal)), favourites.includes(crop) ? picture(icon('heart'), 'icon gives') : null),
       })),
       { id: 'name', icon: 'dice', label: TEXT.otherName, enabled: true },
       ...(this.canPaint() ? [{ id: 'color', icon: 'rainbow' as const, label: TEXT.otherColor, enabled: true }] : []),
@@ -71,7 +77,7 @@ export class AnimalCard implements Screen {
   }
 
   private menu({ kind }: Animal): ProductId[] {
-    const { basket } = this.world();
+    const { basket } = this.pack;
     const extra = ANIMALS[kind].favourites.filter((id) => !(CROP_IDS as ProductId[]).includes(id));
     const stocked = extra.filter((id) => basket[id].normal > 0 && !this.offered.has(id));
     const room = Math.max(0, MOST - extra.filter((id) => this.offered.has(id)).length);
@@ -80,7 +86,7 @@ export class AnimalCard implements Screen {
 
   private edible(crop: ProductId): boolean {
     const animal = animalById(this.world(), this.id);
-    return !!animal && canFeed(this.world(), animal, crop);
+    return !!animal && canFeed(this.pack, animal, crop);
   }
 
   private choose(id: string): void {

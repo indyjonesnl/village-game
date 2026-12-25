@@ -56,6 +56,8 @@ export const PLACES = {
   shop: { x: 6, z: -5.6 },
   ideaTree: { x: -1, z: -9 },
   homeDoor: { x: -10, z: -6.9 },
+  /** Beside the front door, for everybody. */
+  chest: { x: -7.6, z: -6.4 },
   bed: { x: BED.x, z: BED.z },
   wardrobe: { x: WARDROBE.x, z: WARDROBE.z },
   animalStore: { x: 5, z: 1.6 },
@@ -84,6 +86,7 @@ export const OBSTACLES: Obstacle[] = [
   { kind: 'box', ...SCHOOL },
   { kind: 'box', ...WORKSHOP },
   { kind: 'circle', ...PLACES.crate, r: 0.6 },
+  { kind: 'circle', ...PLACES.chest, r: 0.6 },
   { kind: 'circle', ...PLACES.ideaTree, r: 1 },
   { kind: 'circle', ...POND },
   ...TREES.map((tree) => ({ kind: 'circle' as const, ...tree, r: 0.5 })),

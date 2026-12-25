@@ -20,6 +20,10 @@ export const HATS = 6;
 /** Glasses, backpack, cape, scarf. */
 export const EXTRAS = 4;
 
+/** Each character has their own picture and colour, shown on what is theirs. */
+export const EMBLEMS = ['star', 'heart', 'cat', 'rocket', 'flower', 'fish', 'moon', 'crown', 'butterfly', 'car', 'dino', 'lightning'] as const;
+export const OWN_COLORS = ['#e4483c', '#2f7fe0', '#f5b81c', '#3da84a', '#9a5bd0', '#f277a8', '#19b5b0', '#8a5a34'];
+
 export const allowedHats = (gifts: GiftHat[]): Avatar['hat'][] => [null, ...Array.from({ length: HATS }, (_, i) => i), ...gifts];
 
 export function randomAvatar(random: () => number, id: string): Avatar {
@@ -39,12 +43,14 @@ export function randomAvatar(random: () => number, id: string): Avatar {
     shoesColor: pick(COLORS.length),
     hat: random() < 0.5 ? null : pick(HATS),
     extra: random() < 0.6 ? null : pick(EXTRAS),
+    emblem: pick(EMBLEMS.length),
+    color: pick(OWN_COLORS.length),
   };
 }
 
 const look = (id: string, values: Partial<Avatar>): Avatar => ({
   id, name: '', skin: 1, face: 0, hair: 0, hairColor: 9, top: 0, topColor: 5, bottom: 0, bottomColor: 6,
-  shoes: 0, shoesColor: 11, hat: null, extra: null, ...values,
+  shoes: 0, shoesColor: 11, hat: null, extra: null, emblem: 0, color: 0, ...values,
 });
 
 export const VILLAGER_LOOKS: Record<string, Avatar> = {

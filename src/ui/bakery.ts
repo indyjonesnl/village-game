@@ -1,9 +1,10 @@
 import { BAKE_IDS, MAX_OVENS, RECIPES } from '../data/bakery';
 import { TEXT } from '../data/en';
 import { canBake, inBasket } from '../sim/bakery';
+import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
 import { HOUR } from '../sim/time';
-import type { BakeId, ProductId, Slot, World } from '../sim/types';
+import type { BakeId, Pack, ProductId, Slot, World } from '../sim/types';
 import { animate, el, picture } from './dom';
 import { icon } from './icons';
 import { backItem, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
@@ -27,10 +28,15 @@ export class BakeryScreen implements Screen {
     this.refresh();
   }
 
+  /** What this player has with them. */
+  private get pack(): Pack {
+    return packAt(this.world(), this.slot);
+  }
+
   refresh(): void {
     const world = this.world();
     const baked = world.oven.map(({ id, ticks }) => Math.round((1 - ticks / (RECIPES[id].hours * HOUR)) * 50) * 2);
-    const state = JSON.stringify([world.basket, world.oven.map((o) => [o.id, o.golden]), baked]);
+    const state = JSON.stringify([this.pack.basket, world.oven.map((o) => [o.id, o.golden]), baked]);
     if (state === this.shown) return;
     this.shown = state;
     this.ovens.replaceChildren(
@@ -45,9 +51,9 @@ export class BakeryScreen implements Screen {
     this.grid.setItems([
       ...BAKE_IDS.map((id): MenuItem => {
         const needs = Object.entries(RECIPES[id].needs) as [ProductId, number][];
-        const parts = needs.map(([part, count]) => el('span', inBasket(world, part) >= count ? 'need' : 'need missing', picture(icon(part)), String(count)));
+        const parts = needs.map(([part, count]) => el('span', inBasket(this.pack, part) >= count ? 'need' : 'need missing', picture(icon(part)), String(count)));
         const price = el('span', 'price', picture(icon('coin')), String(RECIPES[id].sellPrice));
-        return { id, icon: id, label: TEXT[id], enabled: canBake(world, id), extra: el('div', 'recipe', el('div', 'needs', ...parts), price) };
+        return { id, icon: id, label: TEXT[id], enabled: canBake(world, this.pack, id), extra: el('div', 'recipe', el('div', 'needs', ...parts), price) };
       }),
       backItem(this.backButton()),
     ]);
@@ -55,7 +61,7 @@ export class BakeryScreen implements Screen {
 
   private choose(id: string): void {
     if (id === 'back') this.leaving = true;
-    else if (canBake(this.world(), id as BakeId)) this.send({ type: 'bake', slot: this.slot, id: id as BakeId });
+    else if (canBake(this.world(), this.pack, id as BakeId)) this.send({ type: 'bake', slot: this.slot, id: id as BakeId });
     else animate(this.grid.button(id)!, 'wobble');
   }
 

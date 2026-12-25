@@ -10,7 +10,7 @@ import { addPoints, helps, heartsOf } from './friends';
 import { nextRandom } from './rng';
 import { type Command, type GameEvent, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import { DAY, HOUR, MORNING } from './time';
 import type { FriendId, IdeaId, ProductId, Slot, World } from './types';
 import { createWorld } from './world';
@@ -36,7 +36,7 @@ const openBakery = (w: World) => {
   w.ideas.push('sprinkler', 'bakery');
   toMorning(w);
 };
-const has = (w: World, id: ProductId, normal: number, golden = 0) => void (w.basket[id] = { normal, golden });
+const has = (w: World, id: ProductId, normal: number, golden = 0) => void (mine(w).basket[id] = { normal, golden });
 
 test('the first hello of a day counts, after that the card opens', () => {
   const { w } = village();
@@ -60,7 +60,7 @@ test('one gift a day; favourites and baked things count more, golden ones are us
     return [events[0]?.type, w.friends.gardener.points - before];
   };
   expect(give('carrot')).toEqual(['gifted', 2]);
-  expect(w.basket.carrot).toEqual({ normal: 0, golden: 1 });
+  expect(mine(w).basket.carrot).toEqual({ normal: 0, golden: 1 });
   expect(give('sunflower')).toEqual(['gifted', 4]);
   expect(give('bread')).toEqual(['gifted', 4]);
   expect(give('carrot'), 'golden').toEqual(['gifted', 4]);
@@ -68,7 +68,7 @@ test('one gift a day; favourites and baked things count more, golden ones are us
   has(w, 'carrot', 5);
   w.friends.gardener.gifted = true;
   expect(step(w, [{ type: 'giveGift', slot: 0, villager: 'gardener', item: 'carrot' }])).toEqual([]);
-  expect(w.basket.carrot.normal).toBe(5);
+  expect(mine(w).basket.carrot.normal).toBe(5);
 });
 
 test('every morning brings a wish that this village can grow, and it waits as long as needed', () => {
@@ -93,7 +93,7 @@ test('golden things given for a wish are paid as golden', () => {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   w.friends.child.wish = { item: 'watermelon', count: 2 };
-  w.basket.watermelon = { normal: 1, golden: 1 };
+  mine(w).basket.watermelon = { normal: 1, golden: 1 };
   expect(step(w, [{ type: 'grantWish', slot: 0, villager: 'child' }])[0]).toMatchObject({ coins: 90 + 270 });
 });
 
@@ -104,11 +104,11 @@ test('granting a wish pays what the crate would, brings a present and makes good
   has(w, 'strawberry', 2);
   expect(step(w, [{ type: 'grantWish', slot: 0, villager: 'child' }]), 'too few').toEqual([]);
   has(w, 'strawberry', 3, 1);
-  const worth = () => Object.values(w.seeds).reduce((a, b) => a + b, 0) + Object.values(w.decoBox).reduce((a, b) => a + b, 0);
+  const worth = () => Object.values(mine(w).seeds).reduce((a, b) => a + b, 0) + Object.values(mine(w).decoBox).reduce((a, b) => a + b, 0);
   const events = step(w, [{ type: 'grantWish', slot: 0, villager: 'child' }]);
   expect(events[0]).toMatchObject({ type: 'wishGranted', slot: 0, villager: 'child', coins: 75 });
-  expect([w.coins, w.friends.child.points, w.friends.child.wish]).toEqual([75, 6, null]);
-  expect(w.basket.strawberry).toEqual({ normal: 0, golden: 1 });
+  expect([mine(w).coins, w.friends.child.points, w.friends.child.wish]).toEqual([75, 6, null]);
+  expect(mine(w).basket.strawberry).toEqual({ normal: 0, golden: 1 });
   expect(worth()).toBeGreaterThan(0);
 });
 
@@ -142,10 +142,10 @@ test('good friends take over chores in the morning', () => {
   const watered = w.deeds.water;
   const events = toMorning(w);
   expect(events).toContainEqual({ type: 'friendsHelped', helps: ['sunflower', 'can', 'basket', 'chicken'] });
-  expect(w.seeds.sunflower).toBe(3);
+  expect(mine(w).seeds.sunflower).toBe(3);
   expect(w.tiles.filter((t) => t.wetTicks > 0)).toHaveLength(6);
   expect(w.deeds.water, 'ideas fill up by what the children do').toBe(watered);
-  expect([w.goods.length, w.basket.egg.normal + w.basket.egg.golden, w.animals[0]!.fed]).toEqual([0, 2, 1]);
+  expect([w.goods.length, mine(w).basket.egg.normal + mine(w).basket.egg.golden, w.animals[0]!.fed]).toEqual([0, 2, 1]);
   w.tiles.forEach((t) => (t.wetTicks = 0));
   w.friends.gardener.points = 40;
   toMorning(w);
@@ -173,13 +173,13 @@ test('an animal fed by a friend still enjoys its favourite, and best friends pai
 test('six hearts and 300 coins: the baker moves in the next morning, with wheat for the shop', () => {
   const { w } = village();
   w.ideas.push('bigCan', 'sprinkler');
-  w.coins = 300;
-  const buy = () => step(w, [{ type: 'buyIdea', slot: 0, id: 'bakery' }]).length;
+  mine(w).coins = 300;
+  const buy = () => payFor(w, 'bakery').length;
   w.deeds.hearts = 5;
   expect(buy()).toBe(0);
   w.deeds.hearts = 6;
   expect(buy()).toBe(1);
-  expect([w.coins, bakeryOpen(w), shopItems(w).includes('wheat')]).toEqual([0, false, false]);
+  expect([mine(w).coins, bakeryOpen(w), shopItems(w).includes('wheat')]).toEqual([0, false, false]);
   expect(toMorning(w)).toContainEqual({ type: 'villagerArrived', id: 'baker' });
   expect([bakeryOpen(w), shopItems(w).includes('wheat')]).toEqual([true, true]);
   expect(toMorning(w).some((e) => e.type === 'villagerArrived')).toBe(false);
@@ -190,7 +190,7 @@ test('every bake is worth clearly more than what goes in', () => {
   for (const id of BAKE_IDS) {
     const parts = Object.entries(RECIPES[id].needs) as [ProductId, number][];
     for (const [part, count] of parts) has(w, part, count);
-    w.coins = 0;
+    mine(w).coins = 0;
     step(w, []);
     const { sellPrice } = RECIPES[id];
     const raw = parts.reduce((sum, [part, count]) => sum + count * ({ wheat: 18, sunflower: 12, carrot: 5, strawberry: 25, tomato: 40, pumpkin: 60, egg: 30, mushroom: 14, berries: 10, pineapple: 125, coconut: 20, banana: 16 } as Record<string, number>)[part]!, 0);
@@ -207,27 +207,27 @@ test('hand in, play on, collect it warm', () => {
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'bakery' });
   has(w, 'wheat', 3);
   expect(step(w, [{ type: 'bake', slot: 0, id: 'bread' }])).toContainEqual({ type: 'baking', slot: 0, id: 'bread' });
-  expect(w.basket.wheat.normal).toBe(0);
+  expect(mine(w).basket.wheat.normal).toBe(0);
   const events: GameEvent[] = [];
   for (let i = 0; i < RECIPES.bread.hours * HOUR; i++) events.push(...step(w, []));
   expect(events.filter((e) => e.type === 'bakeReady')).toEqual([{ type: 'bakeReady', id: 'bread' }]);
   expect(findTarget(w, 0)).toEqual({ kind: 'bakery' });
   expect(act(w)).toContainEqual({ type: 'bakeTaken', slot: 0, items: ['bread'], golden: false });
-  expect([w.basket.bread.normal, w.oven.length]).toEqual([1, 0]);
+  expect([mine(w).basket.bread.normal, w.oven.length]).toEqual([1, 0]);
 });
 
 test('one golden ingredient makes a golden bake, and no more gold is used than needed', () => {
   const w = createWorld(1);
   has(w, 'wheat', 5, 2);
-  expect(bake(w, 'bread')).toBe(true);
-  expect(w.basket.wheat).toEqual({ normal: 3, golden: 1 });
+  expect(bake(w, mine(w), 'bread')).toBe(true);
+  expect(mine(w).basket.wheat).toEqual({ normal: 3, golden: 1 });
   expect(w.oven[0]!.golden).toBe(true);
   has(w, 'wheat', 0, 3);
-  expect(bake(w, 'bread')).toBe(true);
+  expect(bake(w, mine(w), 'bread')).toBe(true);
   has(w, 'wheat', 99);
-  expect(bake(w, 'bread')).toBe(true);
+  expect(bake(w, mine(w), 'bread')).toBe(true);
   expect(w.oven).toHaveLength(MAX_OVENS);
-  expect(canBake(w, 'bread'), 'ovens are full').toBe(false);
+  expect(canBake(w, mine(w), 'bread'), 'ovens are full').toBe(false);
 });
 
 test('villagers seek each other out and stop for a chat', () => {
@@ -242,12 +242,12 @@ test('villagers seek each other out and stop for a chat', () => {
 });
 
 test('older villages start with new friends, and friendships and ovens are kept', () => {
-  const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+  const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
   const old = JSON.parse(JSON.stringify(createWorld(1)));
   for (const key of ['friends', 'oven']) delete old[key];
-  delete old.seeds.wheat;
+  delete old.chest.seeds.wheat;
   delete old.deeds.hearts;
-  for (const id of ['wheat', ...BAKE_IDS]) delete old.basket[id];
+  for (const id of ['wheat', ...BAKE_IDS]) delete old.chest.basket[id];
   for (const v of old.villagers) delete v.chat;
   expect(readSave(file(old)).world).toEqual(createWorld(1));
   const { w } = village();
@@ -266,14 +266,14 @@ test('whatever stood where the bakery comes is kept', () => {
   w.fences = [{ gx: -19, gz: 7 }];
   w.decorations = [{ id: 2, kind: 'bench', gx: -18, gz: 8, turn: 0, color: 0 }];
   w.goods = [{ id: 'egg', golden: true, x: -19, z: 7.5 }];
-  const { world } = readSave({ format: 'village-game', version: 1, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(w)) });
-  expect([world.fences, world.fencePieces, world.decorations, world.decoBox.bench]).toEqual([[], 1, [], 1]);
+  const { world } = readSave({ format: 'village-game', version: 2, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(w)) });
+  expect([world.fences, mine(world).fencePieces, world.decorations, mine(world).decoBox.bench]).toEqual([[], 1, [], 1]);
   for (let i = 0; i < DAY; i++) step(world, []);
   const [hen] = world.animals;
   const inside = Math.abs(hen!.x + 19) < 2.5 && Math.abs(hen!.z - 7.5) < 2;
   expect(inside, 'the hen walks out').toBe(false);
   const good = world.goods.find((g) => g.golden);
-  expect(!good || Math.abs(good.x + 19) > 2.5 || Math.abs(good.z - 7.5) > 2 || world.basket.egg.golden > 0, 'the egg can be reached').toBe(true);
+  expect(!good || Math.abs(good.x + 19) > 2.5 || Math.abs(good.z - 7.5) > 2 || mine(world).basket.egg.golden > 0, 'the egg can be reached').toBe(true);
 });
 
 test('a new neighbour is introduced before the helpers', () => {
@@ -292,9 +292,9 @@ test('two wild friends break nothing', { timeout: 60_000 }, () => {
     const pick = <T>(list: readonly T[]) => list[roll(list.length)]!;
     step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
     w.ideas.push(...(['sunflower', 'bigCan', 'strawberry', 'sprinkler', 'bakery'] as IdeaId[]));
-    const products = Object.keys(w.basket) as ProductId[];
+    const products = Object.keys(mine(w).basket) as ProductId[];
     for (let i = 0; i < 40_000; i++) {
-      if (i % 50 === 0) w.basket[pick(products)][pick(['normal', 'golden'] as const)]++;
+      if (i % 50 === 0) mine(w).basket[pick(products)][pick(['normal', 'golden'] as const)]++;
       const slot = roll(2) as Slot;
       const villager = pick(FRIEND_IDS);
       const all: Command[] = [
@@ -303,8 +303,8 @@ test('two wild friends break nothing', { timeout: 60_000 }, () => {
       ];
       if (i % 700 === 0) Object.assign(w.players[slot]!, pick([PLACES.bakery, w.villagers[0]!]));
       step(w, [pick(all)]);
-      if (Object.values(w.basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
-      if (i % 5000 === 0) expect(readSave({ format: 'village-game', version: 1, savedAt: i, picture: '', world: w }).world.friends).toEqual(w.friends);
+      if (Object.values(mine(w).basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
+      if (i % 5000 === 0) expect(readSave({ format: 'village-game', version: 2, savedAt: i, picture: '', world: w }).world.friends).toEqual(w.friends);
     }
     expect(Math.max(...FRIEND_IDS.map((id) => heartsOf(w, id)))).toBeGreaterThan(1);
   }

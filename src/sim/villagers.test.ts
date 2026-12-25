@@ -2,34 +2,34 @@ import { expect, test } from 'vitest';
 import { BOUND, PLACES } from '../data/layout';
 import { isFree } from './movement';
 import { step } from './step';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 import { DAY } from './time';
 import { hintFor, moveVillagers, welcome } from './villagers';
 import { createWorld } from './world';
 
 test('hints follow their order of importance', () => {
   const w = createWorld(1);
-  expect(hintFor(w)).toBe('plant');
-  w.basket.carrot.normal = 1;
-  expect(hintFor(w)).toBe('sell');
+  expect(hintFor(w, mine(w))).toBe('plant');
+  mine(w).basket.carrot.normal = 1;
+  expect(hintFor(w, mine(w))).toBe('sell');
   w.tiles[0]!.crop = { id: 'carrot', growth: 0, wetGrowth: 0 };
-  expect(hintFor(w)).toBe('water');
+  expect(hintFor(w, mine(w))).toBe('water');
   w.tiles[1]!.crop = { id: 'carrot', growth: 6000, wetGrowth: 0 };
-  expect(hintFor(w)).toBe('harvest');
+  expect(hintFor(w, mine(w))).toBe('harvest');
   w.deeds.harvest = 3;
-  expect(hintFor(w)).toBe('ideas');
+  expect(hintFor(w, mine(w))).toBe('ideas');
 });
 
 test('with everything planted and watered the hint is to enjoy', () => {
   const w = createWorld(1);
   for (const t of w.tiles) Object.assign(t, { crop: { id: 'carrot', growth: 0, wetGrowth: 0 }, wetTicks: 10 });
-  expect(hintFor(w)).toBe('enjoy');
+  expect(hintFor(w, mine(w))).toBe('enjoy');
 });
 
 test('a full idea that is too expensive gives no hint', () => {
   const w = createWorld(1);
   w.deeds.water = 15;
-  expect(hintFor(w)).toBe('plant');
+  expect(hintFor(w, mine(w))).toBe('plant');
 });
 
 test('villagers stroll without ever entering an obstacle', () => {

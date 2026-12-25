@@ -12,12 +12,12 @@ import { plant } from './farming';
 import { canBuyIdea } from './ideas';
 import { nextRandom } from './rng';
 import { type Command, step } from './step';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import type { Slot, World } from './types';
 import { createWorld } from './world';
 
 function check(w: World, planted: number, harvested: number) {
-  const counts = [w.coins, w.sprinklers, ...Object.values(w.seeds), ...CROP_IDS.flatMap((id) => [w.basket[id].normal, w.basket[id].golden])];
+  const counts = [mine(w).coins, mine(w).sprinklers, ...Object.values(mine(w).seeds), ...CROP_IDS.flatMap((id) => [mine(w).basket[id].normal, mine(w).basket[id].golden])];
   if (counts.some((n) => n < 0 || !Number.isInteger(n))) throw new Error(`bad count at tick ${w.tick}: ${counts}`);
   const standing = w.tiles.filter((t) => t.crop).length;
   if (planted !== harvested + standing) throw new Error(`lost a crop at tick ${w.tick}: ${planted} != ${harvested} + ${standing}`);
@@ -50,7 +50,7 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
         else if (roll < 0.945) commands.push({ type: 'sellBack', slot, item: pick(['sunflower', 'strawberry', 'tomato', 'pumpkin', 'watermelon', 'sprinkler'] as const) });
         else if (roll < 0.948) commands.push({ type: 'sell', slot, crop: pick([...CROP_IDS, 'all'] as const) });
         else if (roll < 0.949) commands.push({ type: 'treat', slot, id: pick(['bread', 'pizza'] as const) });
-        else if (roll < 0.95) commands.push({ type: 'buyIdea', slot, id: pick(IDEAS).id });
+        else if (roll < 0.95) commands.push({ type: 'payIdea', slot, id: pick(IDEAS).id });
         else commands.push({ type: 'hop', slot });
       }
       for (const e of step(w, commands)) {
@@ -59,10 +59,10 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
       }
       check(w, planted, harvested);
       if (i % 5000 === 0) {
-        expect(() => readSave({ format: 'village-game', version: 1, savedAt: i, picture: '', world: w })).not.toThrow();
+        expect(() => readSave({ format: 'village-game', version: 2, savedAt: i, picture: '', world: w })).not.toThrow();
         const copy = structuredClone(w);
         const empty = copy.tiles.findIndex((t) => !t.crop && !t.sprinkler);
-        if (empty >= 0) expect(plant(copy, empty, 'carrot')).toBe(true);
+        if (empty >= 0) expect(plant(copy, mine(copy), empty, 'carrot')).toBe(true);
       }
     }
     expect(harvested).toBeGreaterThan(10);
@@ -81,17 +81,17 @@ test('patient play reaches every idea and the newcomer', () => {
   };
   let sprinklerTick = 0;
   for (let round = 0; round < 400 && (w.ideas.length < IDEAS.length || w.arrival !== 'done'); round++) {
-    for (const idea of IDEAS) if (canBuyIdea(w, idea.id)) step(w, [{ type: 'buyIdea', slot: 0, id: idea.id }]);
+    for (const idea of IDEAS) if (canBuyIdea(w, mine(w), idea.id)) payFor(w, idea.id);
     if (w.ideas.includes('sprinkler') && !sprinklerTick) sprinklerTick = w.tick;
     if (shopItems(w).includes('strawberry') && w.deeds.harvestStrawberry < 5) step(w, [{ type: 'buy', slot: 0, item: 'strawberry' }]);
     if (shopItems(w).includes('pumpkin') && w.deeds.harvestPumpkin < 5) step(w, [{ type: 'buy', slot: 0, item: 'pumpkin' }]);
     for (let i = 0; i < w.tiles.length; i++) {
       const { x, z } = tileCenter(w.tiles[i]!);
-      p.held = w.sprinklers ? 'sprinkler' : w.seeds.pumpkin ? 'pumpkin' : w.seeds.strawberry ? 'strawberry' : 'carrot';
+      p.held = mine(w).sprinklers ? 'sprinkler' : mine(w).seeds.pumpkin ? 'pumpkin' : mine(w).seeds.strawberry ? 'strawberry' : 'carrot';
       if (!w.tiles[i]!.sprinkler) for (let n = 0; n < 3; n++) doAt(x, z);
     }
     const piece = GARDEN_SHOP[w.cosy.length];
-    if (piece && w.coins >= 200) {
+    if (piece && mine(w).coins >= 200) {
       step(w, [{ type: 'buyDeco', slot: 0, kind: piece }]);
       doAt(-2, 19);
       w.decorations = [];

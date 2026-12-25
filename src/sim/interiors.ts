@@ -1,5 +1,6 @@
 import { BACK, BAKE_TABLES, FRONT, INTERIOR_IDS, INTERIORS, type InteriorId } from '../data/interiors';
 import type { Area } from './movement';
+import { packOf, playingPacks } from './packs';
 import { regionOf } from './regions';
 import type { BakeId, FriendId, Player, World } from './types';
 
@@ -32,8 +33,9 @@ export function tableOf(player: Player): number {
 /** Something to eat at a table. Golden ones are kept. Returns who sits there too and has not eaten with a child today. */
 export function eatTreat(world: World, player: Player, id: BakeId): { table: number; company: FriendId[] } | null {
   const table = tableOf(player);
-  if (table < 0 || !(world.basket[id]?.normal > 0)) return null;
-  world.basket[id].normal--;
+  const { basket } = packOf(world, player);
+  if (table < 0 || !(basket[id]?.normal > 0)) return null;
+  basket[id].normal--;
   const company = world.villagers.filter(({ id: friend, x, z, visit }) => visit?.place === 'bakery' && visit.as === 'guest' && x === visit.x && z === visit.z && !world.friends[friend].treated).map((v) => v.id);
   for (const friend of company) world.friends[friend].treated = true;
   return { table, company };
@@ -42,9 +44,10 @@ export function eatTreat(world: World, player: Player, id: BakeId): { table: num
 /** Visitors leave a coin for every two finds on show. The box waits until it is emptied. */
 export const fillDonations = (world: World): void => void (world.donations += Math.floor(world.given.length / 2));
 
+/** The museum is everybody's, so everybody gets them. */
 export function emptyDonations(world: World): number {
   const coins = world.donations;
-  world.coins += coins;
+  for (const pack of playingPacks(world)) pack.coins += coins;
   world.donations = 0;
   return coins;
 }

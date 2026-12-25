@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advance, change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { advance, change, collectErrors, joinWithNewCharacter, mine, press, startVillage, world } from './helpers';
 
 test('go to the forest, catch an insect, knock down a log, and come home', async ({ page }) => {
   const errors = collectErrors(page);
@@ -27,7 +27,7 @@ test('go to the forest, catch an insect, knock down a log, and come home', async
     await press(page, 'e');
     await advance(page, 5);
   }
-  await expect.poll(async () => (await world(page)).basket.wood.normal).toBe(1);
+  await expect.poll(async () => (await mine(page)).basket.wood.normal).toBe(1);
 
   await change(page, (w) => Object.assign(w.players[0]!, { x: -177.6, z: 2, facing: Math.PI / 2 }));
   await press(page, 'e');

@@ -13,7 +13,7 @@ export class TreatScreen extends DecoScreen {
 
   constructor(world: () => World, send: (command: Command) => void, slot: Slot, backButton: () => string = () => '') {
     super('treat deco-card', 7, [], world, send, slot, backButton);
-    this.offered = BAKE_IDS.filter((id) => world().basket[id].normal > 0);
+    this.offered = BAKE_IDS.filter((id) => this.pack.basket[id].normal > 0);
     this.refresh();
   }
 
@@ -22,11 +22,11 @@ export class TreatScreen extends DecoScreen {
   }
 
   protected state() {
-    return BAKE_IDS.map((id) => this.world().basket[id].normal);
+    return BAKE_IDS.map((id) => this.pack.basket[id].normal);
   }
 
   protected show(): void {
-    const { basket } = this.world();
+    const { basket } = this.pack;
     this.grid.setItems([...this.offered.map((id): MenuItem => ({ id, icon: id, label: TEXT[id], enabled: basket[id].normal > 0, extra: el('span', 'cap', String(basket[id].normal)) })), backItem(this.backButton())]);
   }
 

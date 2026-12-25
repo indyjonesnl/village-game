@@ -11,7 +11,7 @@ import { isIndoors, regionOf } from './regions';
 import { festivalOf } from './seasons';
 import { INTERIOR_AREAS } from './interiors';
 import { HILL, SNOW } from './snow';
-import type { World } from './types';
+import type { Pack, World } from './types';
 
 const TOUCH = 1e-6;
 
@@ -56,14 +56,14 @@ export const wallBetween = (a: Point, b: Point): boolean =>
   a.x > INDOOR_X && OPENINGS.some(({ x, z, half }) => (a.x - x) * (b.x - x) < 0 && Math.abs(a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x) - z) > half);
 
 /** Pays once for a wallpaper or floor; after that it can go in any room, any time. */
-export function restyle(world: World, room: number, part: 'wall' | 'floor', style: number): 'bought' | 'changed' | null {
+export function restyle(world: World, pack: Pack, room: number, part: 'wall' | 'floor', style: number): 'bought' | 'changed' | null {
   const info = STYLES[part][style];
   if (!info || !roomOpen(world, room)) return null;
   const owned = part === 'wall' ? world.home.walls : world.home.floors;
   const known = owned.includes(style);
   if (!known) {
-    if (world.coins < info.price) return null;
-    world.coins -= info.price;
+    if (pack.coins < info.price) return null;
+    pack.coins -= info.price;
     owned.push(style);
   }
   world.home.rooms[room]![part] = style;

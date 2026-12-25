@@ -27,7 +27,8 @@ import { buyDeco, decoById, growCosy, placeDeco, returnDeco, seatPlace, sitDown,
 import { cellAhead, pickFence, placeFence } from './fences';
 import { flowerAt } from './ground';
 import { ENTRANCE, restyle } from './house';
-import { buyIdea } from './ideas';
+import { payIdea } from './ideas';
+import { emptyChest, type Holder, ownerOf, ownerPack, packOf, type StockKey, transfer } from './packs';
 import { openRocks, rideFrom, rocksMorning, tap } from './mountains';
 import { collectCrops, craft } from './workshop';
 import { cycleHeld, dropMissingItems, HOP_TICKS, join, playerAt, saveAvatar, walk } from './players';
@@ -76,17 +77,24 @@ export type Command =
   | { type: 'hang'; slot: Slot; kind: number }
   | { type: 'restyle'; slot: Slot; room: number; part: 'wall' | 'floor'; style: number }
   | { type: 'rename'; slot: Slot; animal: number; name: string }
-  | { type: 'buyIdea'; slot: Slot; id: IdeaId }
+  /** A handful of coins for the piggy bank of an idea. */
+  | { type: 'payIdea'; slot: Slot; id: IdeaId }
+  | { type: 'transfer'; slot: Slot; from: Holder; to: Holder; key: StockKey; amount: number }
+  | { type: 'emptyChest'; slot: Slot; fairly: boolean }
   | { type: 'saveAvatar'; slot: Slot; avatar: Avatar };
 
 export type GameEvent =
   | { type: 'planted' | 'watered'; slot: Slot; tiles: number[] }
-  | { type: 'harvested'; slot: Slot; tile: number; crop: CropId; golden: boolean; extra: boolean }
+  | { type: 'harvested'; slot: Slot; tile: number; crop: CropId; golden: boolean; extra: boolean; helped?: true }
   | { type: 'sold'; slot: Slot; coins: number }
   | { type: 'bought' | 'soldBack'; slot: Slot; item: ShopItem }
   | { type: 'ideaBought'; slot: Slot; id: IdeaId }
+  | { type: 'ideaPaid'; slot: Slot; id: IdeaId; coins: number }
+  /** Something went into the chest, out of it, or to the other child. */
+  | { type: 'moved'; slot: Slot; from: Holder; to: Holder; key: StockKey; count: number }
+  | { type: 'chestEmptied'; slot: Slot; fairly: boolean }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' | 'party' | 'treat' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' | 'party' | 'treat' | 'chest' | 'give' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
@@ -194,13 +202,14 @@ function row(world: World, index: number, wide: boolean): number[] {
 function workTile(world: World, player: Player, target: Extract<Target, { kind: 'tile' }>): GameEvent[] {
   const { slot } = player;
   const { index: tile, action } = target;
+  const pack = packOf(world, player);
   switch (action) {
     case 'plant': {
       const crop = CROP_IDS.find((id) => id === player.held);
       if (!crop) return [];
       // The tile in front goes first, so a last seed lands where the child is looking.
       const order = [tile, ...row(world, tile, world.ideas.includes('seedBag')).filter((i) => i !== tile)];
-      const tiles = order.filter((i) => plant(world, i, crop)).sort((a, b) => a - b);
+      const tiles = order.filter((i) => plant(world, pack, i, crop)).sort((a, b) => a - b);
       return [{ type: 'planted', slot, tiles }];
     }
     case 'water': {
@@ -208,24 +217,27 @@ function workTile(world: World, player: Player, target: Extract<Target, { kind: 
       return [{ type: 'watered', slot, tiles }];
     }
     case 'harvest': {
-      const result = harvest(world, tile);
+      const result = harvest(world, pack, tile);
       if (!result) return [];
       return [{ type: 'harvested', slot, tile, ...result }, ...(result.golden ? gift(world, 'goldenCrown') : [])];
     }
     case 'placeSprinkler':
       if (player.held === 'bigSprinkler') {
-        world.bigSprinklers--;
+        pack.bigSprinklers--;
         world.tiles[tile]!.big = true;
-      } else world.sprinklers--;
-      world.tiles[tile]!.sprinkler = true;
+      } else pack.sprinklers--;
+      Object.assign(world.tiles[tile]!, { sprinkler: true }, ownerOf(world, pack));
       if (world.arrival === 'none') world.arrival = 'pending';
       return [{ type: 'sprinklerPlaced', slot, tile }, ...gift(world, 'sprinklerCap')];
-    case 'pickSprinkler':
-      if (world.tiles[tile]!.big) world.bigSprinklers++;
-      else world.sprinklers++;
+    case 'pickSprinkler': {
+      const owner = ownerPack(world, world.tiles[tile]!, pack);
+      if (world.tiles[tile]!.big) owner.bigSprinklers++;
+      else owner.sprinklers++;
+      delete world.tiles[tile]!.by;
       world.tiles[tile]!.sprinkler = false;
       delete world.tiles[tile]!.big;
       return [{ type: 'sprinklerPicked', slot, tile }];
+    }
   }
 }
 
@@ -233,7 +245,7 @@ function decorate(world: World, player: Player, kind: DecoKind): GameEvent[] {
   const deco = placeDeco(world, player, kind);
   if (!deco) return [];
   const events: GameEvent[] = [{ type: 'decoPlaced', slot: player.slot, deco: deco.id, kind, x: deco.gx, z: deco.gz }];
-  const cosier = growCosy(world, kind);
+  const cosier = growCosy(world, packOf(world, player), kind);
   if (!cosier) return events;
   return [...events, { type: 'cosier', kind, hearts: cosier.hearts }, ...unwrap(world, cosier.present)];
 }
@@ -249,11 +261,11 @@ function tend(world: World, player: Player, { gx, gz, action }: Extract<Target, 
   const at = { x: gx, z: gz };
   if (action === 'plant') {
     const kind = player.held as FlowerId;
-    return plantFlower(world, kind, { gx, gz }) ? [{ type: 'flowerPlanted', slot, kind, ...at }] : [];
+    return plantFlower(world, packOf(world, player), kind, { gx, gz }) ? [{ type: 'flowerPlanted', slot, kind, ...at }] : [];
   }
   const flower = flowerAt(world, gx, gz)!;
   if (action === 'water') return [{ type: 'flowersWatered', slot, at: waterFlowers(world, flower).map((f) => ({ x: f.gx, z: f.gz })) }];
-  if (action === 'pick') pickFlower(world, flower);
+  if (action === 'pick') pickFlower(world, packOf(world, player), flower);
   else takeFlower(world, player, flower);
   return [{ type: action === 'pick' ? 'flowerPicked' : 'flowerTaken', slot, kind: flower.kind, ...at }];
 }
@@ -275,15 +287,16 @@ function enjoy(world: World, player: Player, deco: Decoration): GameEvent[] {
     case 'sleep':
       return sleep(player, { x: deco.gx, z: deco.gz, turn: deco.turn, id: deco.id });
     case 'collect':
-      return [{ type: 'cartCame', ...at, crops: collectCrops(world) }];
+      return [{ type: 'cartCame', ...at, crops: collectCrops(world, packOf(world, player)) }];
     default:
       return [];
   }
 }
 
 /** Something new for the museum. */
-function give(world: World, slot: Slot, id: FindId): GameEvent[] {
-  const thanks = donate(world, id);
+function give(world: World, player: Player, id: FindId): GameEvent[] {
+  const { slot } = player;
+  const thanks = donate(world, packOf(world, player), id);
   return thanks ? [{ type: 'donated', slot, id, count: thanks.count }, ...unwrap(world, thanks.present)] : [];
 }
 
@@ -306,11 +319,16 @@ function hop(player: Player): GameEvent[] {
 function act(world: World, player: Player): GameEvent[] {
   const { slot } = player;
   if (player.sledge) return hop(player);
+  const pack = packOf(world, player);
   const target = findTarget(world, slot);
   if (!target) return [{ type: 'waved', slot }];
   switch (target.kind) {
     case 'tile':
       return workTile(world, player, target);
+    case 'chest':
+      return [{ type: 'openMenu', slot, menu: 'chest' }];
+    case 'child':
+      return [{ type: 'openMenu', slot, menu: 'give' }];
     case 'crate':
       return [{ type: 'openMenu', slot, menu: 'sell' }];
     case 'shop': case 'bargain':
@@ -358,7 +376,7 @@ function act(world: World, player: Player): GameEvent[] {
       goOut(player, target.place);
       return [{ type: 'wentOut', slot }];
     case 'stand':
-      return world.given.includes(target.id) ? [{ type: 'admired', slot, id: target.id }] : give(world, slot, target.id);
+      return world.given.includes(target.id) ? [{ type: 'admired', slot, id: target.id }] : give(world, player, target.id);
     case 'donationBox':
       return [{ type: 'donations', slot, coins: emptyDonations(world) }];
     case 'lesson':
@@ -410,21 +428,21 @@ function act(world: World, player: Player): GameEvent[] {
       return [swing(world, player, world.insects.find((i) => i.id === target.id)!, helps(world, 'curator', 1))];
     case 'tree': {
       const { x, z } = LOG_TREES[target.index]!;
-      return [{ type: 'knocked', slot, tree: target.index, x, z, log: knock(world, target.index) }];
+      return [{ type: 'knocked', slot, tree: target.index, x, z, log: knock(world, pack, target.index) }];
     }
     case 'rock': {
       const { x, z } = ORES[target.index]!;
       Object.assign(player, { held: 'pickaxe', deco: null });
-      const { stone, found } = tap(world, target.index);
+      const { stone, found } = tap(world, pack, target.index);
       return [{ type: 'mined', slot, rock: target.index, x, z, stone }, ...(found ? [{ type: 'found' as const, slot, ...found, x, z }] : [])];
     }
-    case 'chest': {
+    case 'clam': {
       const { x, z } = CHESTS[target.index]!;
-      return [{ type: 'opened', slot, chest: target.index, x, z }, { type: 'found', slot, ...openChest(world, target.index), x, z }];
+      return [{ type: 'opened', slot, chest: target.index, x, z }, { type: 'found', slot, ...openChest(world, pack, target.index), x, z }];
     }
     case 'palm': {
       const { x, z } = ISLAND_PALMS[target.index]!;
-      return [{ type: 'shaken', slot, palm: target.index, x, z, fruit: shake(world, target.index) }];
+      return [{ type: 'shaken', slot, palm: target.index, x, z, fruit: shake(world, pack, target.index) }];
     }
     case 'mineCart':
       Object.assign(player, rideFrom(world, target.hall), { facing: 0, hopTicks: 0 });
@@ -439,12 +457,12 @@ function act(world: World, player: Player): GameEvent[] {
     case 'catalog':
       return [{ type: 'openMenu', slot, menu: 'catalog', room: target.room }];
     case 'bakery':
-      return somethingReady(world) ? [{ type: 'bakeTaken', slot, ...takeBakes(world) }] : [{ type: 'openMenu', slot, menu: 'bakery' }];
+      return somethingReady(world) ? [{ type: 'bakeTaken', slot, ...takeBakes(world, pack) }] : [{ type: 'openMenu', slot, menu: 'bakery' }];
     case 'villager': {
       const { id: villager } = target;
       if (world.friends[villager].hello) return [{ type: 'openMenu', slot, menu: 'friend', villager }];
       world.friends[villager].hello = true;
-      return [{ type: 'greeted', slot, villager, hint: hintFor(world) }, ...befriend(world, villager, POINTS.hello)];
+      return [{ type: 'greeted', slot, villager, hint: hintFor(world, pack) }, ...befriend(world, villager, POINTS.hello)];
     }
   }
 }
@@ -458,7 +476,7 @@ function care(world: World, player: Player, command: Extract<Command, { animal: 
       animal.follow = player.slot;
       return [{ type: 'animalComes', ...about }];
     case 'feed':
-      return feed(world, animal, command.crop) ? [{ type: 'fed', ...about, favourite: animal.fed === 2 }] : [];
+      return feed(packOf(world, player), animal, command.crop) ? [{ type: 'fed', ...about, favourite: animal.fed === 2 }] : [];
     case 'rename':
       animal.name = command.name.trim().slice(0, 20) || animal.name;
       return [];
@@ -467,7 +485,7 @@ function care(world: World, player: Player, command: Extract<Command, { animal: 
       animal.color = (animal.color + 1) % (RAINBOW + 1);
       return [{ type: 'animalPainted', ...about }];
     case 'returnAnimal':
-      returnAnimal(world, animal);
+      returnAnimal(world, packOf(world, player), animal);
       return [{ type: 'animalReturned', ...about }];
   }
 }
@@ -480,6 +498,7 @@ function run(world: World, command: Command): GameEvent[] {
   }
   const player = playerAt(world, slot);
   if (!player) return [];
+  const pack = packOf(world, player);
   switch (command.type) {
     case 'leave':
       world.players = world.players.filter((p) => p !== player);
@@ -495,15 +514,24 @@ function run(world: World, command: Command): GameEvent[] {
       cycleHeld(world, player, command.dir);
       return [];
     case 'buy':
-      return buy(world, command.item) ? [{ type: 'bought', slot, item: command.item }] : [];
+      return buy(world, pack, command.item) ? [{ type: 'bought', slot, item: command.item }] : [];
     case 'sellBack':
-      return sellBack(world, command.item) ? [{ type: 'soldBack', slot, item: command.item }] : [];
+      return sellBack(pack, command.item) ? [{ type: 'soldBack', slot, item: command.item }] : [];
     case 'sell': {
-      const coins = command.crop === 'all' ? sellBasket(world) : sellOne(world, command.crop);
+      const coins = command.crop === 'all' ? sellBasket(pack) : sellOne(pack, command.crop);
       return coins > 0 ? [{ type: 'sold', slot, coins }] : [];
     }
-    case 'buyIdea':
-      if (!buyIdea(world, command.id)) return [];
+    case 'transfer': {
+      const { from, to, key } = command;
+      const count = transfer(world, player, from, to, key, command.amount);
+      return count > 0 ? [{ type: 'moved', slot, from, to, key, count }] : [];
+    }
+    case 'emptyChest':
+      return emptyChest(world, player, command.fairly) > 0 ? [{ type: 'chestEmptied', slot, fairly: command.fairly }] : [];
+    case 'payIdea': {
+      const paid = payIdea(world, pack, command.id);
+      if (!paid) return [];
+      if (!paid.done) return [{ type: 'ideaPaid', slot, id: command.id, coins: paid.coins }];
       if (command.id === 'beachPath') washShells(world);
       openRocks(world);
       if (command.id === 'cableCar') snowMorning(world);
@@ -514,6 +542,7 @@ function run(world: World, command: Command): GameEvent[] {
         fillInsects(world);
       }
       return [{ type: 'ideaBought', slot, id: command.id }];
+    }
     case 'layFence': {
       const { gx, gz } = cellAhead(player);
       if (player.held !== 'fence' || player.fenceCell === `${gx},${gz}`) return [];
@@ -526,9 +555,9 @@ function run(world: World, command: Command): GameEvent[] {
     case 'buyDeco':
       return buyDeco(world, player, command.kind) ? [{ type: 'decoBought', slot, kind: command.kind }] : [];
     case 'returnDeco':
-      return returnDeco(world, command.kind) ? [{ type: 'decoReturned', slot, kind: command.kind }] : [];
+      return returnDeco(pack, command.kind) ? [{ type: 'decoReturned', slot, kind: command.kind }] : [];
     case 'chooseDeco':
-      if (world.decoBox[command.kind] > 0) Object.assign(player, { held: 'decoBox', deco: command.kind });
+      if (pack.decoBox[command.kind] > 0) Object.assign(player, { held: 'decoBox', deco: command.kind });
       return [];
     case 'takeDeco': {
       const deco = decoById(world, command.deco);
@@ -543,16 +572,16 @@ function run(world: World, command: Command): GameEvent[] {
       return [{ type: 'decoPainted', slot, x: deco.gx, z: deco.gz, color: command.color }];
     }
     case 'giveGift': {
-      const points = giveGift(world, command.villager, command.item);
+      const points = giveGift(world, pack, command.villager, command.item);
       if (!points) return [];
       return [{ type: 'gifted', slot, villager: command.villager, favourite: isFavourite(command.villager, command.item) }, ...befriend(world, command.villager, points)];
     }
     case 'grantWish': {
-      const thanks = grantWish(world, command.villager);
+      const thanks = grantWish(world, pack, command.villager);
       return thanks ? [{ type: 'wishGranted', slot, villager: command.villager, ...thanks }, ...befriend(world, command.villager, POINTS.wish)] : [];
     }
     case 'bake':
-      return bakeryOpen(world) && bake(world, command.id) ? [{ type: 'baking', slot, id: command.id }] : [];
+      return bakeryOpen(world) && bake(world, pack, command.id) ? [{ type: 'baking', slot, id: command.id }] : [];
     case 'treat': {
       const treat = eatTreat(world, player, command.id);
       return treat ? [{ type: 'ate', slot, id: command.id, table: treat.table }, ...treat.company.flatMap((id) => befriend(world, id, POINTS.treat))] : [];
@@ -560,20 +589,20 @@ function run(world: World, command: Command): GameEvent[] {
     case 'craft':
       return craft(world, player, command.id) ? [{ type: 'crafted', slot, id: command.id }] : [];
     case 'donate':
-      return give(world, slot, command.id);
+      return give(world, player, command.id);
     case 'buyFlower':
       return buyFlower(world, player, command.kind) ? [{ type: 'flowerBought', slot, kind: command.kind }] : [];
     case 'returnFlower':
-      return returnFlower(world, command.kind) ? [{ type: 'flowerReturned', slot, kind: command.kind }] : [];
+      return returnFlower(pack, command.kind) ? [{ type: 'flowerReturned', slot, kind: command.kind }] : [];
     case 'sellFlowers': {
-      const coins = sellFlowers(world, command.kind);
+      const coins = sellFlowers(pack, command.kind);
       return coins > 0 ? [{ type: 'sold', slot, coins }] : [];
     }
     case 'tieBouquet':
-      return tieBouquet(world, command.id) ? [{ type: 'bouquetTied', slot, id: command.id }] : [];
+      return tieBouquet(world, pack, command.id) ? [{ type: 'bouquetTied', slot, id: command.id }] : [];
     case 'lesson': {
       if (!schoolOpen(world)) return [];
-      const { stars, present } = finishLesson(world, player.avatarId, command.game, command.mistakes);
+      const { stars, present } = finishLesson(world, pack, player.avatarId, command.game, command.mistakes);
       return [{ type: 'lessonDone', slot, game: command.game, stars }, ...unwrap(world, present)];
     }
     case 'rocket': {
@@ -583,7 +612,7 @@ function run(world: World, command: Command): GameEvent[] {
     }
     case 'soup': {
       const { crop } = command;
-      const done = addToSoup(world, crop);
+      const done = addToSoup(world, pack, crop);
       return done ? [{ type: 'soupAdded', slot, crop, kinds: done.kinds }, ...unwrap(world, done.thanks)] : [];
     }
     case 'eatSoup': {
@@ -597,7 +626,7 @@ function run(world: World, command: Command): GameEvent[] {
     }
     case 'restyle': {
       const { room, part } = command;
-      const done = restyle(world, room, part, command.style);
+      const done = restyle(world, pack, room, part, command.style);
       return done ? [{ type: 'restyled', slot, room, part, bought: done === 'bought' }] : [];
     }
     case 'come': case 'feed': case 'animalColor': case 'rename': case 'returnAnimal':

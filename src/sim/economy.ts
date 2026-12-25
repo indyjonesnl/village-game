@@ -8,9 +8,10 @@ import { FRUIT, FRUIT_IDS, SEA } from '../data/island';
 import { SPRINKLER_PRICE } from '../data/ideas';
 import { CRYSTALS } from '../data/snow';
 import { STONE_PRICE } from '../data/mountains';
+import { allPacks } from './packs';
 import { nextRandom } from './rng';
 import { hasBeen } from './seasons';
-import type { BakeId, BouquetId, CropId, CrystalId, FishId, ForageId, FossilId, FruitId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, SeaId, ShellId, World } from './types';
+import type { BakeId, BouquetId, CropId, CrystalId, FishId, ForageId, FossilId, FruitId, GemId, GoodId, IdeaId, InsectId, PaidSeed, ProductId, SeaId, ShellId, Pack, World } from './types';
 
 /** Fences come from the animal store, the rest from the shop. */
 export type ShopItem = PaidSeed | 'sprinkler' | 'fence';
@@ -51,15 +52,15 @@ export function priceOf(item: ShopItem): number {
   return item === 'sprinkler' ? SPRINKLER_PRICE : CROPS[item].seedPrice;
 }
 
-export function stockOf(world: World, item: ShopItem): number {
-  if (item === 'fence') return world.fencePieces;
-  return item === 'sprinkler' ? world.sprinklers : world.seeds[item];
+export function stockOf(pack: Pack, item: ShopItem): number {
+  if (item === 'fence') return pack.fencePieces;
+  return item === 'sprinkler' ? pack.sprinklers : pack.seeds[item];
 }
 
-function addStock(world: World, item: ShopItem, amount: number): void {
-  if (item === 'fence') world.fencePieces += amount;
-  else if (item === 'sprinkler') world.sprinklers += amount;
-  else world.seeds[item] += amount;
+function addStock(pack: Pack, item: ShopItem, amount: number): void {
+  if (item === 'fence') pack.fencePieces += amount;
+  else if (item === 'sprinkler') pack.sprinklers += amount;
+  else pack.seeds[item] += amount;
 }
 
 const PAID_SEEDS = CROP_IDS.filter((id): id is PaidSeed => id !== 'carrot');
@@ -69,9 +70,9 @@ const halfPrice = (id: PaidSeed): number => Math.ceil(CROPS[id].seedPrice / 2);
 export const priceNow = (world: World, item: ShopItem): number => (isSeed(item) && world.bargain.item === item ? halfPrice(item) : priceOf(item));
 
 /** Seeds that were planted or given away can no longer be brought back cheaply. */
-const cheapSeeds = (world: World, id: PaidSeed): number => Math.min(world.bargain.cheap[id] ?? 0, world.seeds[id]);
+const cheapSeeds = (pack: Pack, id: PaidSeed): number => Math.min(pack.cheap[id] ?? 0, pack.seeds[id]);
 /** Dear ones go back first; what was bought at half price gives half back. */
-export const refundOf = (world: World, item: ShopItem): number => (isSeed(item) && world.seeds[item] > 0 && cheapSeeds(world, item) === world.seeds[item] ? halfPrice(item) : priceOf(item));
+export const refundOf = (pack: Pack, item: ShopItem): number => (isSeed(item) && pack.seeds[item] > 0 && cheapSeeds(pack, item) === pack.seeds[item] ? halfPrice(item) : priceOf(item));
 
 /** Another kind of seed every morning, when there is a choice. */
 export function newBargain(world: World): void {
@@ -84,57 +85,57 @@ export function newBargain(world: World): void {
 export const shopItems = (world: World): ShopItem[] => SHOP_ORDER.filter((item) => unlocked(world, item));
 
 /** Whether there are coins and room for one more fence. */
-export const canBuyFence = (world: World): boolean => onSale(world, 'fence') && world.coins >= FENCE_PRICE;
+export const canBuyFence = (world: World, pack: Pack): boolean => onSale(world, 'fence') && pack.coins >= FENCE_PRICE;
 
 const onSale = (world: World, item: ShopItem): boolean =>
-  item === 'fence' ? storeOpen(world) && world.fencePieces + world.fences.length < MAX_FENCES : shopItems(world).includes(item);
+  item === 'fence' ? storeOpen(world) && allPacks(world).reduce((sum, pack) => sum + pack.fencePieces, world.fences.length) < MAX_FENCES : shopItems(world).includes(item);
 
-export function buy(world: World, item: ShopItem): boolean {
-  if (!onSale(world, item) || world.coins < priceNow(world, item)) return false;
-  world.coins -= priceNow(world, item);
-  if (isSeed(item)) world.bargain.cheap[item] = cheapSeeds(world, item) + (world.bargain.item === item ? 1 : 0);
-  addStock(world, item, 1);
+export function buy(world: World, pack: Pack, item: ShopItem): boolean {
+  if (!onSale(world, item) || pack.coins < priceNow(world, item)) return false;
+  pack.coins -= priceNow(world, item);
+  if (isSeed(item)) pack.cheap[item] = cheapSeeds(pack, item) + (world.bargain.item === item ? 1 : 0);
+  addStock(pack, item, 1);
   return true;
 }
 
-export function sellBack(world: World, item: ShopItem): boolean {
-  if (stockOf(world, item) < 1) return false;
-  world.coins += refundOf(world, item);
-  addStock(world, item, -1);
-  if (isSeed(item)) world.bargain.cheap[item] = cheapSeeds(world, item);
+export function sellBack(pack: Pack, item: ShopItem): boolean {
+  if (stockOf(pack, item) < 1) return false;
+  pack.coins += refundOf(pack, item);
+  addStock(pack, item, -1);
+  if (isSeed(item)) pack.cheap[item] = cheapSeeds(pack, item);
   return true;
 }
 
-const countOf = (world: World, ids: ProductId[]): number =>
-  ids.reduce((sum, id) => sum + world.basket[id].normal + world.basket[id].golden, 0);
+const countOf = (pack: Pack, ids: ProductId[]): number =>
+  ids.reduce((sum, id) => sum + pack.basket[id].normal + pack.basket[id].golden, 0);
 
 /** How much there is to sell in one go. */
-export const basketCount = (world: World): number => countOf(world, HARVEST);
+export const basketCount = (pack: Pack): number => countOf(pack, HARVEST);
 /** Whether the crate has any use, if only for wood and stone. */
-export const anythingToSell = (world: World): boolean => countOf(world, PRODUCT_IDS) > 0;
+export const anythingToSell = (pack: Pack): boolean => countOf(pack, PRODUCT_IDS) > 0;
 
 /** What the whole harvest would earn. */
-export const basketValue = (world: World): number =>
-  HARVEST.reduce((sum, id) => sum + (world.basket[id].normal + world.basket[id].golden * GOLDEN_FACTOR) * sellPrice(id), 0);
+export const basketValue = (pack: Pack): number =>
+  HARVEST.reduce((sum, id) => sum + (pack.basket[id].normal + pack.basket[id].golden * GOLDEN_FACTOR) * sellPrice(id), 0);
 
 /** What the next one of this crop earns: ordinary ones go first, golden ones are kept longest. */
-export const nextValue = (world: World, id: ProductId): number => sellPrice(id) * (world.basket[id].normal === 0 && world.basket[id].golden > 0 ? GOLDEN_FACTOR : 1);
+export const nextValue = (pack: Pack, id: ProductId): number => sellPrice(id) * (pack.basket[id].normal === 0 && pack.basket[id].golden > 0 ? GOLDEN_FACTOR : 1);
 
 /** Sells a single one and returns the coins earned. */
-export function sellOne(world: World, id: ProductId): number {
-  const pile = world.basket[id];
+export function sellOne(pack: Pack, id: ProductId): number {
+  const pile = pack.basket[id];
   if (pile.normal + pile.golden === 0) return 0;
-  const earned = nextValue(world, id);
+  const earned = nextValue(pack, id);
   if (pile.normal > 0) pile.normal--;
   else pile.golden--;
-  world.coins += earned;
+  pack.coins += earned;
   return earned;
 }
 
 /** Sells the whole harvest and returns the coins earned. */
-export function sellBasket(world: World): number {
-  const earned = basketValue(world);
-  for (const id of HARVEST) world.basket[id] = { normal: 0, golden: 0 };
-  world.coins += earned;
+export function sellBasket(pack: Pack): number {
+  const earned = basketValue(pack);
+  for (const id of HARVEST) pack.basket[id] = { normal: 0, golden: 0 };
+  pack.coins += earned;
   return earned;
 }

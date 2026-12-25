@@ -19,7 +19,7 @@ import { SCHOOL_HOURS } from '../data/school';
 import { schoolOpen } from './school';
 import { festivalOf } from './seasons';
 import { HOUR, STEPS_PER_SECOND } from './time';
-import type { FriendId, Villager, World } from './types';
+import type { FriendId, Pack, Villager, World } from './types';
 
 export type Hint = 'ideas' | 'harvest' | 'water' | 'sell' | 'plant' | 'enjoy';
 
@@ -29,11 +29,11 @@ const LOOK_DISTANCE = 3;
 const PARTY_TICKS = 10 * STEPS_PER_SECOND;
 
 /** The most useful thing to do right now. */
-export function hintFor(world: World): Hint {
-  if (IDEAS.some((idea) => canBuyIdea(world, idea.id))) return 'ideas';
+export function hintFor(world: World, pack: Pack): Hint {
+  if (IDEAS.some((idea) => canBuyIdea(world, pack, idea.id))) return 'ideas';
   if (world.tiles.some((t) => t.crop && isRipe(t.crop))) return 'harvest';
   if (world.tiles.some((_, i) => canWater(world, i))) return 'water';
-  if (basketCount(world) > 0) return 'sell';
+  if (basketCount(pack) > 0) return 'sell';
   if (world.tiles.some((t) => !t.crop && !t.sprinkler)) return 'plant';
   return 'enjoy';
 }

@@ -1,3 +1,4 @@
+import { mine } from '../sim/testing';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createWorld } from '../sim/world';
 import type { SaveFile } from './format';
@@ -57,7 +58,7 @@ test('a village that could not be read back is not written', async () => {
   const store = fakeStore();
   const s = session(store);
   const w = createWorld(1);
-  w.coins = Number.NaN;
+  mine(w).coins = Number.NaN;
   await s.saveNow(w, 1);
   expect(store.saved).toHaveLength(0);
   expect(s.status).toBe('notSaving');
@@ -77,15 +78,15 @@ test('saves never overlap, and the last request wins', async () => {
   const s = session(store);
   const w = createWorld(1);
   const first = s.saveNow(w, 1);
-  w.coins = 5;
+  mine(w).coins = 5;
   void s.saveNow(w, 2);
-  w.coins = 9;
+  mine(w).coins = 9;
   const last = s.saveNow(w, 3);
   store.finish();
   await settle();
   store.finish();
   await Promise.all([first, last]);
-  expect(store.saved.map((f) => [f.savedAt, f.world.coins])).toEqual([[1, 0], [3, 9]]);
+  expect(store.saved.map((f) => [f.savedAt, mine(f.world).coins])).toEqual([[1, 0], [3, 9]]);
 });
 
 test('only the first window gets the village', async () => {

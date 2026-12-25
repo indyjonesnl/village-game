@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advance, change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { advance, change, collectErrors, joinWithNewCharacter, mine, press, startVillage, world } from './helpers';
 
 test('go to the mountains, open a rock, ride the mine cart, and have something made', async ({ page }) => {
   const errors = collectErrors(page);
@@ -18,7 +18,7 @@ test('go to the mountains, open a rock, ride the mine cart, and have something m
     await press(page, 'e');
     await advance(page, 5);
   }
-  await expect.poll(async () => (await world(page)).basket.stone.normal).toBe(1);
+  await expect.poll(async () => (await mine(page)).basket.stone.normal).toBe(1);
 
   await change(page, (w) => Object.assign(w.players[0]!, { x: -274, z: -10.4, facing: Math.PI }));
   await press(page, 'e');
@@ -27,10 +27,10 @@ test('go to the mountains, open a rock, ride the mine cart, and have something m
   await press(page, 'e');
   await expect.poll(async () => (await world(page)).players[0]!.x).toBeLessThan(-375);
 
-  await change(page, (w) => {
+  await change(page, (w, _, mine) => {
     w.villagers.push({ ...w.villagers[0]!, id: 'smith', x: 0, z: 14, waitTicks: 9999 });
-    w.basket.wood.normal = 4;
-    w.coins = 100;
+    mine.basket.wood.normal = 4;
+    mine.coins = 100;
     Object.assign(w.players[0]!, { x: 352.5, z: -0.3, facing: Math.PI, held: 'carrot' });
   });
   await press(page, 'e');
@@ -40,6 +40,6 @@ test('go to the mountains, open a rock, ride the mine cart, and have something m
   await expect(menu.locator('.selected')).toHaveAttribute('data-id', 'logBench');
   await press(page, 'e');
   await expect.poll(async () => (await world(page)).players[0]!.held).toBe('decoBox');
-  expect((await world(page)).basket.wood.normal).toBe(0);
+  expect((await mine(page)).basket.wood.normal).toBe(0);
   expect(errors).toEqual([]);
 });

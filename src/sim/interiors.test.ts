@@ -8,12 +8,12 @@ import { free, move } from './house';
 import { regionOf } from './regions';
 import { step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 import { HOUR, MORNING } from './time';
 import type { FriendId, World } from './types';
 import { createWorld } from './world';
 
-const file = (world: unknown) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(world)) });
+const file = (world: unknown) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(world)) });
 
 /** A village with a museum and a school; everybody stands far from their doors. */
 function village(children = 1): World {
@@ -143,10 +143,10 @@ test('every morning the donation box holds a coin for every two finds, and waits
   }
   expect(w.donations).toBe(8);
   expect(readSave(file(w)).world.donations).toBe(8);
-  const { coins } = w;
+  const { coins } = mine(w);
   put(w, { x: DONATION_BOX.x, z: DONATION_BOX.z + 1.2 });
   expect(press(w)).toContainEqual({ type: 'donations', slot: 0, coins: 8 });
-  expect([w.coins, w.donations]).toEqual([coins + 8, 0]);
+  expect([mine(w).coins, w.donations]).toEqual([coins + 8, 0]);
   expect(findTarget(w, 0)?.kind).not.toBe('donationBox');
 });
 
@@ -241,7 +241,7 @@ test('each game has its own place in the classroom, and the desk shows them all'
 
 test('an animal comes along, and may stay in the museum', () => {
   const w = village();
-  w.coins = 1000;
+  mine(w).coins = 1000;
   w.villagers.push({ ...w.villagers[0]!, id: 'newcomer' });
   w.arrival = 'done';
   step(w, [{ type: 'buyAnimal', slot: 0, kind: 'chicken' }]);

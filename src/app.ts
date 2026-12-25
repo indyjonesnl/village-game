@@ -15,6 +15,9 @@ import type { SaveSlot, SaveStore } from './save/store';
 import type { Settings } from './settings';
 import type { GameEvent } from './sim/step';
 import type { Avatar, Slot, World, FriendId } from './sim/types';
+import { HELP_COINS } from './sim/farming';
+import { packOf, stockList } from './sim/packs';
+import { freeMark } from './sim/players';
 import { createWorld } from './sim/world';
 import { AnimalCard } from './ui/animalCard';
 import { AnimalStoreScreen } from './ui/animalStore';
@@ -42,6 +45,7 @@ import { ShopScreen } from './ui/shop';
 import { TreatScreen } from './ui/treat';
 import { TitleScreen } from './ui/title';
 import { WardrobeScreen } from './ui/wardrobe';
+import { ChestScreen, GiveScreen, stockIcon } from './ui/exchange';
 
 export type AppScene = DrawTarget;
 
@@ -255,12 +259,14 @@ export class App {
   }
 
   private dressNewcomer(slot: Slot): void {
-    const look = randomAvatar(Math.random, crypto.randomUUID());
+    const { avatars } = this.world;
+    const random = randomAvatar(Math.random, crypto.randomUUID());
+    const look = { ...random, emblem: freeMark(avatars, 'emblem', random.emblem), color: freeMark(avatars, 'color', random.color) };
     this.halves.get(slot)?.open(
       new WardrobeScreen(look, this.world.gifts, this.options.portraits, (chosen) => {
         if (chosen) this.join(slot, chosen);
         else this.chooseCharacter(slot);
-      }, Math.random, this.colorButtons(slot)),
+      }, Math.random, this.colorButtons(slot), avatars),
     );
   }
 
@@ -279,6 +285,9 @@ export class App {
       this.halves.get(slot)?.hud.showCard(['present', 'coin'], 'welcomeBack', `+${WELCOME_COINS}`);
       this.options.scene.everyoneWaves?.();
     }
+    // Such as everything from before each child had their own things.
+    const empty = stockList(packOf(this.world, { avatarId: avatar.id })).length === 0;
+    if (empty && stockList(this.world.chest).length > 0) this.halves.get(slot)?.hud.showCard(['chest', 'basket'], 'inTheChest');
     void this.save();
   }
 
@@ -344,7 +353,7 @@ export class App {
         this.game.send({ type: 'saveAvatar', slot, avatar: look });
         this.game.step();
         void this.save();
-      }, Math.random, this.colorButtons(slot)),
+      }, Math.random, this.colorButtons(slot), this.world.avatars.filter((other) => other.id !== id)),
     );
   }
 
@@ -429,6 +438,8 @@ export class App {
       if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
       if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled' || event.type === 'rode' || event.type === 'sledging' || event.type === 'slid') this.halves.get(event.slot)?.hud.fade();
       if (event.type === 'harvested' && event.extra) this.halves.get(event.slot)?.hud.showCatch(event.crop, event.golden, '2');
+      if (event.type === 'harvested' && event.helped) this.halves.get(event.slot)?.hud.showCatch('coin', false, `+${HELP_COINS}`);
+      if (event.type === 'moved' && event.to === 'friend') this.halves.forEach((half, slot) => slot !== event.slot && half.hud.showCatch(stockIcon(event.key), false, `+${event.count}`));
       if (event.type === 'newSeason') this.halves.forEach((half) => half.hud.showCard([event.season, ...SEASONS[event.season].crops], 'growsWell', TEXT[event.season]));
       if (event.type === 'morning') this.halves.forEach((half) => half.hud.forgetParties());
       if (event.type === 'partyTomorrow') this.halves.forEach((half) => half.hud.showCard(['flag', PARTY_ICONS[event.season]], 'partyTomorrow'));
@@ -477,6 +488,8 @@ export class App {
       const world = () => this.world;
       const back = () => this.backButton(event.slot);
       const send = (command: Parameters<Game['send']>[0]) => this.game.send(command);
+      if (event.menu === 'chest') half?.open(new ChestScreen(world, send, event.slot, back));
+      if (event.menu === 'give') half?.open(new GiveScreen(world, send, event.slot, back));
       if (event.menu === 'sell') half?.open(new SellScreen(world, send, event.slot, back));
       if (event.menu === 'shop') half?.open(new ShopScreen(world, send, event.slot, back));
       if (event.menu === 'animalStore') half?.open(new AnimalStoreScreen(world, send, event.slot, back));

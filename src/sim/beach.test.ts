@@ -13,12 +13,12 @@ import { heldChoices } from './players';
 import { nextRandom } from './rng';
 import { type Command, type GameEvent, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import { DAY, HOUR, MORNING } from './time';
 import type { Slot, World } from './types';
 import { createWorld } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 function village(open = true) {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
@@ -63,11 +63,11 @@ test('the gate opens with its idea; one child goes to the beach and back while t
 test('buying the idea puts the first shells on the sand; every morning there are six again', () => {
   const { w, p } = village(false);
   w.ideas.push('strawberry');
-  Object.assign(w, { coins: 150 });
+  mine(w).coins = 150;
   w.deeds.harvest = 20;
   toMorning(w);
   expect(w.shells).toEqual([]);
-  step(w, [{ type: 'buyIdea', slot: 0, id: 'beachPath' }]);
+  payFor(w, 'beachPath');
   expect(w.shells).toHaveLength(6);
   const [shell] = w.shells;
   Object.assign(p, { x: shell!.x, z: shell!.z });
@@ -85,9 +85,9 @@ test('the first of each kind is kept for the museum, the rest goes in the basket
     w.shells = [{ id: 'conch', golden: false, x: p.x, z: p.z }];
     step(w, []);
   }
-  expect([w.found, w.basket.conch.normal]).toEqual([['conch'], 2]);
+  expect([w.found, mine(w).basket.conch.normal]).toEqual([['conch'], 2]);
   step(w, [{ type: 'sell', slot: 0, crop: 'all' }]);
-  expect([w.found, w.coins]).toEqual([['conch'], 2 * sellPrice('conch')]);
+  expect([w.found, mine(w).coins]).toEqual([['conch'], 2 * sellPrice('conch')]);
 });
 
 test('sand holds decorations and fences, but not the gate, the sea or the jetty', () => {
@@ -131,9 +131,9 @@ test('an animal that follows comes along', () => {
 
 test('the rod waits in every hand once the beach is open, and never plants anything', () => {
   const { w, p } = village(false);
-  expect(heldChoices(w)).not.toContain('rod');
+  expect(heldChoices(w, mine(w))).not.toContain('rod');
   w.ideas.push('beachPath');
-  expect(heldChoices(w)).toContain('rod');
+  expect(heldChoices(w, mine(w))).toContain('rod');
   Object.assign(p, { x: -8.25, z: 0, facing: Math.PI, held: 'rod' });
   w.villagers = [];
   act(w);
@@ -226,9 +226,9 @@ test('pressing in time gives golden fish more often than waiting for the hook', 
 
 test('six finds and 400 coins: the curator moves in and the museum opens', () => {
   const { w, p } = village();
-  w.coins = 400;
+  mine(w).coins = 400;
   w.deeds.finds = 5;
-  const buy = () => step(w, [{ type: 'buyIdea', slot: 0, id: 'museum' }]).length;
+  const buy = () => payFor(w, 'museum').length;
   expect(buy()).toBe(0);
   w.deeds.finds = 6;
   expect(buy()).toBe(1);
@@ -257,7 +257,7 @@ test('one of each kind goes to the museum, with presents on the way to all of th
     { type: 'gift', hat: 'sailorHat' }, { type: 'giftPiece', kind: 'sandcastle' }, { type: 'gift', hat: 'fishHat' }, { type: 'giftPiece', kind: 'goldenFish' }, { type: 'gift', hat: 'ladybirdHat' }, { type: 'giftPiece', kind: 'dinoStatue' }, { type: 'gift', hat: 'gemCrown' }, { type: 'gift', hat: 'penguinHat' }, { type: 'gift', hat: 'parrotHat' },
   ]);
   expect(MUSEUM_PRESENTS.map((p) => p.count)).toEqual([4, 8, 12, 18, 24, 32, 40, 48, 56]);
-  expect([w.given.length, w.decoBox.sandcastle, w.decoBox.goldenFish]).toEqual([FIND_IDS.length, 1, 1]);
+  expect([w.given.length, mine(w).decoBox.sandcastle, mine(w).decoBox.goldenFish]).toEqual([FIND_IDS.length, 1, 1]);
 });
 
 test('the curator brings a shell in the morning', () => {
@@ -271,12 +271,12 @@ test('the curator brings a shell in the morning', () => {
 });
 
 test('older villages open with an empty beach, finds are kept, and nonsense is refused', () => {
-  const old = JSON.parse(JSON.stringify(createWorld(1)));
+  const old: any = JSON.parse(JSON.stringify(createWorld(1)));
   for (const key of ['shells', 'found', 'given']) delete old[key];
   delete old.deeds.finds;
   delete old.friends.curator;
-  for (const id of FIND_IDS) delete old.basket[id];
-  for (const kind of ['sandcastle', 'goldenFish']) delete old.decoBox[kind];
+  for (const id of FIND_IDS) delete mine(old).basket[id];
+  for (const kind of ['sandcastle', 'goldenFish'] as const) delete (mine(old) as any).decoBox[kind];
   expect(readSave(file(old)).world).toEqual(createWorld(1));
   const { w } = village();
   toMorning(w);
@@ -292,8 +292,8 @@ test('two wild children at the beach break nothing', { timeout: 60_000 }, () => 
   for (let seed = 1; seed <= 4; seed++) {
     const { w } = village();
     w.rng = seed;
-    w.decoBox.bench = w.decoBox.bush = 20;
-    w.fencePieces = 20;
+    mine(w).decoBox.bench = mine(w).decoBox.bush = 20;
+    mine(w).fencePieces = 20;
     const dice = createWorld(seed + 40);
     const roll = (n: number) => Math.floor(nextRandom(dice) * n);
     const heading = [0, 0];
@@ -311,7 +311,7 @@ test('two wild children at the beach break nothing', { timeout: 60_000 }, () => 
       }
       step(w, commands);
       for (const p of w.players) if (!p.seat && isBeach(p.x) && !free(w, p.x, p.z, 0.39)) throw new Error(`stuck at ${p.x}, ${p.z}`);
-      if (Object.values(w.basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
+      if (Object.values(mine(w).basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
       if (i % 4000 === 0) expect(readSave(file(w)).world.found).toEqual(w.found);
     }
     expect(w.found.length).toBeGreaterThan(1);

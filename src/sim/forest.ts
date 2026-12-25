@@ -5,9 +5,10 @@ import { addFind, type Found, PATIENCE, pickFind } from './beach';
 import { isGrass, solidAt } from './ground';
 import { type Area, freeIn } from './movement';
 import { regionOf } from './regions';
+import { packOf } from './packs';
 import { nextRandom } from './rng';
 import { dayOrNight, STEPS_PER_SECOND } from './time';
-import type { Forage, Insect, InsectId, Player, Slot, World } from './types';
+import type { Forage, Insect, InsectId, Pack, Player, Slot, World } from './types';
 
 export const forestOpen = (world: World): boolean => world.ideas.includes('forestPath');
 
@@ -50,7 +51,7 @@ export function collectForage(world: World): (Forage & { slot: Slot })[] {
   world.forage = world.forage.filter((forage) => {
     const player = world.players.find((p) => away(p, forage) < 0.9);
     if (player) {
-      world.basket[forage.id].normal++;
+      packOf(world, player).basket[forage.id].normal++;
       picked.push({ slot: player.slot, ...forage });
     }
     return !player;
@@ -59,9 +60,9 @@ export function collectForage(world: World): (Forage & { slot: Slot })[] {
 }
 
 /** Knocks on a tree. Returns whether its log came down. */
-export function knock(world: World, tree: number): boolean {
+export function knock(world: World, pack: Pack, tree: number): boolean {
   if (!world.logs[tree] || --world.logs[tree]! > 0) return false;
-  world.basket.wood.normal++;
+  pack.basket.wood.normal++;
   world.deeds.materials++;
   return true;
 }
@@ -177,5 +178,5 @@ export function swing(world: World, player: Player, insect: Insect, expert: bool
   }
   world.insects = world.insects.filter((i) => i !== insect);
   const chance = (player.still >= QUIET ? GOLDEN_FIND.quiet : GOLDEN_FIND.rushed) + (expert ? GOLDEN_FIND.curator : 0);
-  return { type: 'found', slot: player.slot, ...addFind(world, insect.kind, nextRandom(world) < chance), x, z };
+  return { type: 'found', slot: player.slot, ...addFind(world, packOf(world, player), insect.kind, nextRandom(world) < chance), x, z };
 }

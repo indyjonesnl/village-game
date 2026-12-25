@@ -4,6 +4,7 @@ import { canFence, cellAhead, fenceAt } from '../sim/fences';
 import type { GameEvent } from '../sim/step';
 import { findTarget } from '../sim/targeting';
 import { inLagoon } from '../sim/island';
+import { ownColor } from '../sim/packs';
 import { regionOf } from '../sim/regions';
 import { inSpring } from '../sim/snow';
 import type { Animal, AnimalKind, GoodId, World } from '../sim/types';
@@ -187,6 +188,8 @@ export class AnimalView {
   private readonly parcels = instanced(parcel(), paint, MAX_GOODS);
   private readonly posts: THREE.InstancedMesh;
   private readonly rails: THREE.InstancedMesh;
+  /** On top of every post, in the colour of whoever put it there. */
+  private readonly caps = instanced(new Shaper<'c'>().add('c', ball(0.1, 10), '#ffffff', { at: [0, 0.72, 0] }).geometry('c'), paint, MAX_FENCES);
   /** Where the next piece would go. */
   private readonly ghosts: THREE.InstancedMesh;
   private readonly shown = new Map<number, Shown>();
@@ -194,6 +197,7 @@ export class AnimalView {
   private readonly tint = new THREE.Color();
   private fences: World['fences'] | null = null;
   private fenceCount = -1;
+  private fenceColors = '';
 
   constructor() {
     for (const kind of ANIMAL_KINDS) this.animals.set(kind, instanced(MODELS[kind](), paint, MAX_ANIMALS + 1));
@@ -207,7 +211,7 @@ export class AnimalView {
     for (const y of [0.24, 0.48]) ghost.add('p', block(0.7, 0.09, 0.06), '#c98a4b', { at: [0, y, 0] });
     this.ghosts = instanced(ghost.geometry('p'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }), 2);
     this.ghosts.castShadow = false;
-    this.group.add(...this.animals.values(), ...this.goods.values(), this.parcels, this.posts, this.rails, this.ghosts);
+    this.group.add(...this.animals.values(), ...this.goods.values(), this.parcels, this.posts, this.rails, this.caps, this.ghosts);
   }
 
   onEvent(event: GameEvent): void {
@@ -299,15 +303,23 @@ export class AnimalView {
 
   /** Fences seldom change, so they are only laid out again when they do. */
   private updateFences(world: World): void {
-    if (world.fences === this.fences && world.fences.length === this.fenceCount) return;
+    const colors = world.avatars.map((a) => a.id + a.color).join();
+    if (world.fences === this.fences && world.fences.length === this.fenceCount && colors === this.fenceColors) return;
+    this.fenceColors = colors;
     this.fences = world.fences;
     this.fenceCount = world.fences.length;
     this.posts.count = 0;
     this.rails.count = 0;
+    this.caps.count = 0;
     const has = new Set(world.fences.map((f) => `${f.gx},${f.gz}`));
     const at = (gx: number, gz: number) => has.has(`${gx},${gz}`);
-    for (const { gx, gz } of world.fences) {
+    for (const { gx, gz, by } of world.fences) {
       this.put(this.posts, gx, 0, gz, [0, 0, 0]);
+      const color = ownColor(world, by);
+      if (color) {
+        this.caps.setColorAt(this.caps.count, this.tint.set(color));
+        this.put(this.caps, gx, 0, gz, [0, 0, 0]);
+      }
       if (at(gx + 1, gz)) this.put(this.rails, gx + 0.5, 0, gz, [0, 0, 0]);
       if (at(gx, gz + 1)) this.put(this.rails, gx, 0, gz + 0.5, [0, Math.PI / 2, 0]);
       // Animals cannot slip through a diagonal, so it is joined as well.
@@ -316,6 +328,6 @@ export class AnimalView {
           this.put(this.rails, gx + side / 2, 0, gz + 0.5, [0, (-side * Math.PI) / 4, 0], [Math.SQRT2, 1, 1]);
       if (![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([x, z]) => at(gx + x!, gz + z!))) this.put(this.rails, gx, 0, gz, [0, 0, 0], [0.7, 1, 1]);
     }
-    this.finish([this.posts, this.rails]);
+    this.finish([this.posts, this.rails, this.caps]);
   }
 }

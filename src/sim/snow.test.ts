@@ -15,21 +15,21 @@ import { nextRandom } from './rng';
 import { onIce } from './snow';
 import { type Command, type GameEvent, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import { MORNING } from './time';
 import type { Animal, Slot, World } from './types';
 import { createWorld, fieldFor } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 function village(open = true) {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
   w.ideas.push('sunflower', 'bigField', 'forestPath', 'mountainPath');
   w.tiles = fieldFor(w.ideas);
   if (open) {
-    w.coins = 500;
+    mine(w).coins = 500;
     w.deeds.materials = 30;
-    step(w, [{ type: 'buyIdea', slot: 0, id: 'cableCar' }]);
+    payFor(w, 'cableCar');
   }
   return { w, p: w.players[0]!, q: w.players[1]! };
 }
@@ -87,11 +87,11 @@ test('a sledge goes down by itself, gathers stars, and always pays a little', ()
   expect(findTarget(w, 0)).toEqual({ kind: 'sledge' });
   expect(act(w)).toContainEqual({ type: 'sledging', slot: 0 });
   expect(regionOf(p.x)).toBe('sledge');
-  const coins = w.coins;
+  const coins = mine(w).coins;
   const events = wait(w, 1200);
   const end = events.find((e) => e.type === 'slid') as Extract<GameEvent, { type: 'slid' }>;
   expect(end.coins).toBe(5 + end.stars);
-  expect(w.coins).toBe(coins + end.coins);
+  expect(mine(w).coins).toBe(coins + end.coins);
   expect(events.filter((e) => e.type === 'gotStar')).toHaveLength(end.stars);
   expect([p.sledge, regionOf(p.x), free(w, p.x, p.z, 0.4)]).toEqual([null, 'snow', true]);
   expect(act(w).some((e) => e.type === 'sledging'), 'pressing twice does not start another ride').toBe(false);
@@ -233,7 +233,7 @@ test('a snowball never gets so close to the edge that nobody can come behind it'
 
 test('mashing the button never leaves a new friend or a pet behind', () => {
   const { w, p } = village();
-  w.basket.berries.normal = 3;
+  mine(w).basket.berries.normal = 3;
   meet(w, 'fox').trust = 2;
   expect(act(w)).toContainEqual(expect.objectContaining({ type: 'animalJoined' }));
   for (let i = 0; i < 4; i++) {
@@ -277,7 +277,7 @@ test('the first fish from the ice is for the museum and for the penguin', () => 
   const { fish } = p.line!;
   for (let i = 0; i < 4000 && p.line; i++) step(w, []);
   expect(w.found).toContain(fish);
-  expect(w.basket[fish].normal).toBe(1);
+  expect(mine(w).basket[fish].normal).toBe(1);
 });
 
 test('strange snow or a strange sea never costs a village', () => {
@@ -285,7 +285,7 @@ test('strange snow or a strange sea never costs a village', () => {
   const broken = structuredClone(file(w)) as unknown as { world: Record<string, unknown> };
   Object.assign(broken.world, { snowmen: [], crystals: [{ id: 'gold' }], snowballs: [{ x: null }], corals: [{ id: 'x' }], palms: [9], chests: [] });
   const { world } = readSave(broken);
-  expect(world.coins).toBe(w.coins);
+  expect(mine(world).coins).toBe(mine(w).coins);
   expect([world.snowmen.length, world.snowballs.length, world.crystals.length]).toEqual([SNOWMAN_SPOTS.length, 2, 0]);
 });
 
@@ -321,7 +321,7 @@ test('on the ice everybody glides on for a moment, and walks faster', () => {
 test('the hole in the ice has four fish of its own, and the rod is there without the beach', () => {
   const { w, p } = village();
   expect(w.ideas).not.toContain('beachPath');
-  expect(heldChoices(w)).toContain('rod');
+  expect(heldChoices(w, mine(w))).toContain('rod');
   expect(FISH_IDS.filter((id) => FISH[id].water === 'ice')).toHaveLength(4);
   w.wild = [];
   for (const angle of [0, 1.5, 3, 4.5]) {
@@ -355,8 +355,8 @@ test('crystals lie there every morning, in four kinds', () => {
 test('a wild animal is won over with its favourite food on three days, not in a row', () => {
   const { w } = village();
   expect(TRUST).toBe(3);
-  w.basket.berries.normal = 9;
-  w.basket.berries.golden = 1;
+  mine(w).basket.berries.normal = 9;
+  mine(w).basket.berries.golden = 1;
   for (let day = 1; day <= 3; day++) {
     meet(w, 'fox');
     expect(findTarget(w, 0)).toEqual({ kind: 'wild', id: 'fox' });
@@ -364,7 +364,7 @@ test('a wild animal is won over with its favourite food on three days, not in a 
     if (day < 3) {
       expect(events).toContainEqual(expect.objectContaining({ type: 'wildFed', slot: 0, kind: 'fox', trust: day }));
       expect(act(w)).toContainEqual(expect.objectContaining({ type: 'wildPetted', kind: 'fox' }));
-      expect(w.basket.berries.normal, 'once a day is enough').toBe(9 - day);
+      expect(mine(w).basket.berries.normal, 'once a day is enough').toBe(9 - day);
       toMorning(w);
       toMorning(w);
     } else {
@@ -372,7 +372,7 @@ test('a wild animal is won over with its favourite food on three days, not in a 
     }
   }
   expect(w.animals).toMatchObject([{ kind: 'fox', follow: 0 }]);
-  expect(w.basket.berries).toEqual({ normal: 6, golden: 1 });
+  expect(mine(w).basket.berries).toEqual({ normal: 6, golden: 1 });
   expect(w.wild.map((a) => a.kind)).toEqual(['penguin']);
   toMorning(w);
   expect(w.wild.find((a) => a.kind === 'fox')).toMatchObject({ trust: 0 });
@@ -382,18 +382,18 @@ test('without the right food it shows what it would like; any fish is fine for a
   const { w } = village();
   meet(w, 'penguin');
   expect(act(w)).toContainEqual(expect.objectContaining({ type: 'wildWish', slot: 0, kind: 'penguin' }));
-  w.basket.catfish.normal = 1;
-  w.basket.goldfish.normal = 1;
+  mine(w).basket.catfish.normal = 1;
+  mine(w).basket.goldfish.normal = 1;
   meet(w, 'penguin');
   expect(act(w)).toContainEqual(expect.objectContaining({ type: 'wildFed', kind: 'penguin', trust: 1 }));
-  expect([w.basket.goldfish.normal, w.basket.catfish.normal]).toEqual([0, 1]);
+  expect([mine(w).basket.goldfish.normal, mine(w).basket.catfish.normal]).toEqual([0, 1]);
 });
 
 test('in a full village the animal waits, and comes as soon as there is room', () => {
   const { w } = village();
   expect(MAX_ANIMALS).toBe(16);
   w.animals = Array.from({ length: MAX_ANIMALS }, (_, i) => animal(i + 1, 'chicken'));
-  w.basket.berries.normal = 1;
+  mine(w).basket.berries.normal = 1;
   meet(w, 'fox').trust = 2;
   expect(act(w)).toContainEqual(expect.objectContaining({ type: 'wildFed', trust: 3 }));
   expect(w.animals).toHaveLength(MAX_ANIMALS);
@@ -411,9 +411,9 @@ test('at home they are fed like the others and bring something every second morn
   w.found = ['perch', 'goldfish'];
   w.animals = [animal(1, 'penguin'), { ...animal(2, 'fox'), x: 4, goalX: 4 }];
   w.villagers = [];
-  w.basket.perch.normal = 1;
-  w.basket.berries.normal = 1;
-  w.basket.wool.normal = 1;
+  mine(w).basket.perch.normal = 1;
+  mine(w).basket.berries.normal = 1;
+  mine(w).basket.wool.normal = 1;
   expect(step(w, [{ type: 'feed', slot: 0, animal: 1, crop: 'perch' }])).toContainEqual(expect.objectContaining({ type: 'fed', favourite: true }));
   expect(step(w, [{ type: 'feed', slot: 0, animal: 2, crop: 'berries' }])).toContainEqual(expect.objectContaining({ type: 'fed', favourite: true }));
   expect(step(w, [{ type: 'feed', slot: 0, animal: 1, crop: 'wool' }]).some((e) => e.type === 'fed')).toBe(false);
@@ -429,10 +429,10 @@ test('at home they are fed like the others and bring something every second morn
 test('given back, a wild animal goes home for nothing and still knows the children', () => {
   const { w } = village();
   w.animals = [animal(1, 'penguin')];
-  const { coins } = w;
+  const { coins } = mine(w);
   expect(ANIMALS.penguin.price).toBe(0);
   step(w, [{ type: 'returnAnimal', slot: 0, animal: 1 }]);
-  expect([w.animals, w.coins]).toEqual([[], coins]);
+  expect([w.animals, mine(w).coins]).toEqual([[], coins]);
   expect(w.wild.find((a) => a.kind === 'penguin')).toMatchObject({ known: [{ name: 'N1', color: 0 }] });
   meet(w, 'penguin');
   expect(act(w)).toContainEqual(expect.objectContaining({ type: 'animalJoined', kind: 'penguin' }));
@@ -442,7 +442,7 @@ test('nobody can buy a wild animal', () => {
   const { w } = village();
   w.arrival = 'done';
   w.villagers.push({ ...w.villagers[0]!, id: 'newcomer' });
-  w.coins = 9999;
+  mine(w).coins = 9999;
   expect(step(w, [{ type: 'buyAnimal', slot: 0, kind: 'fox' }]).some((e) => e.type === 'animalBought')).toBe(false);
 });
 
@@ -457,7 +457,7 @@ test('a bath in the hot spring is as good as petting', () => {
 
 test('the valley holds decorations and tame animals, but not on the ice or in the spring, and no flowers', () => {
   const { w } = village();
-  w.flowerSeeds.redFlower = 1;
+  mine(w).flowerSeeds.redFlower = 1;
   expect(fits(w, 'bench', -524, 5, 0)).toBe(true);
   expect(animalFree(w, -524, 5)).toBe(true);
   expect(canPlantFlower(w, -524, 5)).toBe(false);
@@ -474,7 +474,7 @@ test('48 finds bring one more hat', () => {
 test('older villages open with closed snow, and nonsense makes way', () => {
   const old = JSON.parse(JSON.stringify(createWorld(1)));
   for (const key of ['crystals', 'wild', 'snowmen', 'snowballs', 'snowmanDay']) delete old[key];
-  for (const id of [...CRYSTAL_IDS, ...FISH_IDS.filter((f) => FISH[f].water === 'ice')]) delete old.basket[id];
+  for (const id of [...CRYSTAL_IDS, ...FISH_IDS.filter((f) => FISH[f].water === 'ice')]) delete mine(old).basket[id];
   expect(readSave(file(old)).world).toEqual(createWorld(1));
   const { w } = village();
   w.wild[0]!.trust = 2;
@@ -486,7 +486,7 @@ test('older villages open with closed snow, and nonsense makes way', () => {
     const mended = readSave(file(bad)).world;
     expect(() => readSave(file(mended)), 'and can be saved again').not.toThrow();
     expect(mended.wild.every((a) => a.kind !== ('wolf' as string))).toBe(true);
-    expect(mended.coins).toBe(w.coins);
+    expect(mended.packs).toEqual(w.packs);
   }
 });
 
@@ -496,8 +496,8 @@ test('two wild children in the snow break nothing', { timeout: 60_000 }, () => {
   for (let seed = 1; seed <= 4; seed++) {
     const { w } = village();
     w.rng = seed;
-    w.basket.berries.normal = w.basket.perch.normal = 30;
-    w.decoBox.bench = 10;
+    mine(w).basket.berries.normal = mine(w).basket.perch.normal = 30;
+    mine(w).decoBox.bench = 10;
     const dice = createWorld(seed + 40);
     const roll = (n: number) => Math.floor(nextRandom(dice) * n);
     const heading = [0, 0];
@@ -516,7 +516,7 @@ test('two wild children in the snow break nothing', { timeout: 60_000 }, () => {
       stuck += events.filter((e) => e.type === 'snowballStuck' || e.type === 'snowmanMade').length;
       for (const p of w.players) if (!p.seat && !p.sledge && !free(w, p.x, p.z, 0.39)) throw new Error(`stuck at ${p.x}, ${p.z}`);
       for (const b of w.snowballs) if (!Number.isFinite(b.x + b.z + b.r) || regionOf(b.x) !== 'snow') throw new Error('lost ball');
-      if (Object.values(w.basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
+      if (Object.values(mine(w).basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
       if (i % 4000 === 0) expect(readSave(file(w)).world.snowmen).toEqual(w.snowmen);
     }
   }

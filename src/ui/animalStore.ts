@@ -1,8 +1,9 @@
 import { ANIMALS, MAX_ANIMALS, STORE_KINDS } from '../data/animals';
 import { TEXT } from '../data/en';
 import { canBuyFence, priceOf } from '../sim/economy';
+import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
-import type { AnimalKind, Slot, World } from '../sim/types';
+import type { AnimalKind, Pack, Slot, World } from '../sim/types';
 import { animate, el, picture, setText } from './dom';
 import { icon } from './icons';
 import { backItem, HoldRepeat, MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
@@ -30,8 +31,14 @@ export class AnimalStoreScreen implements Screen {
     this.refresh();
   }
 
+  /** What this player has with them. */
+  private get pack(): Pack {
+    return packAt(this.world(), this.slot);
+  }
+
   refresh(): void {
-    const { coins, animals, fencePieces } = this.world();
+    const { animals } = this.world();
+    const { coins, fencePieces } = this.pack;
     const state = [coins, animals.length, fencePieces].join();
     if (state === this.shown) return;
     this.shown = state;
@@ -51,8 +58,8 @@ export class AnimalStoreScreen implements Screen {
 
   private possible(id: string): boolean {
     const world = this.world();
-    if (isAnimal(id)) return world.animals.length < MAX_ANIMALS && world.coins >= ANIMALS[id].price;
-    return id === 'fence' ? canBuyFence(world) : world.fencePieces > 0;
+    if (isAnimal(id)) return world.animals.length < MAX_ANIMALS && this.pack.coins >= ANIMALS[id].price;
+    return id === 'fence' ? canBuyFence(world, this.pack) : this.pack.fencePieces > 0;
   }
 
   private choose(id: string): void {

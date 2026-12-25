@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { step } from '../sim/step';
-import { testAvatar } from '../sim/testing';
+import { mine, testAvatar } from '../sim/testing';
 import type { IdeaId } from '../sim/types';
 import { createWorld, fieldFor } from '../sim/world';
 import { exportVillage, importVillage, readSave, SaveError, type SaveFile, welcomeBack } from './format';
@@ -10,8 +10,8 @@ const DAY_MS = 86_400_000;
 const makeFile = (): SaveFile => {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
-  world.coins = 12;
-  return { format: 'village-game', version: 1, savedAt: 1000, picture: '', world };
+  mine(world).coins = 12;
+  return { format: 'village-game', version: 2, savedAt: 1000, picture: '', world };
 };
 const reason = (action: () => unknown) => {
   try {
@@ -29,7 +29,7 @@ test('a round trip gives the same village with nobody in it', () => {
 });
 
 test('a save from a newer game is recognised', () => {
-  expect(reason(() => readSave({ ...makeFile(), version: 2 }))).toBe('newer');
+  expect(reason(() => readSave({ ...makeFile(), version: 3 }))).toBe('newer');
 });
 
 test('files that are not villages are refused', () => {
@@ -39,15 +39,15 @@ test('files that are not villages are refused', () => {
 });
 
 const broken: [string, (w: any) => void][] = [
-  ['negative coins', (w) => (w.coins = -1)],
-  ['half a coin', (w) => (w.coins = 1.5)],
-  ['infinite coins', (w) => (w.coins = null)],
+  ['negative coins', (w) => (mine(w).coins = -1)],
+  ['half a coin', (w) => (mine(w).coins = 1.5)],
+  ['infinite coins', (w) => ((mine(w) as any).coins = null)],
   ['unknown crop', (w) => (w.tiles[0].crop = { id: 'banana', growth: 0, wetGrowth: 0 })],
   ['missing tile', (w) => w.tiles.pop()],
   ['field that does not fit its ideas', (w) => w.ideas.push('bigField')],
   ['unknown idea', (w) => w.ideas.push('rocket')],
   ['idea owned twice', (w) => w.ideas.push('sunflower', 'sunflower')],
-  ['missing basket', (w) => delete w.basket.carrot],
+  ['a basket that is none', (w) => ((mine(w) as any).basket = 7)],
   ['clock past midnight', (w) => (w.clock = 12000)],
   ['villager without a place', (w) => (w.villagers[0].x = null)],
   ['villager on an unknown path', (w) => (w.villagers[0].spot = 99)],
@@ -65,8 +65,8 @@ test('a village from before tomatoes and watermelons still opens, with nothing l
   const file = makeFile();
   const old = JSON.parse(JSON.stringify(file));
   for (const id of ['tomato', 'watermelon']) {
-    delete old.world.seeds[id];
-    delete old.world.basket[id];
+    delete old.world.packs.a.seeds[id];
+    delete old.world.packs.a.basket[id];
   }
   delete old.world.deeds.harvestPumpkin;
   expect(readSave(old)).toEqual({ ...file, world: { ...file.world, players: [] } });
@@ -81,9 +81,9 @@ test.each([['bigField'], ['bigField', 'wideField'], ['bigField', 'wideField', 'h
 
 test('a kind of flower that did not exist yet simply has none', () => {
   const file = makeFile();
-  file.world.picked.redFlower = 3;
-  for (const box of [file.world.picked, file.world.flowerSeeds]) delete (box as Partial<typeof box>).rainbowFlower;
-  const { picked, flowerSeeds } = readSave(file).world;
+  mine(file.world).picked.redFlower = 3;
+  for (const box of [mine(file.world).picked, mine(file.world).flowerSeeds]) delete (box as Partial<typeof box>).rainbowFlower;
+  const { picked, flowerSeeds } = readSave(file).world.packs.a!;
   expect([picked.redFlower, picked.rainbowFlower, flowerSeeds.rainbowFlower]).toEqual([3, 0, 0]);
 });
 
@@ -98,8 +98,8 @@ test('a present waits after three real days away', () => {
   const coinsAfter = (away: number) => {
     const w = createWorld(1);
     const given = welcomeBack(w, 10 * DAY_MS, 10 * DAY_MS + away);
-    expect(given).toBe(w.coins === 20);
-    return w.coins;
+    expect(given).toBe(mine(w).coins === 20);
+    return mine(w).coins;
   };
   expect(coinsAfter(3 * DAY_MS)).toBe(20);
   expect(coinsAfter(400 * DAY_MS)).toBe(20);
@@ -109,10 +109,11 @@ test('a present waits after three real days away', () => {
 
 test('a village from before the animals opens with none, and one with animals comes back whole', () => {
   const old = structuredClone(makeFile()) as any;
-  for (const key of ['animals', 'fences', 'fencePieces', 'goods']) delete old.world[key];
-  delete old.world.basket.egg;
-  delete old.world.basket.wool;
-  expect(readSave(old).world).toMatchObject({ animals: [], fences: [], fencePieces: 0, goods: [], basket: { egg: { normal: 0, golden: 0 }, wool: { normal: 0, golden: 0 } } });
+  for (const key of ['animals', 'fences', 'goods']) delete old.world[key];
+  delete old.world.packs.a.fencePieces;
+  delete old.world.packs.a.basket.egg;
+  delete old.world.packs.a.basket.wool;
+  expect(readSave(old).world).toMatchObject({ animals: [], fences: [], goods: [], packs: { a: { fencePieces: 0, basket: { egg: { normal: 0, golden: 0 }, wool: { normal: 0, golden: 0 } } } } });
 
   const file = makeFile();
   file.world.animals = [{ id: 1, kind: 'bunny', name: 'Mochi', color: 1, x: 1, z: 20, facing: 0, goalX: 1, goalZ: 20, waitTicks: 3, follow: 1, petted: true, fed: 2, days: 1 }];

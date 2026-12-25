@@ -1,7 +1,8 @@
+import { buyIdea, mine } from './testing';
 import { expect, test } from 'vitest';
 import { IDEAS } from '../data/ideas';
 import { plant } from './farming';
-import { buyIdea, ideaStatus } from './ideas';
+import { ideaStatus } from './ideas';
 import { createWorld, fieldFor } from './world';
 
 const statuses = (w: ReturnType<typeof createWorld>) =>
@@ -70,50 +71,51 @@ test('a new village shows two ideas, their followers as silhouettes, and hides t
 test('deeds count before an idea is visible', () => {
   const w = createWorld(1);
   w.deeds.water = 40;
-  w.coins = 40;
-  expect(buyIdea(w, 'bigCan')).toBe(true);
+  mine(w).coins = 40;
+  expect(buyIdea(w, mine(w), 'bigCan')).toBe(true);
   expect(ideaStatus(w, 'sprinkler')).toBe('full');
 });
 
 test('an idea needs its deed, its predecessor and its coins', () => {
   const w = createWorld(1);
-  w.coins = 500;
-  expect(buyIdea(w, 'bigCan')).toBe(false);
+  mine(w).coins = 500;
+  expect(buyIdea(w, mine(w), 'bigCan')).toBe(false);
   w.deeds.water = 40;
-  expect(buyIdea(w, 'sprinkler')).toBe(false);
-  w.coins = 39;
-  expect(buyIdea(w, 'bigCan')).toBe(false);
-  expect([w.coins, w.ideas]).toEqual([39, []]);
+  expect(buyIdea(w, mine(w), 'sprinkler')).toBe(false);
+  mine(w).coins = 39;
+  expect(buyIdea(w, mine(w), 'bigCan')).toBe(false);
+  expect([mine(w).coins, w.ideas]).toEqual([39, []]);
 });
 
 test('buying twice charges once', () => {
   const w = createWorld(1);
   w.deeds.water = 15;
-  w.coins = 100;
-  expect(buyIdea(w, 'bigCan')).toBe(true);
-  expect(buyIdea(w, 'bigCan')).toBe(false);
-  expect([w.coins, ideaStatus(w, 'bigCan')]).toEqual([60, 'owned']);
+  mine(w).coins = 100;
+  expect(buyIdea(w, mine(w), 'bigCan')).toBe(true);
+  expect(buyIdea(w, mine(w), 'bigCan')).toBe(false);
+  expect([mine(w).coins, ideaStatus(w, 'bigCan')]).toEqual([60, 'owned']);
 });
 
 test('the bigger field adds 12 tiles and leaves crops alone', () => {
   const w = createWorld(1);
-  plant(w, 5, 'carrot');
+  plant(w, mine(w), 5, 'carrot');
   const before = structuredClone(w.tiles);
   w.ideas = ['sunflower'];
   w.deeds.harvest = 12;
-  w.coins = 60;
-  expect(buyIdea(w, 'bigField')).toBe(true);
+  mine(w).coins = 60;
+  expect(buyIdea(w, mine(w), 'bigField')).toBe(true);
   expect(w.tiles.slice(0, 12)).toEqual(before);
   expect(new Set(w.tiles.map((t) => `${t.gx},${t.gz}`)).size).toBe(24);
 });
 
 test('the field grows in three steps to 48 different tiles and keeps its crops', () => {
   const w = createWorld(1);
-  Object.assign(w, { ideas: ['sunflower'], coins: 1000 });
+  w.ideas = ['sunflower'];
+  mine(w).coins = 1000;
   w.deeds.harvest = 80;
-  plant(w, 5, 'carrot');
+  plant(w, mine(w), 5, 'carrot');
   const sizes = (['bigField', 'wideField', 'hugeField'] as const).map((id) => {
-    expect(buyIdea(w, id)).toBe(true);
+    expect(buyIdea(w, mine(w), id)).toBe(true);
     return w.tiles.length;
   });
   expect(sizes).toEqual([24, 36, 48]);
@@ -126,7 +128,7 @@ test('the sprinkler idea hands over one sprinkler', () => {
   const w = createWorld(1);
   w.ideas = ['bigCan'];
   w.deeds.water = 40;
-  w.coins = 120;
-  buyIdea(w, 'sprinkler');
-  expect([w.sprinklers, w.coins]).toEqual([1, 0]);
+  mine(w).coins = 120;
+  buyIdea(w, mine(w), 'sprinkler');
+  expect([mine(w).sprinklers, mine(w).coins]).toEqual([1, 0]);
 });

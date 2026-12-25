@@ -1,5 +1,6 @@
 import { MAX_FENCES } from '../data/animals';
 import { covers, flowerAt, isGrass } from './ground';
+import { ownerOf, ownerPack, packOf } from './packs';
 import type { Player, World } from './types';
 
 export const fenceAt = (world: World, gx: number, gz: number): boolean => world.fences.some((f) => f.gx === gx && f.gz === gz);
@@ -22,15 +23,18 @@ export const cellAhead = (player: Player): { gx: number; gz: number } => ({
 });
 
 export function placeFence(world: World, player: Player, gx: number, gz: number): boolean {
-  if (world.fencePieces < 1 || !canFence(world, gx, gz)) return false;
-  world.fencePieces--;
-  world.fences.push({ gx, gz });
+  const pack = packOf(world, player);
+  if (pack.fencePieces < 1 || !canFence(world, gx, gz)) return false;
+  pack.fencePieces--;
+  world.fences.push({ gx, gz, ...ownerOf(world, pack) });
   player.fenceCell = `${gx},${gz}`;
   return true;
 }
 
 export function pickFence(world: World, player: Player, gx: number, gz: number): void {
-  world.fences = world.fences.filter((f) => f.gx !== gx || f.gz !== gz);
-  world.fencePieces++;
+  const fence = world.fences.find((f) => f.gx === gx && f.gz === gz);
+  if (!fence) return;
+  world.fences = world.fences.filter((f) => f !== fence);
+  ownerPack(world, fence, packOf(world, player)).fencePieces++;
   player.fenceCell = `${gx},${gz}`;
 }

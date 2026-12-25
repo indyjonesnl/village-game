@@ -7,7 +7,7 @@ import { canFence } from './fences';
 import { nextRandom } from './rng';
 import { type Command, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 import { DAY, HOUR, MORNING } from './time';
 import type { Animal, AnimalKind, Slot, World } from './types';
 import { createWorld } from './world';
@@ -46,15 +46,15 @@ test('the store opens when the newcomer lives here', () => {
   expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'openMenu', slot: 0, menu: 'animalStore' });
   w.arrival = 'none';
   expect(findTarget(w, 0)).toBeNull();
-  w.coins = 1000;
+  mine(w).coins = 1000;
   expect(step(w, [{ type: 'buyAnimal', slot: 0, kind: 'chicken' }])).toEqual([]);
 });
 
 test('a bought animal costs its price, has a name and follows its buyer', () => {
   const w = village();
-  w.coins = 350;
+  mine(w).coins = 350;
   expect(step(w, [{ type: 'buyAnimal', slot: 0, kind: 'bunny' }])).toContainEqual({ type: 'animalBought', slot: 0, animal: 1, kind: 'bunny' });
-  expect(w.coins).toBe(150);
+  expect(mine(w).coins).toBe(150);
   expect(w.animals[0]).toMatchObject({ kind: 'bunny', follow: 0 });
   expect(w.animals[0]!.name.length).toBeGreaterThan(0);
   expect(step(w, [{ type: 'buyAnimal', slot: 0, kind: 'bunny' }]), 'too expensive').toEqual([]);
@@ -65,9 +65,9 @@ test('a bought animal costs its price, has a name and follows its buyer', () => 
 
 test('the village holds twelve animals', () => {
   const w = village(...Array<AnimalKind>(MAX_ANIMALS).fill('chicken'));
-  w.coins = 1000;
+  mine(w).coins = 1000;
   expect(step(w, [{ type: 'buyAnimal', slot: 0, kind: 'chicken' }])).toEqual([]);
-  expect([w.animals.length, w.coins]).toEqual([MAX_ANIMALS, 1000]);
+  expect([w.animals.length, mine(w).coins]).toEqual([MAX_ANIMALS, 1000]);
 });
 
 test('a follower crosses the fence with its friend and stays inside when told', () => {
@@ -116,7 +116,7 @@ test('walking over goods picks them up, and the crate buys them', () => {
   w.goods.push({ id: 'egg', golden: false, x: p.x + 0.5, z: p.z }, { id: 'wool', golden: true, x: p.x + 4, z: p.z });
   expect(step(w, [])).toContainEqual({ type: 'collected', slot: 0, good: 'egg', golden: false, x: p.x + 0.5, z: p.z });
   expect(w.goods).toHaveLength(1);
-  expect(w.basket.egg.normal).toBe(1);
+  expect(mine(w).basket.egg.normal).toBe(1);
   expect(step(w, [{ type: 'sell', slot: 0, crop: 'egg' }])).toContainEqual({ type: 'sold', slot: 0, coins: 30 });
 });
 
@@ -132,10 +132,10 @@ test('the first do pets, the next opens the card, and a new morning starts again
 
 test('feeding takes one ordinary crop, once a day, and favourites count more', () => {
   const w = village('bunny');
-  w.basket.carrot = { normal: 1, golden: 1 };
-  w.basket.tomato = { normal: 1, golden: 0 };
+  mine(w).basket.carrot = { normal: 1, golden: 1 };
+  mine(w).basket.tomato = { normal: 1, golden: 0 };
   expect(step(w, [{ type: 'feed', slot: 0, animal: 1, crop: 'carrot' }])).toContainEqual({ type: 'fed', slot: 0, animal: 1, kind: 'bunny', favourite: true });
-  expect(w.basket.carrot).toEqual({ normal: 0, golden: 1 });
+  expect(mine(w).basket.carrot).toEqual({ normal: 0, golden: 1 });
   expect(w.animals[0]!.fed).toBe(2);
   expect(step(w, [{ type: 'feed', slot: 0, animal: 1, crop: 'tomato' }]), 'not hungry any more').toEqual([]);
   toMorning(w);
@@ -170,7 +170,7 @@ test('names can change, coming along can be asked, and giving back returns all c
   expect(step(w, [{ type: 'come', slot: 0, animal: 1 }])).toContainEqual({ type: 'animalComes', slot: 0, animal: 1, kind: 'capybara' });
   expect(w.animals[0]!.follow).toBe(0);
   step(w, [{ type: 'returnAnimal', slot: 0, animal: 1 }]);
-  expect([w.animals.length, w.coins]).toEqual([0, ANIMALS.capybara.price]);
+  expect([w.animals.length, mine(w).coins]).toEqual([0, ANIMALS.capybara.price]);
 });
 
 test('an animal whose friend leaves the game stays in the village', () => {
@@ -224,7 +224,7 @@ test('two wild children with animals and fences break nothing', { timeout: 60_00
     const dice = createWorld(seed + 500);
     const roll = (n: number) => Math.floor(nextRandom(dice) * n);
     w.arrival = 'done';
-    w.coins = 5000;
+    mine(w).coins = 5000;
     step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
     const heading = [0, 0];
     for (let i = 0; i < 15_000; i++) {
@@ -241,10 +241,10 @@ test('two wild children with animals and fences break nothing', { timeout: 60_00
         if (roll(3) === 0) commands.push(all[Math.min(roll(40), all.length - 1) === all.length - 1 ? roll(2) : roll(all.length)]!);
       }
       step(w, commands);
-      const counts = [w.coins, w.fencePieces, ...Object.values(w.basket).flatMap((b) => [b.normal, b.golden])];
+      const counts = [mine(w).coins, mine(w).fencePieces, ...Object.values(mine(w).basket).flatMap((b) => [b.normal, b.golden])];
       if (counts.some((n) => n < 0 || !Number.isInteger(n))) throw new Error(`bad count at ${i}: ${counts}`);
       if (new Set(w.fences.map((f) => `${f.gx},${f.gz}`)).size !== w.fences.length) throw new Error('two fences in one place');
-      if (i % 3000 === 0) expect(() => readSave({ format: 'village-game', version: 1, savedAt: i, picture: '', world: w })).not.toThrow();
+      if (i % 3000 === 0) expect(() => readSave({ format: 'village-game', version: 2, savedAt: i, picture: '', world: w })).not.toThrow();
     }
     expect(w.animals.length + w.fences.length).toBeGreaterThan(0);
     expect(canFence(w, 0, 0)).toBe(false);

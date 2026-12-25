@@ -8,13 +8,14 @@ import { free, isIndoors, move, roomOpen } from './house';
 import { nextRandom } from './rng';
 import { type Command, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { packOf } from './packs';
+import { mine, payFor, testAvatar } from './testing';
 import { DAY, MORNING } from './time';
 import type { DecoKind, Decoration, Slot, World } from './types';
 import { welcome } from './villagers';
 import { createWorld } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 function village() {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
@@ -31,7 +32,7 @@ const put = (w: World, kind: DecoKind, gx: number, gz: number, turn = 0): Decora
   return d;
 };
 const hold = (w: World, kind: DecoKind) => {
-  w.decoBox[kind]++;
+  mine(w).decoBox[kind]++;
   Object.assign(w.players[0]!, { held: 'decoBox', deco: kind });
 };
 
@@ -158,10 +159,10 @@ test('lamps and music switch on and off, the piano plays, teddy gets a hug', () 
 
 test('wallpaper and floors: pay once, swap for free, each room its own', () => {
   const { w } = village();
-  w.coins = WALLPAPERS[2]!.price;
+  mine(w).coins = WALLPAPERS[2]!.price;
   const change = (room: number, part: 'wall' | 'floor', style: number) => step(w, [{ type: 'restyle', slot: 0, room, part, style }]);
   expect(change(0, 'wall', 2)).toContainEqual({ type: 'restyled', slot: 0, room: 0, part: 'wall', bought: true });
-  expect([w.coins, w.home.rooms[0]!.wall, w.home.rooms[1]!.wall]).toEqual([0, 2, 0]);
+  expect([mine(w).coins, w.home.rooms[0]!.wall, w.home.rooms[1]!.wall]).toEqual([0, 2, 0]);
   expect(change(0, 'wall', 3), 'too expensive').toEqual([]);
   expect(change(1, 'wall', 2), 'no such room yet').toEqual([]);
   change(0, 'wall', 0);
@@ -176,14 +177,14 @@ test('wallpaper and floors: pay once, swap for free, each room its own', () => {
 test('cosiness hearts open the bedrooms', () => {
   const { w } = village();
   w.ideas.push('sunflower', 'bigField');
-  w.coins = 800;
+  mine(w).coins = 800;
   w.deeds.cosy = 7;
-  const buy = (id: 'leftRoom' | 'rightRoom') => step(w, [{ type: 'buyIdea', slot: 0, id }]).length > 0;
+  const buy = (id: 'leftRoom' | 'rightRoom') => payFor(w, id).length > 0;
   expect(buy('leftRoom')).toBe(false);
   w.deeds.cosy = 8;
   expect([buy('leftRoom'), roomOpen(w, 1), roomOpen(w, 2)]).toEqual([true, true, false]);
   w.deeds.cosy = 16;
-  expect([buy('rightRoom'), roomOpen(w, 2), w.coins]).toEqual([true, true, 50]);
+  expect([buy('rightRoom'), roomOpen(w, 2), mine(w).coins]).toEqual([true, true, 50]);
 });
 
 test('good friends drop by, sit down, and leave again', () => {
@@ -285,7 +286,7 @@ test('older villages get a house, and hearts they already had count', () => {
   const old = JSON.parse(JSON.stringify(createWorld(1)));
   delete old.home;
   delete old.deeds.cosy;
-  for (const kind of HOME_SHOP) delete old.decoBox[kind];
+  for (const kind of HOME_SHOP) delete mine(old).decoBox[kind];
   for (const v of old.villagers) delete v.guest;
   expect(readSave(file(old)).world).toEqual(createWorld(1));
   old.cosy = ['bush', 'bench'];
@@ -300,7 +301,7 @@ test('two wild decorators in the house break nothing', { timeout: 60_000 }, () =
     const roll = (n: number) => Math.floor(nextRandom(dice) * n);
     step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
     w.ideas.push('leftRoom');
-    w.coins = 5000;
+    for (const player of w.players) packOf(w, player).coins = 5000;
     w.friends.child.points = 40;
     const heading = [0, 0];
     for (let i = 0; i < 12_000; i++) {
@@ -318,7 +319,7 @@ test('two wild decorators in the house break nothing', { timeout: 60_000 }, () =
       }
       step(w, commands);
       for (const p of w.players) if (isIndoors(p.x) && !p.seat && !free(w, p.x, p.z, 0.39)) throw new Error(`in a wall at ${p.x}, ${p.z}`);
-      if (w.coins < 0 || Object.values(w.decoBox).some((n) => n < 0)) throw new Error('less than nothing');
+      if (w.players.some((player) => packOf(w, player).coins < 0 || Object.values(packOf(w, player).decoBox).some((n) => n < 0))) throw new Error('less than nothing');
       if (i % 3000 === 0) {
         const { world } = readSave(file(w));
         expect([world.decorations, world.home]).toEqual([w.decorations, w.home]);

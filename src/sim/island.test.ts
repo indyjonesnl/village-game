@@ -14,21 +14,21 @@ import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import { type Command, type GameEvent, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { mine, payFor, testAvatar } from './testing';
 import { MORNING } from './time';
 import type { Animal, Slot, World } from './types';
 import { createWorld, fieldFor } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
 function village(open = true) {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
   w.ideas.push('sunflower', 'strawberry', 'beachPath', 'museum');
   w.tiles = fieldFor(w.ideas);
   if (open) {
-    w.coins = 500;
+    mine(w).coins = 500;
     w.deeds.finds = 15;
-    step(w, [{ type: 'buyIdea', slot: 0, id: 'boat' }]);
+    payFor(w, 'boat');
   }
   return { w, p: w.players[0]!, q: w.players[1]! };
 }
@@ -133,7 +133,7 @@ test('clams hold pearls and the chest holds things from the ship, once a day', (
   const { w } = village();
   CHESTS.forEach((chest, index) => {
     beside(w, chest, 1.4);
-    expect(findTarget(w, 0)).toEqual({ kind: 'chest', index });
+    expect(findTarget(w, 0)).toEqual({ kind: 'clam', index });
     const events = act(w);
     expect(events).toContainEqual(expect.objectContaining({ type: 'opened', slot: 0, chest: index }));
     const found = events.find((e) => e.type === 'found')!;
@@ -166,16 +166,16 @@ test('all eight things from the sea can be found', () => {
 test('shaking a palm twice brings down two fruits, every day again', () => {
   const { w } = village();
   ISLAND_PALMS.forEach(({ fruit, ...at }, palm) => {
-    const before = w.basket[fruit].normal;
+    const before = mine(w).basket[fruit].normal;
     beside(w, at, 1.3);
     expect(findTarget(w, 0)).toEqual({ kind: 'palm', index: palm });
     expect(act(w)).toContainEqual({ type: 'shaken', slot: 0, palm, ...at, fruit: null });
     expect(act(w)).toContainEqual({ type: 'shaken', slot: 0, palm, ...at, fruit });
-    expect(w.basket[fruit].normal).toBe(before + 2);
+    expect(mine(w).basket[fruit].normal).toBe(before + 2);
     expect(act(w).some((e) => e.type === 'shaken')).toBe(false);
   });
-  expect(w.basket.coconut.normal).toBeGreaterThan(0);
-  expect(w.basket.banana.normal).toBeGreaterThan(0);
+  expect(mine(w).basket.coconut.normal).toBeGreaterThan(0);
+  expect(mine(w).basket.banana.normal).toBeGreaterThan(0);
   toMorning(w);
   expect(w.palms).toEqual(ISLAND_PALMS.map(() => SHAKES));
 });
@@ -185,9 +185,9 @@ test('pineapple comes to the shop with the boat, and goes into the tropical cake
   expect(shopItems(w)).not.toContain('pineapple');
   w.ideas.push('boat');
   expect(shopItems(w)).toContain('pineapple');
-  w.coins = 1000;
+  mine(w).coins = 1000;
   step(w, [{ type: 'buy', slot: 0, item: 'pineapple' }]);
-  expect(w.seeds.pineapple).toBe(1);
+  expect(mine(w).seeds.pineapple).toBe(1);
   const { needs, sellPrice: price } = RECIPES.tropicalCake;
   expect(Object.keys(needs)).toEqual(expect.arrayContaining(['pineapple', 'coconut', 'banana']));
   const parts = Object.entries(needs).reduce((sum, [id, n]) => sum + sellPrice(id as 'wheat') * n, 0);
@@ -199,7 +199,7 @@ test('pineapple comes to the shop with the boat, and goes into the tropical cake
 test('the parrot and the turtle are won over on three days', () => {
   for (const [kind, food] of [['parrot', 'coconut'], ['turtle', 'banana']] as const) {
     const { w } = village();
-    w.basket[food].normal = 3;
+    mine(w).basket[food].normal = 3;
     for (let day = 1; day <= 3; day++) {
       const wild = w.wild.find((a) => a.kind === kind)!;
       beside(w, wild);
@@ -209,7 +209,7 @@ test('the parrot and the turtle are won over on three days', () => {
       toMorning(w);
     }
     expect(w.animals).toMatchObject([{ kind }]);
-    expect(w.basket[food].normal).toBe(0);
+    expect(mine(w).basket[food].normal).toBe(0);
     step(w, [{ type: 'returnAnimal', slot: 0, animal: 1 }]);
     expect(w.wild.find((a) => a.kind === kind)).toMatchObject({ known: [{}] });
   }
@@ -237,7 +237,7 @@ test('at home the parrot brings a flower to plant and the turtle a shell the chi
   expect(readSave(file(w)).world.goods).toEqual(w.goods);
   Object.assign(p, { x: flower!.x, z: flower!.z });
   expect(step(w, [])).toContainEqual(expect.objectContaining({ type: 'collected', good: flower!.id }));
-  expect(w.flowerSeeds[flower!.id as 'redFlower']).toBe(1);
+  expect(mine(w).flowerSeeds[flower!.id as 'redFlower']).toBe(1);
 });
 
 test('the island holds decorations and tame animals, but not in the lagoon, and nothing stands under water', () => {
@@ -264,10 +264,10 @@ test('nobody gets stuck on the island or in the reef', () => {
 test('older villages open with a closed island, everything of an open one is kept, and nonsense makes way', () => {
   const old = structuredClone(createWorld(1)) as unknown as Record<string, any>;
   for (const key of ['corals', 'chests', 'palms']) delete old[key];
-  delete old.seeds.pineapple;
-  for (const id of [...SEA_IDS, 'pineapple', 'coconut', 'banana', 'tropicalCake']) delete old.basket[id];
+  delete old.chest.seeds.pineapple;
+  for (const id of [...SEA_IDS, 'pineapple', 'coconut', 'banana', 'tropicalCake']) delete old.chest.basket[id];
   const { world } = readSave(file(old as unknown as World));
-  expect([world.corals, world.chests, world.palms, world.seeds.pineapple, world.basket.coconut]).toEqual([[], CHESTS.map(() => false), ISLAND_PALMS.map(() => 0), 0, { normal: 0, golden: 0 }]);
+  expect([world.corals, world.chests, world.palms, mine(world).seeds.pineapple, mine(world).basket.coconut]).toEqual([[], CHESTS.map(() => false), ISLAND_PALMS.map(() => 0), 0, { normal: 0, golden: 0 }]);
   const { w } = village();
   w.players = [];
   expect(readSave(file(w)).world).toEqual({ ...w, insects: [], deeds: { ...w.deeds, finds: 0 } });
@@ -275,7 +275,7 @@ test('older villages open with a closed island, everything of an open one is kep
     const [key, value] = Object.entries(bad)[0]!;
     const mended = readSave(file({ ...structuredClone(w), ...bad } as unknown as World)).world;
     expect(mended[key as 'corals']).not.toEqual(value);
-    expect(mended.coins).toBe(w.coins);
+    expect(mended.packs).toEqual(w.packs);
   }
 });
 

@@ -4,7 +4,7 @@ import { IDEAS } from '../data/ideas';
 import { TEXT } from '../data/en';
 import type { SlotInput } from '../input/manager';
 import { Settings } from '../settings';
-import { testAvatar } from '../sim/testing';
+import { mine, testAvatar } from '../sim/testing';
 import { sellBasket, sellOne } from '../sim/economy';
 import { type Command, step } from '../sim/step';
 import type { Avatar } from '../sim/types';
@@ -152,7 +152,7 @@ test('fireworks: a colour sends up a rocket, and the menu stays for the next one
 });
 
 test('soup: a kind goes in once, so pressing on never empties the basket', () => {
-  const { world, sent, screen, ids } = partyMenu(14, (w) => { w.basket.carrot.normal = 3; w.basket.wheat.normal = 1; w.basket.pumpkin.golden = 1; });
+  const { world, sent, screen, ids } = partyMenu(14, (w) => { mine(w).basket.carrot.normal = 3; mine(w).basket.wheat.normal = 1; mine(w).basket.pumpkin.golden = 1; });
   expect(ids()).toEqual(['carrot', 'wheat', 'eat', 'back']);
   screen.handle(input({ press: 'do' }));
   step(world, sent.splice(0));
@@ -160,8 +160,8 @@ test('soup: a kind goes in once, so pressing on never empties the basket', () =>
   expect(screen.el.querySelector('[data-id=carrot]')!.classList.contains('on')).toBe(true);
   screen.handle(input({ press: 'do' }));
   expect(sent).toEqual([]);
-  expect(world.basket.carrot.normal).toBe(2);
-  world.basket.wheat.normal = 0;
+  expect(mine(world).basket.carrot.normal).toBe(2);
+  mine(world).basket.wheat.normal = 0;
   screen.refresh();
   expect(ids()).toEqual(['carrot', 'wheat', 'eat', 'back']);
   screen.handle(input({ dx: 1 }));
@@ -184,7 +184,7 @@ test('light tree: six ornaments, and the menu closes when the festival is over',
 test('shop: the bargain shows its half price and a star', () => {
   const world = createWorld(1);
   world.ideas = ['sunflower', 'strawberry'];
-  world.coins = 100;
+  mine(world).coins = 100;
   world.bargain.item = 'strawberry';
   const shop = new ShopScreen(() => world, (c) => void step(world, [c]), 0);
   const button = () => shop.el.querySelector('[data-id=strawberry]')!;
@@ -198,8 +198,8 @@ test('shop: the bargain shows its half price and a star', () => {
 
 test('treat: choosing something eats one and closes; what is only golden is not offered', () => {
   const world = createWorld(1);
-  world.basket.bread.normal = 2;
-  world.basket.pizza.golden = 1;
+  mine(world).basket.bread.normal = 2;
+  mine(world).basket.pizza.golden = 1;
   const sent: Command[] = [];
   const screen = new TreatScreen(() => world, (c) => sent.push(c), 0, () => 'Space');
   expect([...screen.el.querySelectorAll('.item')].map((e) => (e as HTMLElement).dataset.id)).toEqual(['bread', 'back']);
@@ -212,13 +212,13 @@ test('treat: choosing something eats one and closes; what is only golden is not 
 test('shop: buying, giving back and wobbling when too dear', () => {
   const world = createWorld(1);
   world.ideas = ['sunflower'];
-  world.coins = 5;
+  mine(world).coins = 5;
   const sent: Command[] = [];
   const shop = new ShopScreen(() => world, (c) => sent.push(c), 1);
   shop.handle(input({ press: 'do' }));
   expect(sent).toEqual([{ type: 'buy', slot: 1, item: 'sunflower' }]);
-  world.coins = 0;
-  world.seeds.sunflower = 1;
+  mine(world).coins = 0;
+  mine(world).seeds.sunflower = 1;
   shop.refresh();
   expect(shop.el.querySelector('[data-id=sunflower]')!.className).toContain('off');
   shop.handle(input({ press: 'do' }));
@@ -234,14 +234,14 @@ test('shop: buying, giving back and wobbling when too dear', () => {
 
 function selling() {
   const world = createWorld(1);
-  world.basket.carrot = { normal: 2, golden: 1 };
-  world.basket.strawberry = { normal: 5, golden: 0 };
+  mine(world).basket.carrot = { normal: 2, golden: 1 };
+  mine(world).basket.strawberry = { normal: 5, golden: 0 };
   const sold: string[] = [];
   const screen = new SellScreen(() => world, (c) => {
     if (c.type !== 'sell') return;
     sold.push(c.crop);
-    if (c.crop === 'all') sellBasket(world);
-    else sellOne(world, c.crop);
+    if (c.crop === 'all') sellBasket(mine(world));
+    else sellOne(mine(world), c.crop);
   }, 0, () => 'Space');
   return { world, sold, screen };
 }
@@ -249,9 +249,9 @@ function selling() {
 /** Screens whose commands really happen. */
 function store() {
   const world = createWorld(1);
-  world.arrival = 'done';
-  world.coins = 320;
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  world.arrival = 'done';
+  mine(world).coins = 320;
   const screen = new AnimalStoreScreen(() => world, (c) => step(world, [c]), 0, () => 'Space');
   return { world, screen };
 }
@@ -259,8 +259,8 @@ function card() {
   const made = store();
   step(made.world, [{ type: 'buyAnimal', slot: 0, kind: 'chicken' }]);
   made.world.animals[0]!.follow = null;
-  made.world.basket.sunflower.normal = 2;
-  made.world.basket.tomato.golden = 1;
+  mine(made.world).basket.sunflower.normal = 2;
+  mine(made.world).basket.tomato.golden = 1;
   const screen = new AnimalCard(() => made.world, (c) => step(made.world, [c]), 0, 1, () => 'Space');
   return { world: made.world, screen };
 }
@@ -275,7 +275,7 @@ test('animal store: buying an animal closes the menu, so the new friend can be s
   expect(choose(screen, 'capybara'), 'too expensive').toBe('stay');
   expect(world.animals).toHaveLength(0);
   expect(choose(screen, 'chicken')).toBe('close');
-  expect([world.animals.length, world.coins]).toEqual([1, 220]);
+  expect([world.animals.length, mine(world).coins]).toEqual([1, 220]);
 });
 
 test('animal store: holding do keeps buying fences, and they can be given back', () => {
@@ -287,10 +287,10 @@ test('animal store: holding do keeps buying fences, and they can be given back',
     screen.handle(input({ held: new Set(['do'] as const), seconds: 0.1 }));
     screen.refresh();
   }
-  expect(world.fencePieces).toBeGreaterThan(8);
-  const pieces = world.fencePieces;
+  expect(mine(world).fencePieces).toBeGreaterThan(8);
+  const pieces = mine(world).fencePieces;
   choose(screen, 'giveBack');
-  expect(world.fencePieces).toBe(pieces - 1);
+  expect(mine(world).fencePieces).toBe(pieces - 1);
 });
 
 test('animal card: feed what is in the basket, never the golden ones', () => {
@@ -298,13 +298,13 @@ test('animal card: feed what is in the basket, never the golden ones', () => {
   expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['come', 'sunflower', 'name', 'giveBack', 'back']);
   expect(screen.el.textContent).toContain(world.animals[0]!.name);
   expect(choose(screen, 'sunflower')).toBe('close');
-  expect([world.animals[0]!.fed, world.basket.sunflower.normal]).toEqual([2, 1]);
+  expect([world.animals[0]!.fed, mine(world).basket.sunflower.normal]).toEqual([2, 1]);
 });
 
 test('animal card: when the other child feeds it or sells the food, the selection never slides to another button', () => {
   for (const happens of ['feed', 'sell'] as const) {
     const { world, screen } = card();
-    world.basket.carrot.normal = 1;
+    mine(world).basket.carrot.normal = 1;
     screen.refresh();
     screen.handle(input({ dx: 1 }));
     screen.handle(input({ dx: 1 }));
@@ -341,8 +341,8 @@ test('animal card: another name, come along, and giving back asks twice', () => 
 function friend() {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
-  world.basket.carrot.normal = 3;
-  world.basket.sunflower.normal = 1;
+  mine(world).basket.carrot.normal = 3;
+  mine(world).basket.sunflower.normal = 1;
   Object.assign(world.friends.gardener, { points: 17, wish: { item: 'carrot', count: 4 } });
   return { world, screen: new FriendCard(() => world, (c) => void step(world, [c]), 0, 'gardener', portraits, () => 'Space') };
 }
@@ -350,7 +350,7 @@ function oven() {
   const world = createWorld(1);
   world.villagers.push({ ...world.villagers[0]!, id: 'baker' });
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
-  world.basket.wheat.normal = 3;
+  mine(world).basket.wheat.normal = 3;
   return { world, screen: new BakeryScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space') };
 }
 
@@ -360,32 +360,32 @@ test('friend card: hearts, a wish first, then gifts with a heart on the favourit
   expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['wish', 'carrot', 'sunflower', 'back']);
   expect(screen.handle(input({ press: 'do' })), 'three of four carrots').toBe('stay');
   expect(screen.el.querySelector('[data-id=sunflower] .gives')).not.toBeNull();
-  world.basket.carrot.normal = 4;
+  mine(world).basket.carrot.normal = 4;
   screen.refresh();
   expect(choose(screen, 'wish')).toBe('close');
-  expect([world.friends.gardener.wish, world.coins]).toEqual([null, 20]);
+  expect([world.friends.gardener.wish, mine(world).coins]).toEqual([null, 20]);
 });
 
 test('friend card: when the other child was first, nothing else slides under the selection', () => {
   const { world, screen } = friend();
-  world.basket.carrot.normal = 9;
+  mine(world).basket.carrot.normal = 9;
   screen.refresh();
   step(world, [{ type: 'grantWish', slot: 0, villager: 'gardener' }, { type: 'giveGift', slot: 0, villager: 'gardener', item: 'sunflower' }]);
   screen.refresh();
   expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['wish', 'carrot', 'sunflower', 'back']);
   expect(screen.handle(input({ press: 'do' }))).toBe('stay');
   expect(choose(screen, 'carrot'), 'one gift a day').toBe('stay');
-  expect(world.basket.carrot.normal).toBe(5);
+  expect(mine(world).basket.carrot.normal).toBe(5);
 });
 
 test('friend card: a new wish in the morning never hides behind the old one', () => {
   const { world, screen } = friend();
-  world.basket.carrot.normal = 9;
+  mine(world).basket.carrot.normal = 9;
   screen.refresh();
   world.friends.gardener.wish = { item: 'carrot', count: 2 };
   screen.refresh();
   expect(choose(screen, 'wish')).toBe('stay');
-  expect(world.basket.carrot.normal).toBe(9);
+  expect(mine(world).basket.carrot.normal).toBe(9);
 });
 
 test('bakery: shows what each bake needs and what is in the oven', () => {
@@ -455,9 +455,9 @@ function workshop() {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   world.villagers.push({ ...world.villagers[0]!, id: 'smith' });
-  world.basket.wood.normal = 20;
-  world.basket.stone.normal = 4;
-  world.coins = 500;
+  mine(world).basket.wood.normal = 20;
+  mine(world).basket.stone.normal = 4;
+  mine(world).coins = 500;
   return { world, screen: new WorkshopScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space') };
 }
 
@@ -467,38 +467,38 @@ test('workshop: shows what everything needs, and closes with the new thing in ha
   expect(screen.el.querySelectorAll('[data-id=bigSprinkler] .need')).toHaveLength(4);
   expect(screen.el.querySelectorAll('[data-id=bigSprinkler] .missing'), 'stone and a gem').toHaveLength(2);
   expect(choose(screen, 'bigSprinkler')).toBe('stay');
-  expect(world.bigSprinklers).toBe(0);
+  expect(mine(world).bigSprinklers).toBe(0);
   expect(choose(screen, 'feeder')).toBe('close');
   expect(world.players[0]).toMatchObject({ held: 'decoBox', deco: 'feeder' });
 });
 
 test('workshop: a helper that the village has is ticked, and not made twice', () => {
   const { world } = workshop();
-  world.decoBox.feeder = 1;
+  mine(world).decoBox.feeder = 1;
   const screen = new WorkshopScreen(() => world, (c) => void step(world, [c]), 0);
   expect(screen.el.querySelector('[data-id=feeder]')!.classList.contains('on')).toBe(true);
   expect(choose(screen, 'feeder')).toBe('stay');
-  expect(world.decoBox.feeder).toBe(1);
+  expect(mine(world).decoBox.feeder).toBe(1);
 });
 
 test('crate: opens for wood alone, and selling everything leaves the wood', () => {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
-  world.basket.wood.normal = 2;
+  mine(world).basket.wood.normal = 2;
   const screen = new SellScreen(() => world, (c) => void step(world, [c]), 0);
   expect(screen.el.querySelector('[data-id=all]')!.classList.contains('off')).toBe(true);
   expect(choose(screen, 'all')).toBe('stay');
-  expect(world.basket.wood.normal).toBe(2);
+  expect(mine(world).basket.wood.normal).toBe(2);
   expect(choose(screen, 'wood')).toBe('stay');
-  expect([world.basket.wood.normal, world.coins]).toEqual([1, 12]);
+  expect([mine(world).basket.wood.normal, mine(world).coins]).toEqual([1, 12]);
 });
 
 function flowerShop() {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   world.villagers.push({ ...world.villagers[0]!, id: 'florist' });
-  Object.assign(world, { coins: 15 });
-  Object.assign(world.picked, { redFlower: 2, orangeFlower: 1 });
+  mine(world).coins = 15;
+  Object.assign(mine(world).picked, { redFlower: 2, orangeFlower: 1 });
   return { world, screen: new FlowerShopScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space') };
 }
 
@@ -506,22 +506,22 @@ test('flower shop: seeds, bouquets and picked flowers, with unknown colours in t
   const { world, screen } = flowerShop();
   expect(screen.el.querySelectorAll('.icon.dark')).toHaveLength(3);
   expect(choose(screen, 'seed-redFlower')).toBe('stay');
-  expect([world.coins, world.flowerSeeds.redFlower]).toEqual([5, 1]);
+  expect([mine(world).coins, mine(world).flowerSeeds.redFlower]).toEqual([5, 1]);
   choose(screen, 'seed-blueFlower');
-  expect(world.flowerSeeds.blueFlower, 'too dear').toBe(0);
+  expect(mine(world).flowerSeeds.blueFlower, 'too dear').toBe(0);
   choose(screen, 'fineBouquet');
-  expect(world.basket.fineBouquet.normal, 'needs three colours').toBe(0);
+  expect(mine(world).basket.fineBouquet.normal, 'needs three colours').toBe(0);
   choose(screen, 'bouquet');
-  expect([world.basket.bouquet.normal, world.picked.redFlower, world.picked.orangeFlower]).toEqual([1, 0, 0]);
-  world.picked.greenFlower = 2;
+  expect([mine(world).basket.bouquet.normal, mine(world).picked.redFlower, mine(world).picked.orangeFlower]).toEqual([1, 0, 0]);
+  mine(world).picked.greenFlower = 2;
   screen.refresh();
   choose(screen, 'greenFlower');
-  expect([world.coins, world.picked.greenFlower]).toEqual([13, 1]);
+  expect([mine(world).coins, mine(world).picked.greenFlower]).toEqual([13, 1]);
   choose(screen, 'sellAll');
-  expect([world.coins, world.picked.greenFlower]).toEqual([21, 0]);
+  expect([mine(world).coins, mine(world).picked.greenFlower]).toEqual([21, 0]);
   choose(screen, 'giveBack');
   choose(screen, 'seed-redFlower');
-  expect([world.coins, world.flowerSeeds.redFlower]).toEqual([31, 0]);
+  expect([mine(world).coins, mine(world).flowerSeeds.redFlower]).toEqual([31, 0]);
   expect(choose(screen, 'back')).toBe('close');
 });
 
@@ -728,7 +728,7 @@ test('tune: listen, then ring the same bells; a mistake only plays it again', ()
 
 test('a very full basket still fits: more columns for selling and giving', () => {
   const { world, screen } = friend();
-  for (const id of PRODUCT_IDS) world.basket[id].normal = 1;
+  for (const id of PRODUCT_IDS) mine(world).basket[id].normal = 1;
   screen.refresh();
   const sell = new SellScreen(() => world, () => {}, 0);
   for (const { el } of [screen, sell]) expect(el.classList.contains('crowded')).toBe(true);
@@ -737,7 +737,7 @@ test('a very full basket still fits: more columns for selling and giving', () =>
 function catalog(room = 0) {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
-  world.coins = 100;
+  mine(world).coins = 100;
   return { world, screen: new CatalogScreen(() => world, (c) => void step(world, [c]), 0, room, () => 'Space') };
 }
 
@@ -747,10 +747,10 @@ test('catalogue: four pages; back returns to the first page before it closes', (
   expect(choose(screen, 'furniture')).toBe('stay');
   expect(buttons(screen.el).length).toBeLessThan(13);
   choose(screen, 'sofa');
-  expect([world.decoBox.sofa, world.coins]).toEqual([1, 20]);
+  expect([mine(world).decoBox.sofa, mine(world).coins]).toEqual([1, 20]);
   choose(screen, 'giveBack');
   choose(screen, 'sofa');
-  expect([world.decoBox.sofa, world.coins]).toEqual([0, 100]);
+  expect([mine(world).decoBox.sofa, mine(world).coins]).toEqual([0, 100]);
   expect(screen.handle(input({ press: 'hop' }))).toBe('stay');
   choose(screen, 'fun');
   expect(choose(screen, 'back')).toBe('stay');
@@ -769,13 +769,13 @@ test('catalogue: wallpaper goes on the wall of this room, and owned ones have no
   choose(screen, 'floor');
   choose(screen, 'floor5');
   choose(screen, 'floor3');
-  expect([world.home.rooms[0]!.floor, world.coins]).toEqual([5, 10]);
+  expect([world.home.rooms[0]!.floor, mine(world).coins]).toEqual([5, 10]);
 });
 
 test('decoration box: a very full box gets pages for the garden, for special pieces and for the house', () => {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
-  for (const kind in world.decoBox) world.decoBox[kind as 'bench'] = 1;
+  for (const kind in mine(world).decoBox) mine(world).decoBox[kind as 'bench'] = 1;
   const box = new DecoBoxScreen(() => world, () => {}, 0, () => 'Space');
   const ids = () => buttons(box.el).map((b) => b.dataset.id);
   expect([ids().includes('bench'), ids().includes('sofa')]).toEqual([true, false]);
@@ -804,11 +804,11 @@ test('animal card: best friends of the animal store can paint', () => {
 
 function decorating() {
   const world = createWorld(1);
-  world.coins = 100;
-  world.decoBox.bench = 1;
-  world.decoBox.gnome = 1;
-  world.cosy = ['bush', 'lantern'];
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  mine(world).coins = 100;
+  mine(world).decoBox.bench = 1;
+  mine(world).decoBox.gnome = 1;
+  world.cosy = ['bush', 'lantern'];
   world.decorations = [{ id: 1, kind: 'bush', gx: -2, gz: 20, turn: 0, color: 0 }];
   const send = (c: Command) => void step(world, [c]);
   return {
@@ -825,12 +825,12 @@ test('decoration cart: sixteen pieces to buy, and give back for the same price',
   expect(ids).toHaveLength(18);
   expect(ids).not.toContain('gnome');
   expect(choose(cart, 'lantern')).toBe('stay');
-  expect([world.coins, world.decoBox.lantern]).toEqual([80, 1]);
+  expect([mine(world).coins, mine(world).decoBox.lantern]).toEqual([80, 1]);
   choose(cart, 'fountain');
-  expect(world.coins, 'too expensive').toBe(80);
+  expect(mine(world).coins, 'too expensive').toBe(80);
   choose(cart, 'giveBack');
   choose(cart, 'lantern');
-  expect([world.coins, world.decoBox.lantern]).toEqual([100, 0]);
+  expect([mine(world).coins, mine(world).decoBox.lantern]).toEqual([100, 0]);
 });
 
 test('decoration box: shows what is in it and the hearts, and puts the choice in the hand', () => {
@@ -854,7 +854,7 @@ test('decoration card: colours can be tried, taking it closes the card', () => {
   expect(choose(piece, 'color4')).toBe('stay');
   expect(world.decorations[0]!.color).toBe(4);
   expect(choose(piece, 'take')).toBe('close');
-  expect([world.decorations.length, world.decoBox.bush]).toEqual([0, 1]);
+  expect([world.decorations.length, mine(world).decoBox.bush]).toEqual([0, 1]);
   expect(decorating().card.handle(input({ press: 'hop' }))).toBe('close');
 });
 
@@ -879,7 +879,7 @@ test('selling: one at a time, quickly while Do is held, and never on into the ne
     screen.refresh();
   }
   expect(sold).toEqual(['carrot', 'carrot', 'carrot']);
-  expect(world.basket.strawberry.normal).toBe(5);
+  expect(mine(world).basket.strawberry.normal).toBe(5);
   expect(chosen(screen)).toBe('carrot');
   screen.handle(input({ press: 'do' }));
   expect(sold).toHaveLength(3);
@@ -912,7 +912,7 @@ test('idea tree: shows what is near with its state, hides the rest, and buys ful
     sunflower: 'full', bigCan: 'filling', strawberry: 'silhouette', bigField: 'silhouette', seedBag: 'silhouette', sprinkler: 'silhouette',
   });
   tree.handle(input({ press: 'do' }));
-  expect(sent).toEqual([{ type: 'buyIdea', slot: 0, id: 'sunflower' }]);
+  expect(sent).toEqual([{ type: 'payIdea', slot: 0, id: 'sunflower' }]);
   tree.handle(input({ dx: 1 }));
   tree.handle(input({ press: 'do' }));
   expect(sent).toHaveLength(1);
@@ -1185,12 +1185,12 @@ test('animal store: animals from the snow are not for sale', () => {
 test('animal card: a penguin is offered the fish in the basket, at most three kinds, and can eat them', () => {
   const { world } = card();
   Object.assign(world.animals[0]!, { kind: 'penguin' });
-  for (const id of ['perch', 'goldfish', 'arcticChar', 'icefish'] as const) world.basket[id].normal = 1;
+  for (const id of ['perch', 'goldfish', 'arcticChar', 'icefish'] as const) mine(world).basket[id].normal = 1;
   const screen = new AnimalCard(() => world, (c) => step(world, [c]), 0, 1, () => 'Space');
   const fish = () => buttons(screen.el).map((b) => b.dataset.id!).filter((id) => ['perch', 'goldfish', 'arcticChar', 'icefish'].includes(id));
   expect(fish()).toHaveLength(3);
   const food = fish()[0] as 'perch';
   choose(screen, food);
-  expect(world.basket[food].normal).toBe(0);
+  expect(mine(world).basket[food].normal).toBe(0);
   expect(world.animals[0]!.fed).toBeTruthy();
 });

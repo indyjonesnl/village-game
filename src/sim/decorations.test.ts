@@ -7,9 +7,10 @@ import { canFence } from './fences';
 import { nextRandom } from './rng';
 import { type Command, step } from './step';
 import { findTarget } from './targeting';
-import { testAvatar } from './testing';
+import { allPacks } from './packs';
+import { mine, testAvatar } from './testing';
 import { DAY } from './time';
-import type { DecoKind, Decoration, Slot, World } from './types';
+import type { DecoKind, Pack, Decoration, Slot, World } from './types';
 import { createWorld } from './world';
 
 const LAWN = { x: -2, z: 19 };
@@ -21,7 +22,7 @@ function village(held: DecoKind | null = null, stock = 1) {
   const p = w.players[0]!;
   Object.assign(p, LAWN, { facing: 0 });
   if (held) {
-    w.decoBox[held] = stock;
+    mine(w).decoBox[held] = stock;
     p.held = 'decoBox';
     p.deco = held;
   }
@@ -38,35 +39,35 @@ test('the cart is open from the start; a bought piece is in hand at once', () =>
   const { w, p } = village();
   Object.assign(p, { x: PLACES.decoCart.x, z: PLACES.decoCart.z + 0.7, facing: Math.PI });
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'decoCart' });
-  w.coins = 35;
+  mine(w).coins = 35;
   const { price } = DECORATIONS.bench;
   expect(step(w, [{ type: 'buyDeco', slot: 0, kind: 'bench' }])).toContainEqual({ type: 'decoBought', slot: 0, kind: 'bench' });
-  expect([w.coins, w.decoBox.bench, p.held, p.deco]).toEqual([35 - price, 1, 'decoBox', 'bench']);
+  expect([mine(w).coins, mine(w).decoBox.bench, p.held, p.deco]).toEqual([35 - price, 1, 'decoBox', 'bench']);
   expect(step(w, [{ type: 'buyDeco', slot: 0, kind: 'fountain' }]), 'too expensive').toEqual([]);
   step(w, [{ type: 'returnDeco', slot: 0, kind: 'bench' }]);
-  expect([w.coins, w.decoBox.bench, p.held]).toEqual([35, 0, 'carrot']);
+  expect([mine(w).coins, mine(w).decoBox.bench, p.held]).toEqual([35, 0, 'carrot']);
 });
 
 test('presents cannot be bought or given back', () => {
   const { w } = village();
-  w.coins = 9999;
-  w.decoBox.gnome = 1;
+  mine(w).coins = 9999;
+  mine(w).decoBox.gnome = 1;
   expect(step(w, [{ type: 'buyDeco', slot: 0, kind: 'gnome' }, { type: 'returnDeco', slot: 0, kind: 'gnome' }])).toEqual([]);
-  expect([w.coins, w.decoBox.gnome]).toEqual([9999, 1]);
+  expect([mine(w).coins, mine(w).decoBox.gnome]).toEqual([9999, 1]);
 });
 
 test('do places the piece facing the child; its card takes it back into the hand', () => {
   const { w, p } = village('bench');
   p.decoColor = 3;
   expect(act(w)).toContainEqual({ type: 'decoPlaced', slot: 0, deco: 1, kind: 'bench', x: -2, z: 20 });
-  expect(w.decorations).toEqual([{ id: 1, kind: 'bench', gx: -2, gz: 20, turn: 2, color: 3 }]);
-  expect(w.decoBox.bench).toBe(0);
+  expect(w.decorations).toEqual([{ id: 1, kind: 'bench', gx: -2, gz: 20, turn: 2, color: 3, by: 'a' }]);
+  expect(mine(w).decoBox.bench).toBe(0);
   expect(findTarget(w, 0)).toEqual({ kind: 'deco', id: 1, action: 'card' });
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'deco', deco: 1 });
   step(w, [{ type: 'paintDeco', slot: 0, deco: 1, color: 5 }]);
   expect(w.decorations[0]!.color).toBe(5);
   expect(step(w, [{ type: 'takeDeco', slot: 0, deco: 1 }])).toContainEqual({ type: 'decoTaken', slot: 0, kind: 'bench', x: -2, z: 20 });
-  expect([w.decorations.length, w.decoBox.bench, p.deco, p.decoColor]).toEqual([0, 1, 'bench', 5]);
+  expect([w.decorations.length, mine(w).decoBox.bench, p.deco, p.decoColor]).toEqual([0, 1, 'bench', 5]);
 });
 
 test('without a chosen piece do opens the box, and changing hands forgets the choice', () => {
@@ -152,7 +153,7 @@ test('hearts count different kinds, never go down, and bring presents', () => {
   const events = SHOP_DECOS.flatMap((kind, i) => {
     w.players[0]!.held = 'decoBox';
     w.decorations = [];
-    w.decoBox[kind] = 2;
+    mine(w).decoBox[kind] = 2;
     w.players[0]!.deco = kind;
     const wall = DECORATIONS[kind].layer === 'wall';
     Object.assign(w.players[0]!, wall ? { x: 100, z: 0, facing: Math.PI } : { ...LAWN, facing: 0 }, { hopTicks: 0 });
@@ -169,7 +170,7 @@ test('hearts count different kinds, never go down, and bring presents', () => {
     { type: 'gift', hat: 'rainbowHat' }, { type: 'giftPiece', kind: 'gnome' }, { type: 'gift', hat: 'butterflyHat' }, { type: 'giftPiece', kind: 'goldenCapybara' },
     { type: 'gift', hat: 'nightCap' }, { type: 'giftPiece', kind: 'moonLamp' }, { type: 'gift', hat: 'houseHat' },
   ]);
-  expect([w.decoBox.gnome, w.decoBox.goldenCapybara]).toEqual([1, 1]);
+  expect([mine(w).decoBox.gnome, mine(w).decoBox.goldenCapybara]).toEqual([1, 1]);
 });
 
 test('villagers use a bench near their path, and nobody walks through things to get there', () => {
@@ -205,19 +206,20 @@ test('animals like to be near a trough', () => {
 });
 
 test('saves: old villages have an empty box, and things that no longer fit go back into it', () => {
-  const file = (world: World) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+  const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
   const old = structuredClone(createWorld(1)) as any;
-  for (const key of ['decorations', 'decoBox', 'cosy']) delete old[key];
+  for (const key of ['decorations', 'cosy']) delete old[key];
+  delete old.chest.decoBox;
   for (const v of old.villagers) delete v.seat;
-  expect(readSave(file(old)).world).toMatchObject({ decorations: [], cosy: [], decoBox: { bench: 0 } });
+  expect(readSave(file(old)).world).toMatchObject({ decorations: [], cosy: [], chest: { decoBox: { bench: 0 } } });
   const { w } = village();
   put(w, 'bench', -2, 20);
   put(w, 'bush', Math.round(PLACES.decoCart.x), Math.round(PLACES.decoCart.z));
   w.fences.push({ gx: -5, gz: 20 }, { gx: Math.round(PLACES.decoCart.x), gz: Math.round(PLACES.decoCart.z) });
   const { world } = readSave(file(w));
   expect(world.decorations.map((d) => d.kind)).toEqual(['bench']);
-  expect(world.decoBox.bush).toBe(1);
-  expect([world.fences, world.fencePieces]).toEqual([[{ gx: -5, gz: 20 }], 1]);
+  expect(mine(world).decoBox.bush).toBe(1);
+  expect([world.fences, mine(world).fencePieces]).toEqual([[{ gx: -5, gz: 20 }], 1]);
   w.decorations[0]!.kind = 'castle' as DecoKind;
   expect(() => readSave(file(w))).toThrow();
 });
@@ -227,10 +229,11 @@ test('two wild decorators break nothing', { timeout: 60_000 }, () => {
     const w = createWorld(seed);
     const dice = createWorld(seed + 900);
     const roll = (n: number) => Math.floor(nextRandom(dice) * n);
-    w.coins = 3000;
     step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
+    for (const pack of allPacks(w)) pack.coins = 1000;
     const heading = [0, 0];
-    const worth = () => w.coins + SHOP_DECOS.reduce((sum, k) => sum + DECORATIONS[k].price * (w.decoBox[k] + w.decorations.filter((d) => d.kind === k).length), 0);
+    const all = (count: (pack: Pack) => number) => allPacks(w).reduce((sum, pack) => sum + count(pack), 0);
+    const worth = () => all((pack) => pack.coins) + SHOP_DECOS.reduce((sum, k) => sum + DECORATIONS[k].price * (all((pack) => pack.decoBox[k]) + w.decorations.filter((d) => d.kind === k).length), 0);
     for (let i = 0; i < 12_000; i++) {
       const commands: Command[] = [];
       for (const slot of [0, 1] as Slot[]) {
@@ -245,8 +248,8 @@ test('two wild decorators break nothing', { timeout: 60_000 }, () => {
       }
       step(w, commands);
       if (w.deeds.harvest === 0 && worth() !== 3000) throw new Error(`coins got lost at ${i}: ${worth()}`);
-      if (Object.values(w.decoBox).some((n) => n < 0)) throw new Error('less than nothing in the box');
-      if (i % 3000 === 0) expect(readSave({ format: 'village-game', version: 1, savedAt: i, picture: '', world: w }).world.decorations).toEqual(w.decorations);
+      if (allPacks(w).some((pack) => Object.values(pack.decoBox).some((n) => n < 0))) throw new Error('less than nothing in the box');
+      if (i % 3000 === 0) expect(readSave({ format: 'village-game', version: 2, savedAt: i, picture: '', world: w }).world.decorations).toEqual(w.decorations);
     }
     expect(w.decorations.length).toBeGreaterThan(0);
   }

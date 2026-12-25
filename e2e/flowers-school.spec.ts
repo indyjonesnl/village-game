@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { advance, change, collectErrors, joinWithNewCharacter, press, startVillage, world } from './helpers';
+import { advance, change, collectErrors, joinWithNewCharacter, mine, press, startVillage, world } from './helpers';
 
 const choose = async (page: Page, menu: string, id: string) => {
   const selected = () => page.locator(`${menu} .selected`).getAttribute('data-id');
@@ -12,11 +12,11 @@ test('buy a flower, plant and pick it, then earn a star at school', async ({ pag
   const errors = collectErrors(page);
   await startVillage(page);
   await joinWithNewCharacter(page, 0);
-  await change(page, (w) => {
+  await change(page, (w, _, mine) => {
     const [first] = w.villagers;
     w.villagers = (['florist', 'teacher'] as const).map((id, i) => ({ ...first!, id, x: 10 + i, z: 14, waitTicks: 1e6, seat: null }));
     w.ideas.push('sunflower', 'strawberry', 'flowerShop', 'sprinkler', 'bakery', 'school');
-    w.coins = 50;
+    mine.coins = 50;
     Object.assign(w.players[0]!, { x: 20.4, z: -6, facing: Math.PI, held: 'carrot' });
   });
   // Through the door, to the counter, and out over the mat.
@@ -26,7 +26,7 @@ test('buy a flower, plant and pick it, then earn a star at school', async ({ pag
   await press(page, 'e');
   await expect(page.locator('.flower-shop')).toBeVisible();
   await press(page, 'e');
-  await expect.poll(async () => (await world(page)).flowerSeeds.redFlower).toBe(1);
+  await expect.poll(async () => (await mine(page)).flowerSeeds.redFlower).toBe(1);
   await press(page, 'Space');
   await expect(page.locator('.flower-shop')).toHaveCount(0);
 
@@ -38,7 +38,7 @@ test('buy a flower, plant and pick it, then earn a star at school', async ({ pag
   await expect.poll(async () => (await world(page)).flowers[0]!.bloom).toBe(true);
   await change(page, (w) => void (w.players[0]!.held = 'carrot'));
   await press(page, 'e');
-  await expect.poll(async () => (await world(page)).picked.redFlower).toBe(1);
+  await expect.poll(async () => (await mine(page)).picked.redFlower).toBe(1);
 
   await change(page, (w) => Object.assign(w.players[0]!, { x: -19, z: -7.6, facing: Math.PI }));
   await press(page, 'e');

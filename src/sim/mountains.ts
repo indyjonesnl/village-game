@@ -4,7 +4,7 @@ import { CABLE_BASE, CARTS, CAVE_MOUTH, CAVE_OBSTACLES, HALLS, MOUNTAIN_GATE, OR
 import { addFind, type Found, pickFind } from './beach';
 import { type Area, freeIn } from './movement';
 import { nextRandom } from './rng';
-import type { World } from './types';
+import type { Pack, World } from './types';
 
 export const mountainOpen = (world: World): boolean => world.ideas.includes('mountainPath');
 export const hallOpen = (world: World, hall: number): boolean => !!HALLS[hall] && world.ideas.includes(HALLS[hall].idea);
@@ -51,9 +51,9 @@ export function openRocks(world: World): void {
 }
 
 /** One tap with the pickaxe. The last one gives a stone, and sometimes something for the museum. */
-export function tap(world: World, rock: number): { stone: boolean; found: Found | null } {
+export function tap(world: World, pack: Pack, rock: number): { stone: boolean; found: Found | null } {
   if (!world.rocks[rock] || --world.rocks[rock]! > 0) return { stone: false, found: null };
-  world.basket.stone.normal++;
+  pack.basket.stone.normal++;
   world.deeds.materials++;
   const lucky = nextRandom(world) < TREASURE.chance;
   if (!lucky && world.dull < TREASURE.patience) {
@@ -63,7 +63,7 @@ export function tap(world: World, rock: number): { stone: boolean; found: Found 
   world.dull = 0;
   const { hall } = ORES[rock]!;
   const kind = pickFind(world, [...GEM_IDS, ...FOSSIL_IDS].filter((id) => TREASURES[id].halls.includes(hall)), (id) => TREASURES[id].sellPrice);
-  return { stone: true, found: addFind(world, kind, nextRandom(world) < GOLDEN_FIND.rock) };
+  return { stone: true, found: addFind(world, pack, kind, nextRandom(world) < GOLDEN_FIND.rock) };
 }
 
 /** Whether the mine cart has somewhere to go. */

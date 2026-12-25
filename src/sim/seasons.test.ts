@@ -6,7 +6,7 @@ import { shopItems } from './economy';
 import { harvest, isWet, plant, ripeAt } from './farming';
 import { inSeason, seasonDay, seasonOf } from './seasons';
 import { type GameEvent, step } from './step';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 import { DAY, HOUR, MORNING } from './time';
 import type { CropId, World } from './types';
 import { createWorld } from './world';
@@ -23,7 +23,7 @@ const until = (w: World, clock: number): GameEvent[] => {
 
 const pick = (w: World, crop: CropId, wet = 0) => {
   w.tiles[0]!.crop = { id: crop, growth: ripeAt(crop), wetGrowth: ripeAt(crop) * wet };
-  return harvest(w, 0)!;
+  return harvest(w, mine(w), 0)!;
 };
 
 test('a village starts on the first day of spring, and each season lasts five mornings', () => {
@@ -61,10 +61,10 @@ test('a crop in its season gives one extra about half of the time, others never'
   for (let i = 0; i < 2000; i++) if (pick(w, 'strawberry').extra) extra++;
   expect(extra).toBeGreaterThan(900);
   expect(extra).toBeLessThan(1100);
-  expect(w.basket.strawberry.normal).toBe(2000 + extra);
+  expect(mine(w).basket.strawberry.normal).toBe(2000 + extra);
   expect(w.deeds.harvestStrawberry).toBe(2000);
   for (let i = 0; i < 200; i++) expect(pick(w, 'pumpkin').extra).toBe(false);
-  expect(w.basket.pumpkin.normal).toBe(200);
+  expect(mine(w).basket.pumpkin.normal).toBe(200);
 });
 
 test('golden crops come twice as often in their season', () => {
@@ -83,13 +83,13 @@ test('golden crops come twice as often in their season', () => {
 
 test('nothing withers when the season changes, and everything can be planted all year', () => {
   const w = createWorld(1);
-  w.seeds.tomato = 2;
+  mine(w).seeds.tomato = 2;
   w.calendar = WINTER - 1;
-  plant(w, 0, 'tomato');
+  plant(w, mine(w), 0, 'tomato');
   until(w, MORNING);
   expect(seasonOf(w)).toBe('winter');
   expect(w.tiles[0]!.crop!.growth).toBeGreaterThan(0);
-  expect(plant(w, 1, 'tomato')).toBe(true);
+  expect(plant(w, mine(w), 1, 'tomato')).toBe(true);
 });
 
 test('cabbage is sold from the first winter on, and stays', () => {
@@ -139,17 +139,18 @@ test('the season is saved; older villages start in spring and odd values do no h
   const w = createWorld(1);
   w.calendar = 13;
   w.rain = 20;
-  const file = (world: unknown) => ({ format: 'village-game', version: 1, savedAt: 1, picture: '', world });
+  const file = (world: unknown) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
   const back = readSave(file(w)).world;
   expect([back.calendar, back.rain]).toEqual([13, 20]);
   const old = JSON.parse(JSON.stringify(w));
   for (const key of ['calendar', 'rain']) delete old[key];
-  delete old.seeds.cabbage;
-  delete old.basket.cabbage;
+  delete old.packs.a?.seeds.cabbage;
+  delete old.chest.seeds.cabbage;
+  delete old.chest.basket.cabbage;
   const opened = readSave(file(old)).world;
-  expect([opened.calendar, opened.rain, opened.seeds.cabbage, opened.basket.cabbage]).toEqual([0, 0, 0, { normal: 0, golden: 0 }]);
+  expect([opened.calendar, opened.rain, opened.chest.seeds.cabbage, opened.chest.basket.cabbage]).toEqual([0, 0, 0, { normal: 0, golden: 0 }]);
   const odd = readSave(file({ ...old, calendar: -3.5, rain: 'wet' })).world;
-  expect([odd.calendar, odd.rain, odd.coins]).toEqual([0, 0, w.coins]);
+  expect([odd.calendar, odd.rain, odd.packs]).toEqual([0, 0, opened.packs]);
   expect(DAY / HOUR).toBe(24);
 });
 
@@ -168,5 +169,5 @@ test('after sleeping by day there is no sound of rain that has long stopped', ()
 test('a village never opens with endless rain', () => {
   const w = createWorld(1);
   w.rain = 1e12;
-  expect(readSave({ format: 'village-game', version: 1, savedAt: 1, picture: '', world: w }).world.rain).toBeLessThan(5000);
+  expect(readSave({ format: 'village-game', version: 2, savedAt: 1, picture: '', world: w }).world.rain).toBeLessThan(5000);
 });

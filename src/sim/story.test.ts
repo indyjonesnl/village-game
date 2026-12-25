@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { PLACES, tileCenter } from '../data/layout';
 import { type GameEvent, step } from './step';
-import { testAvatar } from './testing';
+import { mine, testAvatar } from './testing';
 import { DAY, HOUR, MORNING } from './time';
 import type { Slot, World } from './types';
 import { createWorld } from './world';
@@ -18,7 +18,7 @@ function goToBed(w: World, slot: Slot): GameEvent[] {
   return step(w, [{ type: 'do', slot }]);
 }
 function placeSprinkler(w: World): GameEvent[] {
-  w.sprinklers = 1;
+  mine(w).sprinklers = 1;
   w.players[0]!.held = 'sprinkler';
   Object.assign(w.players[0]!, tileCenter(w.tiles[5]!));
   return step(w, [{ type: 'do', slot: 0 }]);
