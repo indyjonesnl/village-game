@@ -10,7 +10,7 @@ const EVENTS: GameEvent[] = [
   { type: 'sold', slot: 0, coins: 5 }, { type: 'bought', slot: 0, item: 'sunflower' }, { type: 'soldBack', slot: 0, item: 'sunflower' },
   { type: 'ideaBought', slot: 0, id: 'bigCan' }, { type: 'sprinklerPlaced', slot: 0, tile: 0 }, { type: 'sprinklerPicked', slot: 0, tile: 0 },
   { type: 'partyTomorrow', season: 'spring' }, { type: 'party', season: 'spring' }, { type: 'eggFound', slot: 0, x: 0, z: 0, found: 1 }, { type: 'allEggs' }, { type: 'eggsLeft', slot: 0 },
-  { type: 'rocketsWait', slot: 0 }, { type: 'rocket', slot: 0, color: 0 }, { type: 'soupAdded', slot: 0, crop: 'carrot', kinds: 1, fresh: true }, { type: 'soupEaten', slot: 0 },
+  { type: 'rocketsWait', slot: 0 }, { type: 'rocket', slot: 0, color: 0 }, { type: 'soupAdded', slot: 0, crop: 'carrot', kinds: 1 }, { type: 'soupEaten', slot: 0 },
   { type: 'hung', slot: 0, kind: 0 }, { type: 'parcelOpened', slot: 0, present: 'bench', x: 0, z: 0 },
   { type: 'openMenu', slot: 0, menu: 'shop' }, { type: 'greeted', slot: 0, villager: 'child', hint: 'sell' },
   { type: 'waved', slot: 0 }, { type: 'hopped', slot: 0 }, { type: 'wentToBed', slot: 0 }, { type: 'morning' }, { type: 'rain' }, { type: 'newSeason', season: 'winter' },
@@ -41,11 +41,11 @@ const EVENTS: GameEvent[] = [
 
 /** Just enough of the browser's sound system to count what plays. */
 function fakeAudio() {
-  const started: { stop: () => void }[] = [];
+  const started: { stop: () => void; source: { loop: boolean } }[] = [];
   const param = () => ({ value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn(), setTargetAtTime: vi.fn() });
   const node = () => ({ connect: vi.fn((to: unknown) => to), disconnect: vi.fn(), gain: param(), frequency: param(), Q: param(), type: '' });
   const source = () => {
-    const self = { ...node(), buffer: null, onended: null as null | (() => void), stop: vi.fn(), start: () => started.push({ stop: () => self.onended?.() }) };
+    const self = { ...node(), buffer: null, loop: false, onended: null as null | (() => void), stop: vi.fn(), start: () => started.push({ stop: () => self.onended?.(), source: self }) };
     return self;
   };
   const context = {
@@ -88,6 +88,15 @@ test('at most 12 sounds at once, and room again when they end', () => {
   for (const sound of started) sound.stop();
   audio.play('hop');
   expect(started).toHaveLength(13);
+});
+
+test('a long rustle of rain does not stop halfway', () => {
+  const { context, started } = fakeAudio();
+  const audio = new AudioEngine({ music: 0, sound: 1 }, () => context);
+  audio.unlock();
+  audio.play('rain');
+  // One second of noise is kept, so it has to go round.
+  expect(started[0]!.source.loop).toBe(true);
 });
 
 test('while the browser still blocks sound nothing piles up', () => {

@@ -18,6 +18,7 @@ import { DECO_COLORS, COSY_KINDS, DECO_KINDS, MAX_DECORATIONS } from '../data/de
 import { FLOORS, ROOMS, WALLPAPERS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { fits } from '../sim/decorations';
+import { SHOWER_TICKS } from '../sim/weather';
 import { PRODUCT_IDS } from '../sim/economy';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { stash } from '../sim/goods';
@@ -117,6 +118,7 @@ function addNewThings(world: Dict) {
   world.rocks = ORES.map((_, i) => rocks[i] ?? 0);
   world.dull ??= 0;
   for (const key of ['calendar', 'rain']) if (!Number.isSafeInteger(world[key]) || (world[key] as number) < 0) world[key] = 0;
+  world.rain = Math.min(world.rain as number, SHOWER_TICKS);
   world.snowballs ??= newBalls();
   world.snowmen ??= newSnowmen();
   world.snowmanDay ??= 0;

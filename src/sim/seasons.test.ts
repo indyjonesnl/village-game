@@ -6,6 +6,7 @@ import { shopItems } from './economy';
 import { harvest, isWet, plant, ripeAt } from './farming';
 import { inSeason, seasonDay, seasonOf } from './seasons';
 import { type GameEvent, step } from './step';
+import { testAvatar } from './testing';
 import { DAY, HOUR, MORNING } from './time';
 import type { CropId, World } from './types';
 import { createWorld } from './world';
@@ -150,4 +151,22 @@ test('the season is saved; older villages start in spring and odd values do no h
   const odd = readSave(file({ ...old, calendar: -3.5, rain: 'wet' })).world;
   expect([odd.calendar, odd.rain, odd.coins]).toEqual([0, 0, w.coins]);
   expect(DAY / HOUR).toBe(24);
+});
+
+test('after sleeping by day there is no sound of rain that has long stopped', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const w = createWorld(seed);
+    step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+    w.calendar = 1;
+    w.clock = 3500;
+    w.players[0]!.inBed = true;
+    const rain = step(w, []).filter((e) => e.type === 'rain');
+    expect(w.rain > 0 ? rain.length <= 1 : rain.length === 0).toBe(true);
+  }
+});
+
+test('a village never opens with endless rain', () => {
+  const w = createWorld(1);
+  w.rain = 1e12;
+  expect(readSave({ format: 'village-game', version: 1, savedAt: 1, picture: '', world: w }).world.rain).toBeLessThan(5000);
 });

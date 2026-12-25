@@ -2,7 +2,6 @@ import { CROP_IDS } from '../data/crops';
 import { DECO_COLORS } from '../data/decorations';
 import { TEXT } from '../data/en';
 import { ORNAMENTS } from '../data/festivals';
-import { inBasket } from '../sim/bakery';
 import { festivalOf } from '../sim/seasons';
 import type { Command } from '../sim/step';
 import type { CropId, SeasonId, Slot, World } from '../sim/types';
@@ -14,7 +13,7 @@ import { backItem, type MenuItem } from './menu';
 /** What children can do on the crossing during a festival. Sits low on the screen, so the festival stays in view. */
 export class PartyScreen extends DecoScreen {
   private readonly season: SeasonId | null;
-  /** Crops stay in the menu when they run out, so nothing slides under the selection. */
+  /** Crops stay in the menu when they run out, so nothing slides under the selection. Golden ones are never offered. */
   private readonly offered = new Set<CropId>();
 
   constructor(world: () => World, send: (command: Command) => void, slot: Slot, backButton: () => string = () => '') {
@@ -29,15 +28,15 @@ export class PartyScreen extends DecoScreen {
 
   protected state() {
     const world = this.world();
-    return [CROP_IDS.map((id) => inBasket(world, id)), world.party.soup];
+    return [CROP_IDS.map((id) => world.basket[id].normal), world.party.soup];
   }
 
   private crops(): MenuItem[] {
     const world = this.world();
-    for (const id of CROP_IDS) if (inBasket(world, id) > 0) this.offered.add(id);
+    for (const id of CROP_IDS) if (world.basket[id].normal > 0) this.offered.add(id);
     return CROP_IDS.filter((id) => this.offered.has(id)).map((id) => {
       const inside = world.party.soup.includes(id);
-      return { id, icon: id, label: TEXT[id], enabled: !inside && inBasket(world, id) > 0, extra: inside ? picture(icon('tick'), 'icon gives') : el('span', 'cap', String(inBasket(world, id))) };
+      return { id, icon: id, label: TEXT[id], enabled: !inside && world.basket[id].normal > 0, extra: inside ? picture(icon('tick'), 'icon gives') : el('span', 'cap', String(world.basket[id].normal)) };
     });
   }
 

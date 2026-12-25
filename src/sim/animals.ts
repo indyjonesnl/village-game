@@ -1,5 +1,6 @@
 import { ANIMALS, LUCK, MAX_ANIMALS, MAX_GOODS } from '../data/animals';
 import { CROP_IDS } from '../data/crops';
+import { STAGE } from '../data/festivals';
 import { isWild } from '../data/wild';
 import { ISLAND_ENTRANCE, LAGOON_SIDE } from '../data/island';
 import { SLEDGE_STAND, SNOW_ENTRANCE } from '../data/snow';
@@ -14,6 +15,7 @@ import { ENTRANCE, free, move } from './house';
 import { playerAt } from './players';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
+import { festivalOf } from './seasons';
 import { isFlower, stash } from './goods';
 import { inLagoon } from './island';
 import { backToTheWild, newAnimal } from './wild';
@@ -36,6 +38,7 @@ export const animalById = (world: World, id: number): Animal | undefined => worl
 export const animalFree = (world: World, x: number, z: number): boolean =>
   free(world, x, z, RADIUS) &&
   !inLagoon(x, z) &&
+  !(festivalOf(world) && Math.hypot(x - STAGE.x, z - STAGE.z) < STAGE.r + RADIUS) &&
   !solidAt(world, x, z, RADIUS - 0.05) &&
   !world.fences.some((f) => Math.abs(f.gx - x) < FENCE_REACH && Math.abs(f.gz - z) < FENCE_REACH) &&
   !world.tiles.some((tile) => {

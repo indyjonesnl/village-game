@@ -89,6 +89,8 @@ export const OBSTACLES: Obstacle[] = [
   ...TREES.map((tree) => ({ kind: 'circle' as const, ...tree, r: 0.5 })),
 ];
 
+/** The spot before the Idea Tree, where the paths meet. */
+export const CROSSING = 1;
 /** The spot in front of the animal store. */
 export const STORE_SPOT = 11;
 /** And the one in front of the decoration cart. */

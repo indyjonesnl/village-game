@@ -35,7 +35,7 @@ import { finishLesson, schoolOpen } from './school';
 import { findTarget, type Target } from './targeting';
 import { festivalOf, seasonDay, seasonOf } from './seasons';
 import { weather } from './weather';
-import { advanceClock, stepsUntilMorning, STEPS_PER_SECOND } from './time';
+import { advanceClock, EVENING, MORNING, stepsUntilMorning, STEPS_PER_SECOND } from './time';
 import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, FruitId, GiftHat, Good, IdeaId, LessonId, PaidSeed, Player, ProductId, SeasonId, Slot, World } from './types';
 import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
 
@@ -143,7 +143,7 @@ export type GameEvent =
   | { type: 'allEggs' }
   | { type: 'eggsLeft' | 'rocketsWait' | 'soupEaten'; slot: Slot }
   | { type: 'rocket'; slot: Slot; color: number }
-  | { type: 'soupAdded'; slot: Slot; crop: CropId; kinds: number; fresh: boolean }
+  | { type: 'soupAdded'; slot: Slot; crop: CropId; kinds: number }
   | { type: 'hung'; slot: Slot; kind: number }
   | { type: 'parcelOpened'; slot: Slot; present: DecoKind; x: number; z: number }
   | { type: 'gift'; hat: GiftHat }
@@ -553,7 +553,7 @@ function run(world: World, command: Command): GameEvent[] {
     case 'soup': {
       const { crop } = command;
       const done = addToSoup(world, crop);
-      return done ? [{ type: 'soupAdded', slot, crop, kinds: done.kinds, fresh: done.fresh }, ...unwrap(world, done.thanks)] : [];
+      return done ? [{ type: 'soupAdded', slot, crop, kinds: done.kinds }, ...unwrap(world, done.thanks)] : [];
     }
     case 'eatSoup': {
       const done = eatSoup(world);
@@ -619,6 +619,12 @@ function tick(world: World): GameEvent[] {
 /** After these, eager pressing must not tell an animal to stay behind. */
 const EXCITING: GameEvent['type'][] = ['animalJoined', 'slid', 'opened', 'shaken', 'knocked', 'mined', 'found'];
 const BUSY = 2 * STEPS_PER_SECOND;
+/** Whoever walked this far from the bed may sleep again. */
+const AWAKE = 1;
+
+/** Until the morning, but a nap before joining in with a festival ends that evening. */
+const stepsAsleep = (world: World): number =>
+  festivalOf(world) && !world.party.thanked && world.clock >= MORNING && world.clock < EVENING ? EVENING - world.clock : stepsUntilMorning(world);
 
 /** Runs the commands in order, then one step of time, or a whole night when everyone is in bed. */
 export function step(world: World, commands: Command[]): GameEvent[] {
@@ -632,6 +638,7 @@ export function step(world: World, commands: Command[]): GameEvent[] {
     player.still = player.moving ? 0 : player.still + 1;
     if (player.hopTicks > 0) player.hopTicks--;
     if (player.busy > 0) player.busy--;
+    if (player.woke && Math.hypot(player.x - player.woke.x, player.z - player.woke.z) > AWAKE) player.woke = null;
     if (player.seat && !seatPlace(world, player.seat)) player.seat = null;
     events.push(...fish(world, player), ...ride(world, player));
     glide(world, player);
@@ -640,9 +647,10 @@ export function step(world: World, commands: Command[]): GameEvent[] {
     if (player.inBed && bed && !decoById(world, bed)) player.inBed = false;
   }
   const asleep = world.players.length > 0 && world.players.every((p) => p.inBed);
-  const steps = asleep ? stepsUntilMorning(world) : 1;
+  const steps = asleep ? stepsAsleep(world) : 1;
   for (let i = 0; i < steps; i++) {
-    const news = tick(world);
+    // Nobody hears the rain while asleep.
+    const news = tick(world).filter((e) => !asleep || e.type !== 'rain');
     events.push(...news);
     if (!runFestival(world)) continue;
     events.push({ type: 'party', season: festivalOf(world)! });
@@ -655,7 +663,10 @@ export function step(world: World, commands: Command[]): GameEvent[] {
   for (const found of collectCrystals(world)) events.push({ type: 'found', ...found });
   for (const found of collectCorals(world)) events.push({ type: 'found', ...found });
   for (const forage of collectForage(world)) events.push({ type: 'foraged', ...forage });
-  if (asleep) for (const player of world.players) player.inBed = false;
+  if (asleep) {
+    if (world.rain > 0) events.push({ type: 'rain' });
+    for (const player of world.players) Object.assign(player, { inBed: false, woke: { x: player.x, z: player.z } });
+  }
   for (const event of events) if (EXCITING.includes(event.type) && 'slot' in event) Object.assign(playerAt(world, event.slot) ?? {}, { busy: BUSY });
   return events;
 }

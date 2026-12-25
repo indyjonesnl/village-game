@@ -204,6 +204,16 @@ export class Hud {
     if (this.cards.at(-1)?.querySelector('.label')?.textContent !== TEXT[text]) this.showCard(icons, text, number);
   }
 
+  /** After a night the news about yesterday's party is old. */
+  forgetParties(): void {
+    const old = new Set<string>([TEXT.partyTomorrow, TEXT.springParty, TEXT.summerParty, TEXT.autumnParty, TEXT.winterParty]);
+    for (const card of [...this.cards]) {
+      if (!old.has(card.querySelector('.label')!.textContent!)) continue;
+      card.remove();
+      this.cards.splice(this.cards.indexOf(card), 1);
+    }
+  }
+
   private runCards(seconds: number): void {
     const card = this.cards[0];
     if (!card) return;

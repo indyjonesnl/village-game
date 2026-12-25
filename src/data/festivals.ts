@@ -26,7 +26,6 @@ export const ALL_EGGS_COINS = 60;
 export const EGG_HINT_HOUR = 12;
 
 /** Rockets wait for the evening, unless everybody who plays is this near. */
-export const ROCKET_HOUR = 18;
 export const TOGETHER = 7;
 
 /** For every new kind in the soup. */

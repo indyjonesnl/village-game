@@ -144,7 +144,7 @@ export function findTarget(world: World, slot: Slot): Target {
   world.rocks.forEach((taps, index) => taps > 0 && consider({ kind: 'rock', index }, ORES[index]!, 0, 0.5));
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
-  for (const kind of ['decoCart', 'bed', 'wardrobe', 'homeDoor'] as const) consider({ kind }, PLACES[kind]);
+  for (const kind of ['decoCart', 'bed', 'wardrobe', 'homeDoor'] as const) if (kind !== 'bed' || !player.woke) consider({ kind }, PLACES[kind]);
   consider({ kind: 'doormat' }, DOORMAT);
   ROOMS.forEach((room, i) => roomOpen(world, i) && consider({ kind: 'catalog', room: i }, room.catalog));
   // The net is for insects first; whatever else is near can wait.
@@ -192,7 +192,7 @@ export function findTarget(world: World, slot: Slot): Target {
   for (const d of world.decorations) {
     const { seats, use } = DECORATIONS[d.kind];
     const action = use ? (use === 'sleep' ? 'sleep' : 'use') : seats && freeSeat(world, d, player) ? 'sit' : null;
-    if (action) consider({ kind: 'deco', id: d.id, action }, { x: d.gx, z: d.gz }, 0.3, 0.3);
+    if (action && !(action === 'sleep' && player.woke)) consider({ kind: 'deco', id: d.id, action }, { x: d.gx, z: d.gz }, 0.3, 0.3);
   }
   if (!best && follower) return { kind: 'animal', id: follower.id, action: 'stay' };
   // The box opens only where there is nothing else to do.

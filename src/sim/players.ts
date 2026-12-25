@@ -31,7 +31,7 @@ export function saveAvatar(world: World, avatar: Avatar): boolean {
 export function join(world: World, slot: Slot, avatar: Avatar): void {
   if (playerAt(world, slot) || world.players.some((p) => p.avatarId === avatar.id) || !saveAvatar(world, avatar)) return;
   const spawn = slot === 0 ? PLACES.spawn0 : PLACES.spawn1;
-  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, line: null, sledge: null, glide: { x: 0, z: 0 }, moving: false, still: 0, busy: 0 });
+  world.players.push({ slot, avatarId: avatar.id, ...spawn, facing: 0, hopTicks: 0, held: 'carrot', inBed: false, bedAt: null, fenceCell: '', deco: null, decoColor: 0, seat: null, pushTicks: 0, tune: 0, line: null, sledge: null, glide: { x: 0, z: 0 }, moving: false, still: 0, busy: 0, woke: null });
 }
 
 const PUSH_TICKS = 8;

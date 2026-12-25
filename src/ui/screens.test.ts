@@ -104,6 +104,22 @@ test('the season and its days are shown below the clock', () => {
   expect(seen()).toEqual([TEXT.autumn, 5, 3, 1]);
 });
 
+test('news about a festival does not come after the festival', () => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  const hud = new Hud(0, () => null, () => 'E');
+  hud.showCard(['present'], 'newPiece');
+  hud.showCard(['flag'], 'partyTomorrow');
+  hud.showCard(['flag'], 'springParty');
+  hud.forgetParties();
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    hud.update(world, 0.5, null, false);
+    for (const card of hud.el.querySelectorAll('.card .label')) seen.add(card.textContent!);
+  }
+  expect([...seen]).toEqual([TEXT.newPiece]);
+});
+
 test('the last dot of a season is a little flag', () => {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
@@ -134,7 +150,7 @@ test('fireworks: a colour sends up a rocket, and the menu stays for the next one
 });
 
 test('soup: a kind goes in once, so pressing on never empties the basket', () => {
-  const { world, sent, screen, ids } = partyMenu(14, (w) => { w.basket.carrot.normal = 3; w.basket.wheat.golden = 1; });
+  const { world, sent, screen, ids } = partyMenu(14, (w) => { w.basket.carrot.normal = 3; w.basket.wheat.normal = 1; w.basket.pumpkin.golden = 1; });
   expect(ids()).toEqual(['carrot', 'wheat', 'eat', 'back']);
   screen.handle(input({ press: 'do' }));
   step(world, sent.splice(0));
@@ -143,7 +159,7 @@ test('soup: a kind goes in once, so pressing on never empties the basket', () =>
   screen.handle(input({ press: 'do' }));
   expect(sent).toEqual([]);
   expect(world.basket.carrot.normal).toBe(2);
-  world.basket.wheat.golden = 0;
+  world.basket.wheat.normal = 0;
   screen.refresh();
   expect(ids()).toEqual(['carrot', 'wheat', 'eat', 'back']);
   screen.handle(input({ dx: 1 }));

@@ -426,6 +426,7 @@ export class App {
       if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled' || event.type === 'rode' || event.type === 'sledging' || event.type === 'slid') this.halves.get(event.slot)?.hud.fade();
       if (event.type === 'harvested' && event.extra) this.halves.get(event.slot)?.hud.showCatch(event.crop, event.golden, '2');
       if (event.type === 'newSeason') this.halves.forEach((half) => half.hud.showCard([event.season, ...SEASONS[event.season].crops], 'growsWell', TEXT[event.season]));
+      if (event.type === 'morning') this.halves.forEach((half) => half.hud.forgetParties());
       if (event.type === 'partyTomorrow') this.halves.forEach((half) => half.hud.showCard(['flag', PARTY_ICONS[event.season]], 'partyTomorrow'));
       if (event.type === 'party') this.halves.forEach((half) => half.hud.showCard(['flag', PARTY_ICONS[event.season]], `${event.season}Party`));
       if (event.type === 'eggFound') this.halves.get(event.slot)?.hud.showCatch('paintedEgg', false, `${event.found}/${EGGS}`);

@@ -109,6 +109,7 @@ export class AudioEngine {
     if (note.wave === 'noise') {
       const source = context.createBufferSource();
       source.buffer = this.noise ??= this.makeNoise(context);
+      source.loop = true;
       const filter = context.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.setValueAtTime(note.from, from);

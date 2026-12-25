@@ -1,4 +1,4 @@
-import { BAKERY_SPOT, CART_SPOT, CLASS_SPOT, FLOWER_SPOT, MUSEUM_SPOT, PLACES, SCHOOL_SPOT, SPOTS, STORE_SPOT, TILE, tileCenter, WORKSHOP_SPOT } from '../data/layout';
+import { BAKERY_SPOT, CART_SPOT, CLASS_SPOT, CROSSING, FLOWER_SPOT, MUSEUM_SPOT, PLACES, type Point, SCHOOL_SPOT, SPOTS, STORE_SPOT, TILE, tileCenter, WORKSHOP_SPOT } from '../data/layout';
 import { DECORATIONS } from '../data/decorations';
 import { GATHERING, STAGE } from '../data/festivals';
 import { freeSeat, seatPlace } from './decorations';
@@ -195,7 +195,29 @@ function visit(world: World, v: Villager): void {
   v.z += ((next.z - v.z) / distance) * STROLL;
 }
 
-const CROSSING = 1;
+const AROUND = STAGE.r + 0.7;
+
+/** Whether a villager can walk straight there without touching a building, or what stands on the crossing today. */
+function straight(from: Point, to: Point, stage: boolean): boolean {
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.25);
+  for (let i = 1; i <= steps; i++) {
+    const [x, z] = [from.x + ((to.x - from.x) * i) / steps, from.z + ((to.z - from.z) * i) / steps];
+    if (!isFree(x, z, 0.3) || (stage && Math.hypot(x - STAGE.x, z - STAGE.z) < STAGE.r + 0.3)) return false;
+  }
+  return true;
+}
+
+/** Along the path to the crossing, and then around what stands there. */
+function towardsPlace(v: Villager, place: Point): Point {
+  if (straight(v, place, true)) return place;
+  if (Math.hypot(v.x - STAGE.x, v.z - STAGE.z) > AROUND + STROLL) return STAGE;
+  const angle = Math.atan2(v.x - STAGE.x, v.z - STAGE.z);
+  const turn = Math.atan2(place.x - STAGE.x, place.z - STAGE.z) - angle;
+  const shortest = Math.atan2(Math.sin(turn), Math.cos(turn));
+  if (Math.abs(shortest) < 0.1) return place;
+  const next = angle + Math.sign(shortest) * 0.1;
+  return { x: STAGE.x + Math.sin(next) * AROUND, z: STAGE.z + Math.cos(next) * AROUND };
+}
 
 /** On the day of a festival everybody goes to the crossing and stays there. */
 function attend(world: World, v: Villager, index: number): void {
@@ -207,14 +229,17 @@ function attend(world: World, v: Villager, index: number): void {
     const { x, z } = child ?? STAGE;
     v.facing = Math.atan2(x - v.x, z - v.z);
     // From here everybody strolls off in their own direction tomorrow.
-    v.spot = SPOTS[CROSSING]!.next[index % SPOTS[CROSSING]!.next.length]!;
+    if (v.spot === CROSSING) {
+      const ways = SPOTS[CROSSING]!.next.filter((n) => straight(v, SPOTS[n]!, false));
+      v.spot = ways[index % ways.length] ?? CROSSING;
+    }
     return;
   }
-  const goal = v.spot === CROSSING ? place : SPOTS[v.spot]!;
+  const goal = v.spot === CROSSING ? towardsPlace(v, place) : SPOTS[v.spot]!;
   const distance = Math.hypot(goal.x - v.x, goal.z - v.z);
   if (distance <= STROLL) {
     Object.assign(v, { x: goal.x, z: goal.z });
-    if (goal !== place) v.spot = nextTowards(v.spot, CROSSING);
+    if (v.spot !== CROSSING) v.spot = nextTowards(v.spot, CROSSING);
     return;
   }
   v.facing = Math.atan2(goal.x - v.x, goal.z - v.z);

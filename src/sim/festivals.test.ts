@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
 import { DECORATIONS, SHOP_DECOS } from '../data/decorations';
 import { EGGS, FESTIVALS, GATHERING, ORNAMENT_PLACES, PARCELS, STAGE } from '../data/festivals';
-import { OBSTACLES, pathDistance, PLACES } from '../data/layout';
+import { OBSTACLES, pathDistance, PLACES, SPOTS } from '../data/layout';
 import { SEASON_DAYS, SEASON_IDS } from '../data/seasons';
 import { readSave } from '../save/format';
+import { animalFree } from './animals';
 import { festivalOf } from './seasons';
 import { type Command, type GameEvent, step } from './step';
 import { findTarget } from './targeting';
@@ -94,6 +95,87 @@ test('after a night in bed everybody is already there', () => {
   for (const v of w.villagers) expect(GATHERING.some((at) => at.x === v.x && at.z === v.z)).toBe(true);
 });
 
+test('villagers walk to the crossing and home again without going through a shop or the pot', () => {
+  const through = (o: (typeof OBSTACLES)[number], x: number, z: number) =>
+    o.kind === 'circle' ? Math.hypot(x - o.x, z - o.z) < o.r : Math.abs(x - o.x) < o.w / 2 && Math.abs(z - o.z) < o.d / 2;
+  for (const start of [0, 2, 3, 7, 11]) {
+    const { w } = party('autumn');
+    w.players = [];
+    const all = ['shopkeeper', 'gardener', 'child', 'newcomer', 'baker', 'curator', 'florist', 'teacher', 'smith'] as const;
+    w.villagers = all.map((id) => ({ ...w.villagers[0]!, id, x: SPOTS[start]!.x, z: SPOTS[start]!.z, spot: start, waitTicks: 0 }));
+    const bad = new Set<string>();
+    const look = (ticks: number) => {
+      for (let i = 0; i < ticks; i++) {
+        step(w, []);
+        for (const v of w.villagers) {
+          for (const o of OBSTACLES) if (through(o, v.x, v.z)) bad.add(v.id + ' in ' + JSON.stringify(o));
+          if (festivalOf(w) && Math.hypot(v.x - STAGE.x, v.z - STAGE.z) < STAGE.r) bad.add(v.id + ' in the pot');
+        }
+      }
+    };
+    look(60 * 20);
+    for (const v of w.villagers) expect(GATHERING.some((at) => at.x === v.x && at.z === v.z), v.id).toBe(true);
+    w.clock = MORNING - 1;
+    look(25 * 20);
+    expect([...bad], 'from ' + start).toEqual([]);
+  }
+});
+
+test('animals do not stroll into what stands on the crossing', () => {
+  const { w } = party('winter');
+  expect(animalFree(w, STAGE.x, STAGE.z)).toBe(false);
+  w.calendar++;
+  expect(animalFree(w, STAGE.x, STAGE.z)).toBe(true);
+});
+
+test('pressing on after waking up never sleeps through a festival', () => {
+  const w = createWorld(1);
+  step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  w.calendar = LAST - 1;
+  w.clock = 21 * HOUR;
+  const p = w.players[0]!;
+  Object.assign(p, { x: PLACES.bed.x, z: PLACES.bed.z + 1.5, facing: Math.PI });
+  for (let i = 0; i < 60; i++) step(w, [{ type: 'do', slot: 0 }]);
+  expect(w.calendar).toBe(LAST);
+  expect(p.inBed).toBe(false);
+  // After a little walk the bed works again.
+  Object.assign(p, { x: p.x, z: p.z + 3 });
+  step(w, []);
+  Object.assign(p, { x: PLACES.bed.x, z: PLACES.bed.z + 1.5, facing: Math.PI });
+  expect(findTarget(w, 0)).toEqual({ kind: 'bed' });
+});
+
+test('a nap before joining in ends at the evening of the festival; afterwards it is an ordinary night', () => {
+  const { w, act } = party('summer');
+  w.clock = 9 * HOUR;
+  w.players[0]!.inBed = true;
+  act();
+  expect(w.clock).toBe(18 * HOUR);
+  expect(festivalOf(w)).toBe('summer');
+  expect(w.players[0]!.inBed).toBe(false);
+  w.players[0]!.inBed = true;
+  act();
+  expect(w.clock).toBe(MORNING);
+  const joined = party('summer');
+  joined.w.party.lit = true;
+  joined.act({ type: 'rocket', slot: 0, color: 0 });
+  joined.w.players[0]!.inBed = true;
+  joined.act();
+  expect(joined.w.clock).toBe(MORNING);
+});
+
+test('spring: no egg lies hidden right behind a building', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const w = createWorld(seed);
+    w.calendar = LAST - 1;
+    w.clock = MORNING - 1;
+    step(w, []);
+    expect(w.party.eggs).toHaveLength(EGGS);
+    for (const egg of w.party.eggs)
+      for (const o of OBSTACLES) if (o.kind === 'box') expect(Math.abs(egg.x - o.x) < o.w / 2 + 0.4 && egg.z < o.z && o.z - o.d / 2 - egg.z < 2).toBe(false);
+  }
+});
+
 test('spring: twelve eggs lie where children can reach them, and the count is shared', () => {
   const { w, act } = party('spring', 2);
   expect(w.party.eggs).toHaveLength(EGGS);
@@ -145,19 +227,23 @@ test('summer: rockets go up from the evening on, or as soon as everybody playing
   expect(late.act({ type: 'do', slot: 0 })).toContainEqual({ type: 'openMenu', slot: 0, menu: 'party' });
 });
 
-test('autumn: every new kind makes the soup better, golden crops go last, and a bowl is enough to join in', () => {
+test('autumn: every new kind makes the soup better, golden crops are kept, and a bowl is enough to join in', () => {
   const { w, act } = party('autumn');
-  w.basket.carrot = { normal: 1, golden: 1 };
+  w.basket.carrot = { normal: 2, golden: 1 };
   const { coins } = w;
   const first = act({ type: 'soup', slot: 0, crop: 'carrot' });
-  expect(first).toContainEqual({ type: 'soupAdded', slot: 0, crop: 'carrot', kinds: 1, fresh: true });
+  expect(first).toContainEqual({ type: 'soupAdded', slot: 0, crop: 'carrot', kinds: 1 });
   expect(first).toContainEqual({ type: 'gift', hat: FESTIVALS.autumn.hat });
-  expect(w.basket.carrot).toEqual({ normal: 0, golden: 1 });
+  expect(w.basket.carrot).toEqual({ normal: 1, golden: 1 });
   const better = w.coins;
   expect(better).toBeGreaterThan(coins);
-  expect(act({ type: 'soup', slot: 0, crop: 'carrot' })).toContainEqual({ type: 'soupAdded', slot: 0, crop: 'carrot', kinds: 1, fresh: false });
-  expect(w.coins).toBe(better);
+  // The other child chose the same crop at the same moment: nothing is lost.
   expect(act({ type: 'soup', slot: 0, crop: 'carrot' })).toEqual([]);
+  expect(w.coins).toBe(better);
+  expect(w.basket.carrot).toEqual({ normal: 1, golden: 1 });
+  w.basket.pumpkin.golden = 1;
+  expect(act({ type: 'soup', slot: 0, crop: 'pumpkin' })).toEqual([]);
+  expect(w.basket.pumpkin.golden).toBe(1);
   expect(w.party.soup).toEqual(['carrot']);
 
   const poor = party('autumn');

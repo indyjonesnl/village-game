@@ -151,6 +151,8 @@ export interface Player {
   still: number;
   /** Steps in which another press does not send an animal away: small hands press more than once. */
   busy: number;
+  /** Where this player woke up. The bed waits until they have walked away from there, so pressing on does not skip a day. */
+  woke: { x: number; z: number } | null;
 }
 
 export interface Villager {

@@ -43,6 +43,18 @@ test('a rocket rises first and then opens into a flower of its colour', () => {
   expect(effects.count).toBe(0);
 });
 
+test('two eager children: every rocket still becomes a whole flower', () => {
+  const { effects, fire } = setup();
+  let most = 0;
+  for (let i = 0; i < 80; i++) {
+    if (i % 3 === 0) fire({ type: 'rocket', slot: 0, color: i % 6 });
+    effects.update(0.05);
+    most = Math.max(most, effects.count);
+  }
+  expect(most).toBeGreaterThan(700);
+  expect(most).toBeLessThan(1200);
+});
+
 test('everything fades away, and a storm of events stays within its limit', () => {
   const { effects, fire } = setup();
   for (let i = 0; i < 100; i++) {
@@ -50,7 +62,7 @@ test('everything fades away, and a storm of events stays within its limit', () =
     fire({ type: 'sold', slot: 0, coins: 500 });
     fire({ type: 'rocket', slot: 0, color: 1 });
   }
-  expect(effects.count).toBeLessThanOrEqual(600);
+  expect(effects.count).toBeLessThanOrEqual(1200);
   for (let t = 0; t < 12; t += 0.05) effects.update(0.05);
   expect(effects.count).toBe(0);
 });

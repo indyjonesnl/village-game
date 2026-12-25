@@ -8,7 +8,7 @@ import type { Slot, World } from '../sim/types';
 
 /** Where everybody looks when somebody new moves in. */
 export const NEW_HOMES = { newcomer: PLACES.emptyHouse, baker: PLACES.bakery, curator: PLACES.museum, florist: PLACES.flowerShop, teacher: PLACES.school, smith: PLACES.workshop };
-const LIMIT = 600;
+const LIMIT = 1200;
 /** A rocket climbs this long, to a point that both halves of the screen can see. */
 const CLIMB = 0.95;
 const MAX_ROCKETS = 6;
@@ -134,7 +134,7 @@ export class Effects {
         break;
       }
       case 'rocket':
-        if (this.rockets.length < MAX_ROCKETS) this.rockets.push({ x: STAGE.x + (Math.random() - 0.5) * 6, y: 2.7 + Math.random() * 0.8, z: STAGE.z - 1 - Math.random() * 1.5, age: 0, color: DECO_COLORS[event.color]! });
+        if (this.rockets.length < MAX_ROCKETS) this.rockets.push({ x: STAGE.x + (Math.random() - 0.5) * 6, y: 2 + Math.random() * 0.7, z: STAGE.z - 1 - Math.random() * 1.5, age: 0, color: DECO_COLORS[event.color]! });
         break;
       case 'eggFound':
         this.burst(event.x, 0.4, event.z, { count: 18, colors: ['#ff8fd0', '#ffc93c', '#5db7f0', '#ffffff'], speed: 1.4, up: 3, size: 0.07, life: 0.9, gravity: 5 });
