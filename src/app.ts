@@ -123,6 +123,8 @@ export class App {
   onSound: (name: SoundName) => void = () => {};
   /** Called when any button goes down; browsers only allow sound after that. */
   onAnyPress: () => void = () => {};
+  /** Called on every picture in which someone presses, holds or steers. */
+  onPlaying: () => void = () => {};
   private readonly halves = new Map<Slot, Half>();
   /** Title, pause or parents: something for the whole screen. */
   private whole: { screen: Screen; steps: StickSteps } | null = null;
@@ -354,6 +356,7 @@ export class App {
     const input = this.options.input.poll();
     const presser = input.devices.find((d) => d.pressed.size > 0);
     if (presser) this.onAnyPress();
+    if (input.devices.some((d) => d.x || d.z || d.pressed.size > 0 || d.held.size > 0)) this.onPlaying();
     // Decided before menus react, so closing a menu does not also make the character hop.
     const walking = { slots: input.slots, free: SLOTS.map((slot) => this.game.acceptsInput(slot)) };
     this.connect(input);

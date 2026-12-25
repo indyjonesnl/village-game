@@ -24,6 +24,27 @@ async function push(page: Page, button: number) {
 }
 const [A, B, RIGHT] = [0, 1, 15];
 
+test('a controller press keeps the screen on', async ({ page }) => {
+  await plugIn(page);
+  // The test browser has no screen to keep on, so it gets a pretend lock.
+  await page.addInitScript(() => {
+    const locks: { released: boolean }[] = [];
+    Object.assign(window, { locks });
+    const request = async () => {
+      const lock = { released: false, addEventListener() {}, async release() { lock.released = true; } };
+      locks.push(lock);
+      return lock;
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  const held = () => page.evaluate(() => (window as any).locks.filter((l: { released: boolean }) => !l.released).length);
+  await page.goto('?test');
+  await expect(page.locator('.title')).toBeVisible();
+  expect(await held()).toBe(0);
+  await push(page, RIGHT);
+  await expect.poll(held).toBe(1);
+});
+
 test('a whole visit with a controller only, found back after reloading', async ({ page }) => {
   const errors = collectErrors(page);
   await plugIn(page);

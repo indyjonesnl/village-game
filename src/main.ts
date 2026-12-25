@@ -1,6 +1,7 @@
 import './ui/style.css';
 import { App } from './app';
 import { AudioEngine } from './audio/engine';
+import { StayAwake } from './awake';
 import { soundFor } from './audio/sounds';
 import { TEXT } from './data/en';
 import { InputManager } from './input/manager';
@@ -44,7 +45,11 @@ async function start() {
   const audio = new AudioEngine(settings);
   const quality = new QualityControl();
 
+  // Missing in older browsers and on plain http addresses.
+  const awake = new StayAwake(navigator.wakeLock as WakeLock | undefined);
+
   app.onAnyPress = () => audio.unlock();
+  app.onPlaying = () => awake.played(performance.now());
   window.addEventListener('pointerdown', () => audio.unlock());
   app.onSound = (name) => audio.play(name);
   app.onEvents = (events) => {
@@ -73,6 +78,7 @@ async function start() {
   let last = 0;
   const frame = (now: number) => {
     requestAnimationFrame(frame);
+    awake.update(now, !document.hidden);
     // The graphics card can be taken away for a moment; wait until it is back.
     if (scene.contextLost) return;
     if (last && quality.record(now - last)) scene.setQuality(quality.level);
