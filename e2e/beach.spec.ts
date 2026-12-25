@@ -22,12 +22,18 @@ test('go to the beach, catch a fish, give it to the museum, and find it all agai
 
   await change(page, (w) => Object.assign(w.players[0]!, { x: 20.4, z: 2.8, facing: Math.PI, held: 'carrot' }));
   await press(page, 'e');
+  await expect.poll(async () => (await world(page)).players[0]!.x).toBeGreaterThan(140);
+  await change(page, (w) => Object.assign(w.players[0]!, { x: 169.5, z: -0.5, facing: Math.PI }));
+  await press(page, 'e');
   await expect(page.locator('.museum')).toBeVisible();
   await expect(page.locator('.museum .item .icon.dark')).toHaveCount(17);
   await press(page, 'e');
   await expect.poll(async () => (await world(page)).given).toEqual(['mackerel']);
   await press(page, 'Space');
   await expect(page.locator('.museum')).toHaveCount(0);
+  await change(page, (w) => Object.assign(w.players[0]!, { x: 169.5, z: 1.75, facing: 0 }));
+  await press(page, 'e');
+  await expect.poll(async () => (await world(page)).players[0]!.x).toBeLessThan(30);
 
   await press(page, 'Escape');
   await expect(page.locator('.pause')).toBeVisible();

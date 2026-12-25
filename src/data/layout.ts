@@ -101,9 +101,8 @@ export const BAKERY_SPOT = 13;
 export const MUSEUM_SPOT = 14;
 /** And the one in front of the flower shop. */
 export const FLOWER_SPOT = 15;
-/** And the one in front of the school, with the child's place beside it. */
+/** And the one in front of the school. */
 export const SCHOOL_SPOT = 16;
-export const CLASS_SPOT = 17;
 /** And the one in front of the workshop. */
 export const WORKSHOP_SPOT = 18;
 /** Where villagers stroll. Neighbours are joined by straight, clear paths. */
@@ -124,7 +123,7 @@ export const SPOTS: (Point & { next: number[] })[] = [
   { x: -19, z: 11.4, next: [9] },
   { x: 20.4, z: 3, next: [3] },
   { x: 20.4, z: -5.4, next: [4] },
-  { x: -19, z: -6.9, next: [8, CLASS_SPOT] },
+  { x: -19, z: -6.9, next: [8, 17] },
   { x: -21.4, z: -6.9, next: [SCHOOL_SPOT] },
   { x: 20.4, z: 12.9, next: [6] },
 ];

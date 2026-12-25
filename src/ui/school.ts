@@ -10,7 +10,7 @@ import { icon, type IconName } from './icons';
 import { countingGame, type Lesson, nextGame, PairsGame, type Play, TuneGame } from './lessons';
 import { backItem, MenuGrid, type MenuInput, type Screen } from './menu';
 
-const GAMES: Record<LessonId, { icon: IconName; text: TextKey }> = {
+export const GAMES: Record<LessonId, { icon: IconName; text: TextKey }> = {
   counting: { icon: 'counting', text: 'countingGame' },
   pairs: { icon: 'pairs', text: 'pairsGame' },
   next: { icon: 'nextGame', text: 'nextGame' },
@@ -35,11 +35,14 @@ export class SchoolScreen implements Screen {
     private readonly backButton: () => string = () => '',
     private readonly play: Play = () => {},
     private readonly dice: { rng: number } = { rng: Math.floor(Math.random() * 2 ** 32) },
+    /** A corner of the classroom has one game; the desk shows them all. */
+    private readonly only: LessonId | null = null,
   ) {
     this.el = el('div', 'panel school', el('div', 'heading', picture(icon('school')), this.stars), this.body);
     this.grid.setItems([...LESSONS.map((id) => ({ id, icon: GAMES[id].icon, label: TEXT[GAMES[id].text], enabled: true })), backItem(this.backButton())]);
     this.grid.onClick = (id) => this.choose(id);
-    this.showList();
+    if (only) this.start(only);
+    else this.showList();
   }
 
   private showList(): void {
@@ -66,6 +69,7 @@ export class SchoolScreen implements Screen {
       tune: () => new TuneGame(Array.from({ length: TUNES }, () => tuneLesson(dice, level)), play, back),
     }[id]();
     game.grid.onClick = (item) => this.choose(item);
+    this.showStars();
     this.lesson = { id, game };
     this.body.replaceChildren(game.el);
   }
@@ -79,7 +83,8 @@ export class SchoolScreen implements Screen {
   /** Back to the list. A game with every answer given counts, also when the child does not wait for the end. */
   private endLesson(): void {
     this.dispose();
-    this.showList();
+    if (this.only) this.leaving = true;
+    else this.showList();
   }
 
   dispose(): void {
@@ -104,7 +109,7 @@ export class SchoolScreen implements Screen {
     if (input.pressed.has('hop')) {
       if (!this.lesson) return 'close';
       this.endLesson();
-      return 'stay';
+      return this.leaving ? 'close' : 'stay';
     }
     const grid = this.lesson?.game.grid ?? this.grid;
     grid.move(input.dx, input.dz);

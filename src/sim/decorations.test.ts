@@ -90,7 +90,7 @@ test('with the box in hand a child can still harvest, greet and pet', () => {
   p.deco = 'bush';
   expect(findTarget(w, 0), 'nothing can be placed here').toEqual({ kind: 'tile', index: 0, action: 'harvest' });
   Object.assign(p, LAWN, { facing: 0, deco: null });
-  w.villagers = [{ id: 'child', x: LAWN.x, z: LAWN.z + 1, facing: 0, spot: 5, waitTicks: 99, seat: null, chat: 0, guest: 0 }];
+  w.villagers = [{ id: 'child', x: LAWN.x, z: LAWN.z + 1, facing: 0, spot: 5, waitTicks: 99, seat: null, chat: 0, guest: 0, visit: null }];
   expect(findTarget(w, 0)).toEqual({ kind: 'villager', id: 'child' });
   p.deco = 'bush';
   expect(findTarget(w, 0), 'a chosen piece goes first').toMatchObject({ kind: 'placeDeco' });

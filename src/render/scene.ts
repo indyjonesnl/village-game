@@ -26,6 +26,7 @@ import { IslandView } from './island';
 import { SnowView } from './snow';
 import { FishingView } from './fishing';
 import { HouseView } from './house';
+import { MuseumView, SchoolView } from './interiors';
 import { People } from './people';
 import { seasonOf } from '../sim/seasons';
 import { WeatherView } from './weather';
@@ -43,7 +44,7 @@ const DUSK = new THREE.Color('#3d3350');
 const GLANCE_SECONDS = 5;
 const SUN = new THREE.Vector3(-14, 26, 16);
 const SUNNY = { village: new THREE.Vector3(), beach: new THREE.Vector3((SAND.x0 + SAND.x1) / 2, 0, 0), forest: new THREE.Vector3((WOODS.x0 + WOODS.x1) / 2, 0, -1), mountains: new THREE.Vector3((SLOPE.x0 + SLOPE.x1) / 2, 0, -1), snow: new THREE.Vector3((VALLEY.x0 + VALLEY.x1) / 2, 0, -1), island: new THREE.Vector3((LAND.x0 + LAND.x1) / 2, 0, -1) };
-const GROUND = { village: '#9ac47a', house: '#e8c9a8', beach: '#f1dfb4', forest: '#7fb868', mountains: '#a5b08c', cave: '#8a7690', snow: '#dbe8f5', sledge: '#dbe8f5', island: '#d9dfa0', reef: '#5fb0b8' };
+const GROUND = { village: '#9ac47a', house: '#e8c9a8', beach: '#f1dfb4', forest: '#7fb868', mountains: '#a5b08c', cave: '#8a7690', snow: '#dbe8f5', sledge: '#dbe8f5', island: '#d9dfa0', reef: '#5fb0b8', museum: '#e8d9c4', school: '#e8c9a8' };
 /** On a sledge you look where you are going. */
 const AHEAD = 2.8;
 /** In the cave the view stays between the walls. */
@@ -53,6 +54,8 @@ const SEA_BLUE = new THREE.Color('#1f86b4');
 /** How far you can see, in air and in water. */
 const HAZE = { air: [26, 60], water: [12, 38] } as const;
 const PICTURE = { width: 320, height: 180 };
+
+const isInside = (region: Region): region is 'house' | 'museum' | 'school' => region === 'house' || region === 'museum' || region === 'school';
 
 /** Draws the village, once for each player. Only reads the world. */
 export class VillageScene implements DrawTarget {
@@ -72,6 +75,8 @@ export class VillageScene implements DrawTarget {
   /** Holds the festival things, so they show in the village only. */
   private readonly partyGround = new THREE.Group().add(this.festivals.group);
   private readonly house = new HouseView();
+  private readonly museum = new MuseumView();
+  private readonly school = new SchoolView();
   private light = { sky: new THREE.Color(), sun: 1, hemisphere: 1, color: new THREE.Color() };
   private readonly beach = new BeachView();
   private readonly forest = new ForestView();
@@ -107,7 +112,7 @@ export class VillageScene implements DrawTarget {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.scene.fog = new THREE.Fog('#a8e0f7', ...HAZE.air);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.weather.group, this.partyGround, this.house.group, this.beach.group, this.forest.group, this.mountains.slope, this.mountains.cave, this.snow.valley, this.snow.hill, this.island.island, this.island.reef, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.props.group, this.weather.group, this.partyGround, this.house.group, this.museum.group, this.school.group, this.beach.group, this.forest.group, this.mountains.slope, this.mountains.cave, this.snow.valley, this.snow.hill, this.island.island, this.island.reef, this.insects.group, this.fishing.group, this.flowers.group, this.field.group, this.animals.group, this.decorations.group, this.people.group, this.effects.mesh);
     this.pictureCamera.position.set(-2, 11, 13);
     this.pictureCamera.lookAt(-2, 0, -2);
   }
@@ -153,6 +158,8 @@ export class VillageScene implements DrawTarget {
     const light = daylight(world.clock);
     this.light = { sky: light.sky, color: light.sun, sun: 2.4 * light.strength, hemisphere: 1.6 * light.strength + 0.15 };
     this.house.update(world, light.sky, light.lamps);
+    this.museum.update(world, this.time);
+    this.school.update(world);
     this.props.update(world, this.time, light.lamps);
     this.weather.update(world, this.time);
     this.festivals.update(world, this.time, light.lamps);
@@ -185,7 +192,7 @@ export class VillageScene implements DrawTarget {
   private follow(slot: Slot, seconds: number): void {
     const player = this.people.position(`player${slot}`);
     const region = player ? regionOf(player.x) : 'village';
-    const inside = region === 'house';
+    const inside = isInside(region);
     const target = player && this.glanceLeft > 0 && region === 'village' ? this.newHome : region === 'sledge' ? player!.clone().setZ(player!.z - AHEAD) : player;
     const focus = this.focus[slot]!;
     if (!target) {
@@ -235,10 +242,12 @@ export class VillageScene implements DrawTarget {
 
   /** The places are far apart, so each view draws only one of them, in its own light. */
   private show(region: Region, x: number): void {
-    const inside = region === 'house';
+    const inside = isInside(region);
     const cave = region === 'cave';
     const under = region === 'reef';
-    this.house.group.visible = inside;
+    this.house.group.visible = region === 'house';
+    this.museum.group.visible = region === 'museum';
+    this.school.group.visible = region === 'school';
     this.beach.group.visible = region === 'beach';
     this.forest.group.visible = region === 'forest';
     this.mountains.slope.visible = region === 'mountains';
@@ -251,8 +260,8 @@ export class VillageScene implements DrawTarget {
     this.insects.show(region);
     this.props.group.visible = this.partyGround.visible = this.weather.group.visible = this.field.group.visible = this.flowers.group.visible = region === 'village';
     const { sky, color, sun, hemisphere } = this.light;
-    const { brightness } = this.house;
-    if (inside) this.decorations.keepLightWithin(this.house.span.x0, this.house.span.x1, ROOM_FRONT);
+    const brightness = region === 'house' ? this.house.brightness : 1;
+    if (region === 'house') this.decorations.keepLightWithin(this.house.span.x0, this.house.span.x1, ROOM_FRONT);
     else this.decorations.keepLightWithin(-FAR, FAR, FAR);
     this.sky.groundColor.set(region === 'village' && this.world && seasonOf(this.world) === 'winter' ? GROUND.snow : GROUND[region]);
     const behind = inside ? DUSK : cave ? CAVE_DARK : under ? SEA_BLUE : sky;
@@ -268,7 +277,7 @@ export class VillageScene implements DrawTarget {
     this.sky.intensity = inside ? 2.3 * brightness : cave ? 1.9 : under ? 1.7 : hemisphere;
     // Shadows only fall outside.
     this.renderer.shadowMap.needsUpdate = !inside && !cave && !under && region !== 'sledge' && this.shadowsOf !== region;
-    if (region === 'house' || region === 'cave' || region === 'sledge' || region === 'reef') return;
+    if (isInside(region) || region === 'cave' || region === 'sledge' || region === 'reef') return;
     this.shadowsOf = region;
     this.sun.target.position.copy(SUNNY[region]);
     this.sun.position.copy(SUNNY[region]).add(SUN);

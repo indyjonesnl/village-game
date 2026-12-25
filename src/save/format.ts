@@ -15,7 +15,7 @@ import { TRUST, WILD_KINDS } from '../data/wild';
 import { BOUQUET_IDS, FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
 import { LESSONS, MAX_LEVEL } from '../data/school';
 import { DECO_COLORS, COSY_KINDS, DECO_KINDS, MAX_DECORATIONS } from '../data/decorations';
-import { FLOORS, ROOMS, WALLPAPERS } from '../data/house';
+import { FLOORS, INDOOR_X, ROOMS, WALLPAPERS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { fits } from '../sim/decorations';
 import { SHOWER_TICKS } from '../sim/weather';
@@ -23,7 +23,6 @@ import { PRODUCT_IDS } from '../sim/economy';
 import { ripeAt, WET_TICKS } from '../sim/farming';
 import { stash } from '../sim/goods';
 import { isGrass } from '../sim/ground';
-import { isIndoors } from '../sim/house';
 import { MAX_AVATARS } from '../sim/players';
 import { DAY } from '../sim/time';
 import type { World } from '../sim/types';
@@ -117,7 +116,7 @@ function addNewThings(world: Dict) {
   const rocks = list(world.rocks);
   world.rocks = ORES.map((_, i) => rocks[i] ?? 0);
   world.dull ??= 0;
-  for (const key of ['calendar', 'rain']) if (!Number.isSafeInteger(world[key]) || (world[key] as number) < 0) world[key] = 0;
+  for (const key of ['calendar', 'rain', 'donations']) if (!Number.isSafeInteger(world[key]) || (world[key] as number) < 0) world[key] = 0;
   world.rain = Math.min(world.rain as number, SHOWER_TICKS);
   world.snowballs ??= newBalls();
   world.snowmen ??= newSnowmen();
@@ -416,7 +415,8 @@ function checkWorld(world: Dict) {
     villager.seat = null;
     villager.chat = 0;
     villager.guest = 0;
-    if (isIndoors(villager.x as number)) Object.assign(villager, { x: SPOTS[villager.spot as number]!.x, z: SPOTS[villager.spot as number]!.z });
+    villager.visit = null;
+    if ((villager.x as number) > INDOOR_X) Object.assign(villager, { x: SPOTS[villager.spot as number]!.x, z: SPOTS[villager.spot as number]!.z });
   }
 }
 

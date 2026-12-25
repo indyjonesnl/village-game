@@ -9,7 +9,7 @@ import { CROP_IDS } from '../data/crops';
 import { PARCELS, STAGE } from '../data/festivals';
 import { FLOWER_IDS } from '../data/flowers';
 import { DOORMAT, ROOMS } from '../data/house';
-import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, MUSEUM, PLACES, type Point, SHOP, tileCenter, WORKSHOP } from '../data/layout';
+import { ANIMAL_STORE, BAKERY, FLOWER_SHOP, PLACES, type Point, SHOP, tileCenter, WORKSHOP } from '../data/layout';
 import { beachOpen, museumOpen, waterAhead } from './beach';
 import { anythingToSell, bakeryOpen, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
@@ -24,16 +24,25 @@ import { islandOpen } from './island';
 import { cartRuns, hallOpen, mountainOpen } from './mountains';
 import { playerAt } from './players';
 import { festivalOf } from './seasons';
+import { regionOf } from './regions';
 import { schoolOpen } from './school';
+import { LESSONS } from '../data/school';
+import { DONATION_BOX, INTERIORS, type InteriorId, LESSON_SPOTS, MUSEUM_DESK, SCHOOL_DESK, STANDS } from '../data/interiors';
 import { snowOpen } from './snow';
 import { workshopOpen } from './workshop';
-import type { DecoKind, FriendId, Player, Slot, World } from './types';
+import type { DecoKind, FindId, FriendId, LessonId, Player, Slot, World } from './types';
 
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
   | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' }
   | { kind: 'catalog'; room: number }
+  /** The way into the museum or the school, and out again. */
+  | { kind: 'enter' | 'exit'; place: InteriorId }
+  /** A place in the museum: something to give, or something to look at. */
+  | { kind: 'stand'; id: FindId }
+  | { kind: 'donationBox' }
+  | { kind: 'lesson'; game: LessonId }
   | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'village' }
   | { kind: 'sledge' }
   /** What stands on the crossing during a festival, and this child's own parcel. */
@@ -108,9 +117,22 @@ export function findTarget(world: World, slot: Slot): Target {
   consider({ kind: 'shop' }, { x: Math.max(SHOP.x - COUNTER, Math.min(player.x, SHOP.x + COUNTER)), z: PLACES.shop.z });
   if (storeOpen(world)) consider({ kind: 'animalStore' }, { x: Math.max(ANIMAL_STORE.x - 2, Math.min(player.x, ANIMAL_STORE.x + 2)), z: PLACES.animalStore.z });
   if (bakeryOpen(world)) consider({ kind: 'bakery' }, { x: Math.max(BAKERY.x - 2, Math.min(player.x, BAKERY.x + 2)), z: PLACES.bakery.z });
-  if (museumOpen(world)) consider({ kind: 'museum' }, { x: Math.max(MUSEUM.x - 2, Math.min(player.x, MUSEUM.x + 2)), z: PLACES.museum.z });
+  if (museumOpen(world)) consider({ kind: 'enter', place: 'museum' }, PLACES.museum);
   if (flowerShopOpen(world)) consider({ kind: 'flowerShop' }, { x: Math.max(FLOWER_SHOP.x - 2, Math.min(player.x, FLOWER_SHOP.x + 2)), z: PLACES.flowerShop.z });
-  if (schoolOpen(world)) consider({ kind: 'school' }, PLACES.school);
+  if (schoolOpen(world)) consider({ kind: 'enter', place: 'school' }, PLACES.school);
+  const region = regionOf(player.x);
+  if (region === 'museum') {
+    consider({ kind: 'exit', place: 'museum' }, INTERIORS.museum.mat);
+    consider({ kind: 'museum' }, MUSEUM_DESK, 0, 0.6);
+    if (world.donations > 0) consider({ kind: 'donationBox' }, DONATION_BOX);
+    // What can be given comes before what is there to look at.
+    for (const { id, x, z } of STANDS) if (world.found.includes(id)) consider({ kind: 'stand', id }, { x, z }, world.given.includes(id) ? 0.3 : 0);
+  }
+  if (region === 'school') {
+    consider({ kind: 'exit', place: 'school' }, INTERIORS.school.mat);
+    consider({ kind: 'school' }, SCHOOL_DESK);
+    for (const game of LESSONS) consider({ kind: 'lesson', game }, LESSON_SPOTS[game], 0, 0.3);
+  }
   if (workshopOpen(world)) consider({ kind: 'workshop' }, { x: Math.max(WORKSHOP.x - 2, Math.min(player.x, WORKSHOP.x + 2)), z: PLACES.workshop.z });
   if (beachOpen(world)) {
     consider({ kind: 'gate', to: 'beach' }, PLACES.beachGate);

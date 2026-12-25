@@ -129,6 +129,8 @@ export function soundFor(event: GameEvent): SoundName {
     case 'crafted': return 'hammer';
     case 'cartCame': return event.crops > 0 ? 'harvest' : 'oops';
     case 'donated': return 'idea';
+    case 'admired': return 'hello';
+    case 'donations': return 'coins';
     case 'flowerBought': return 'buy';
     case 'flowerReturned': return 'back';
     case 'flowerPlanted': return 'plant';

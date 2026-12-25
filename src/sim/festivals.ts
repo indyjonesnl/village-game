@@ -116,6 +116,6 @@ export function openParcel(world: World, player: Player): { present: DecoKind; t
 export function gather(world: World): void {
   world.villagers.forEach((v, i) => {
     const place = GATHERING[i % GATHERING.length]!;
-    Object.assign(v, { ...place, spot: CROSSING, facing: Math.atan2(STAGE.x - place.x, STAGE.z - place.z), seat: null, guest: 0, waitTicks: 0 });
+    Object.assign(v, { ...place, spot: CROSSING, facing: Math.atan2(STAGE.x - place.x, STAGE.z - place.z), seat: null, guest: 0, visit: null, waitTicks: 0 });
   });
 }

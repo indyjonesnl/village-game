@@ -273,6 +273,7 @@ const ICONS = {
   back: circle(24, 24, 20, '#f3a712') + line('M33 24H15M22 16l-8 8 8 8', '#fff', 5),
   giveBack: line('M38 30a14 14 0 1 1-4-14', '#f3a712', 6) + path('M40 6v15H25z', '#f3a712'),
   play: circle(24, 24, 20, LEAF) + path('M19 14l16 10-16 10z', '#fff'),
+  look: path('M3 24C12 9 36 9 45 24 36 39 12 39 3 24z', '#fff') + line('M3 24C12 9 36 9 45 24 36 39 12 39 3 24z', INK, 3) + circle(24, 24, 8, '#38a8e0') + circle(24, 24, 4, INK) + circle(27, 21, 2, '#fff'),
   leave: path('M8 5h22v38H8z', '#a86f3f') + circle(25, 25, 2.500, GOLD) + line('M33 24h11M39 18l6 6-6 6', RED, 4),
   music: line('M18 36V11l20-4v24', INK, 4) + circle(13, 36, 6, '#7b5ea7') + circle(33, 32, 6, '#7b5ea7'),
   sound: path('M6 18h9l11-9v30l-11-9H6z', '#3a6ea5') + line('M32 17a10 10 0 0 1 0 14M37 11a18 18 0 0 1 0 26', '#3a6ea5', 4),

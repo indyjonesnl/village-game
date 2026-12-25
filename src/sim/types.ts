@@ -168,6 +168,8 @@ export interface Villager {
   chat: number;
   /** Steps left of a visit to the children's house; 0 when not visiting. */
   guest: number;
+  /** While inside the museum or the school: why, for how many more steps, and where to. */
+  visit: { place: 'museum' | 'school'; as: 'host' | 'pupil' | 'guest'; left: number; x: number; z: number } | null;
 }
 
 export interface Friend {
@@ -421,6 +423,8 @@ export interface World {
   /** Picked, for bouquets or to sell. */
   picked: Record<FlowerId, number>;
   school: School;
+  /** Coins in the box at the museum. */
+  donations: number;
   crystals: Crystal[];
   wild: Wild[];
   snowballs: Snowball[];

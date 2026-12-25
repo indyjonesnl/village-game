@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { BEACH_ENTRANCE, BEACH_GATE, JETTY, SHORE } from '../data/beach';
+import { MUSEUM_DESK } from '../data/interiors';
 import { FIND_IDS, FISH, FISH_IDS, MUSEUM_PRESENTS, SHELL_IDS } from '../data/finds';
 import { PLACES, POND } from '../data/layout';
 import { readSave } from '../save/format';
@@ -236,6 +237,8 @@ test('six finds and 400 coins: the curator moves in and the museum opens', () =>
   w.villagers = w.villagers.filter((v) => v.id === 'curator');
   Object.assign(w.villagers[0]!, { x: 0, z: 14 });
   Object.assign(p, { x: PLACES.museum.x, z: PLACES.museum.z + 0.8, facing: Math.PI, held: 'carrot' });
+  expect(act(w)).toContainEqual({ type: 'wentIn', slot: 0 });
+  Object.assign(p, { x: MUSEUM_DESK.x, z: MUSEUM_DESK.z + 1.2 });
   expect(act(w)).toContainEqual({ type: 'openMenu', slot: 0, menu: 'museum' });
 });
 

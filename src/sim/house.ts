@@ -1,5 +1,6 @@
-import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
+import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, INDOOR_X, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
 import { STAGE } from '../data/festivals';
+import { GAP, MUSEUM_ROOMS } from '../data/interiors';
 import type { Point } from '../data/layout';
 import { BEACH } from './beach';
 import { FOREST } from './forest';
@@ -8,6 +9,7 @@ import { CAVE, MOUNTAINS } from './mountains';
 import { freeIn, isFree, moveCircle, moveIn } from './movement';
 import { isIndoors, regionOf } from './regions';
 import { festivalOf } from './seasons';
+import { MUSEUM_AREA, SCHOOL_AREA } from './interiors';
 import { HILL, SNOW } from './snow';
 import type { World } from './types';
 
@@ -28,7 +30,7 @@ function houseFree(world: World, x: number, z: number, radius: number): boolean 
 }
 
 /** The places outside the village and the house. */
-const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, mountains: MOUNTAINS, cave: CAVE, snow: SNOW, sledge: HILL, island: ISLAND, reef: REEF, village: null, house: null })[regionOf(x)];
+const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, mountains: MOUNTAINS, cave: CAVE, snow: SNOW, sledge: HILL, island: ISLAND, reef: REEF, museum: MUSEUM_AREA, school: SCHOOL_AREA, village: null, house: null })[regionOf(x)];
 
 /** Whether a circle can be here, wherever that is. */
 export function free(world: World, x: number, z: number, radius: number): boolean {
@@ -45,10 +47,13 @@ export function move(world: World, x: number, z: number, dx: number, dz: number,
   return { x, z };
 }
 
-/** Whether a wall of the house stands between two points. */
+const OPENINGS = [
+  ...DOORWAYS.map(({ x }) => ({ x, z: DOORWAY_Z, half: DOORWAY_HALF })),
+  ...MUSEUM_ROOMS.slice(1).map(({ x0 }) => ({ x: x0, ...GAP })),
+];
+/** Whether an inner wall stands between two points. */
 export const wallBetween = (a: Point, b: Point): boolean =>
-  isIndoors(a.x) &&
-  DOORWAYS.some(({ x }) => (a.x - x) * (b.x - x) < 0 && Math.abs(a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x) - DOORWAY_Z) > DOORWAY_HALF);
+  a.x > INDOOR_X && OPENINGS.some(({ x, z, half }) => (a.x - x) * (b.x - x) < 0 && Math.abs(a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x) - z) > half);
 
 /** Pays once for a wallpaper or floor; after that it can go in any room, any time. */
 export function restyle(world: World, room: number, part: 'wall' | 'floor', style: number): 'bought' | 'changed' | null {

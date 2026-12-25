@@ -593,6 +593,14 @@ test('pairs: two alike stay open, others turn back, and a partner glows after tw
   expect(world.school.stars).toBe(1);
 });
 
+test('school: a corner of the classroom opens its own game, and closes when that is over', () => {
+  const { world } = school();
+  const screen = new SchoolScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space', () => {}, { rng: 5 }, 'pairs');
+  expect(screen.el.querySelector('.lesson')).not.toBeNull();
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+  expect(world.school.stars).toBe(0);
+});
+
 test('school: the star shows at once, also when the village hears of it a moment later', () => {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);

@@ -11,7 +11,8 @@ import { animalById, animalMorning, buyAnimal, collectGoods, feed, moveAnimals, 
 import { CABLE_BASE, CAVE_ENTRANCE, CAVE_MOUTH, MOUNTAIN_ENTRANCE, ORES } from '../data/mountains';
 import { BEACH_BOAT, CHESTS, ISLAND_ENTRANCE, ISLAND_PALMS, LAGOON_SIDE } from '../data/island';
 import { SNOW_ENTRANCE } from '../data/snow';
-import { castLine, collectShells, donate, fish, type Found, pull, washShells } from './beach';
+import { castLine, collectShells, donate, fish, type Found, museumOpen, pull, washShells } from './beach';
+import { emptyDonations, fillDonations, goIn, goOut } from './interiors';
 import { collectForage, fillInsects, forestMorning, knock, moveInsects, swing } from './forest';
 import { collectCorals, dive, islandMorning, openChest, shake } from './island';
 import { meetWild, moveWild, wildMorning } from './wild';
@@ -37,7 +38,7 @@ import { festivalOf, seasonDay, seasonOf } from './seasons';
 import { weather } from './weather';
 import { advanceClock, EVENING, MORNING, stepsUntilMorning, STEPS_PER_SECOND } from './time';
 import type { AnimalKind, Avatar, BakeId, BouquetId, CraftId, CropId, Decoration, DecoKind, FindId, FlowerId, ForageId, FriendId, FruitId, GiftHat, Good, IdeaId, LessonId, PaidSeed, Player, ProductId, SeasonId, Slot, World } from './types';
-import { type Hint, hintFor, moveVillagers, welcome } from './villagers';
+import { type Hint, hintFor, moveVillagers, receive, welcome } from './villagers';
 
 export type Command =
   | { type: 'join'; slot: Slot; avatar: Avatar }
@@ -87,6 +88,10 @@ export type GameEvent =
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
+  | { type: 'openMenu'; slot: Slot; menu: 'lesson'; game: LessonId }
+  /** A look at something in the museum, and coins from its visitors. */
+  | { type: 'admired'; slot: Slot; id: FindId }
+  | { type: 'donations'; slot: Slot; coins: number }
   | { type: 'wentIn' | 'wentOut'; slot: Slot }
   | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'reef' | 'village' }
   | { type: 'opened'; slot: Slot; chest: number; x: number; z: number }
@@ -273,6 +278,12 @@ function enjoy(world: World, player: Player, deco: Decoration): GameEvent[] {
   }
 }
 
+/** Something new for the museum. */
+function give(world: World, slot: Slot, id: FindId): GameEvent[] {
+  const thanks = donate(world, id);
+  return thanks ? [{ type: 'donated', slot, id, count: thanks.count }, ...unwrap(world, thanks.present)] : [];
+}
+
 /** Two children in one bed lie side by side. */
 function sleep(player: Player, bed: NonNullable<Player['bedAt']>): GameEvent[] {
   const side = player.slot === 0 ? -0.22 : 0.22;
@@ -334,6 +345,19 @@ function act(world: World, player: Player): GameEvent[] {
       return [{ type: 'openMenu', slot, menu: 'wardrobe' }];
     case 'bed':
       return sleep(player, { ...PLACES.bed, turn: 0, id: null });
+    case 'enter':
+      goIn(player, target.place);
+      receive(world, target.place);
+      return [{ type: 'wentIn', slot }];
+    case 'exit':
+      goOut(player, target.place);
+      return [{ type: 'wentOut', slot }];
+    case 'stand':
+      return world.given.includes(target.id) ? [{ type: 'admired', slot, id: target.id }] : give(world, slot, target.id);
+    case 'donationBox':
+      return [{ type: 'donations', slot, coins: emptyDonations(world) }];
+    case 'lesson':
+      return [{ type: 'openMenu', slot, menu: 'lesson', game: target.game }];
     case 'homeDoor':
       Object.assign(player, ENTRANCE, { facing: Math.PI, hopTicks: 0 });
       return [{ type: 'wentIn', slot }];
@@ -526,10 +550,8 @@ function run(world: World, command: Command): GameEvent[] {
       return bakeryOpen(world) && bake(world, command.id) ? [{ type: 'baking', slot, id: command.id }] : [];
     case 'craft':
       return craft(world, player, command.id) ? [{ type: 'crafted', slot, id: command.id }] : [];
-    case 'donate': {
-      const thanks = donate(world, command.id);
-      return thanks ? [{ type: 'donated', slot, id: command.id, count: thanks.count }, ...unwrap(world, thanks.present)] : [];
-    }
+    case 'donate':
+      return give(world, slot, command.id);
     case 'buyFlower':
       return buyFlower(world, player, command.kind) ? [{ type: 'flowerBought', slot, kind: command.kind }] : [];
     case 'returnFlower':
@@ -590,6 +612,7 @@ function tick(world: World): GameEvent[] {
   if (!morning) return events;
   world.calendar++;
   animalMorning(world);
+  if (museumOpen(world)) fillDonations(world);
   washShells(world);
   forestMorning(world);
   rocksMorning(world);

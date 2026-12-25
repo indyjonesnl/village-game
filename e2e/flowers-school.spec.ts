@@ -38,8 +38,11 @@ test('buy a flower, plant and pick it, then earn a star at school', async ({ pag
 
   await change(page, (w) => Object.assign(w.players[0]!, { x: -19, z: -7.6, facing: Math.PI }));
   await press(page, 'e');
-  await expect(page.locator('.school')).toBeVisible();
+  await expect.poll(async () => (await world(page)).players[0]!.x).toBeGreaterThan(205);
+  // The board on the wall is the counting game.
+  await change(page, (w) => Object.assign(w.players[0]!, { x: 219.4, z: -1.1, facing: Math.PI }));
   await press(page, 'e');
+  await expect(page.locator('.lesson')).toBeVisible();
   for (let question = 0; question < 4; question++) {
     await expect(page.locator('.lesson .dot.on:not(.pips .dot)')).toHaveCount(question);
     await expect(page.locator('.lesson .item.on')).toHaveCount(0);
@@ -48,8 +51,6 @@ test('buy a flower, plant and pick it, then earn a star at school', async ({ pag
     await choose(page, '.lesson', (await right.getAttribute('data-id'))!);
   }
   await expect.poll(async () => (await world(page)).school.stars).toBe(1);
-  await expect(page.locator('.school [data-id=pairs]')).toBeVisible();
-  await press(page, 'Space');
   await expect(page.locator('.school')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

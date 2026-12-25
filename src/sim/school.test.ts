@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { LESSONS, MAX_LEVEL } from '../data/school';
+import { regionOf } from './regions';
 import { PLACES, SPOTS } from '../data/layout';
 import { readSave } from '../save/format';
 import { countingLesson, nextLesson, pairsLesson, tuneLesson } from './lessons';
@@ -40,7 +41,7 @@ test('ten hearts and 400 coins: the teacher moves in and the school opens', () =
   step(w, [{ type: 'buyIdea', slot: 0, id: 'school' }]);
   expect(w.coins).toBe(600);
   expect(toMorning(w)).toContainEqual({ type: 'villagerArrived', id: 'teacher' });
-  expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'openMenu', slot: 0, menu: 'school' });
+  expect(step(w, [{ type: 'do', slot: 0 }])).toContainEqual({ type: 'wentIn', slot: 0 });
 });
 
 test('every game gives a star, however it went, and stars bring presents', () => {
@@ -133,12 +134,12 @@ test('the child is at school by day and strolls afterwards', () => {
   const near = () => Math.hypot(child.x - PLACES.school.x, child.z - PLACES.school.z);
   for (let i = 0; i < HOUR; i++) {
     step(w, []);
-    expect(near()).toBeLessThan(5);
+    expect(regionOf(child.x)).toBe('school');
   }
   let away = 0;
   while (w.clock < 22 * HOUR) {
     step(w, []);
-    away = Math.max(away, near());
+    if (regionOf(child.x) === 'village') away = Math.max(away, near());
   }
   expect(away).toBeGreaterThan(8);
   expect(SPOTS[child.spot]).toBeDefined();

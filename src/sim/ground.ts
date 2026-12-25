@@ -27,7 +27,7 @@ export function isGrass(gx: number, gz: number): boolean {
   if (regionOf(gx) === 'snow') return isValley(gx, gz);
   if (regionOf(gx) === 'island') return isIsle(gx, gz);
   // The floor of the cave is rock, the hill is for sledges, and nothing stands under water.
-  if (['cave', 'sledge', 'reef'].includes(regionOf(gx))) return false;
+  if (['cave', 'sledge', 'reef', 'museum', 'school'].includes(regionOf(gx))) return false;
   const key = `${gx},${gz}`;
   let answer = grass.get(key);
   if (answer === undefined) {
