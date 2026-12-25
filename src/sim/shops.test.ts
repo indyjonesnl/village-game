@@ -151,6 +151,42 @@ test('seeds that were planted are no longer counted as cheap ones', () => {
   expect(refundOf(w, 'strawberry')).toBe(CROPS.strawberry.seedPrice);
 });
 
+test('seeds from a friend keep their full worth after a bargain was planted', () => {
+  const w = village();
+  w.coins = 1000;
+  w.bargain.item = 'strawberry';
+  for (let i = 0; i < 3; i++) buy(w, 'strawberry');
+  for (let i = 0; i < 3; i++) expect(plant(w, i, 'strawberry')).toBe(true);
+  w.seeds.strawberry += 3;
+  expect(refundOf(w, 'strawberry')).toBe(CROPS.strawberry.seedPrice);
+});
+
+test('when both children follow each other in, whoever runs the shop walks in and does not pop up', () => {
+  const w = village(2);
+  const keeper = friend(w, 'shopkeeper');
+  put(w, { x: keeper.x + 1, z: keeper.z }, 1);
+  enter(w, 'shop', 0);
+  put(w, INTERIORS.shop.post.z < 0 ? { x: INTERIORS.shop.x0 + 0.6, z: 0.4 } : INTERIORS.shop.entrance, 0);
+  expect(regionOf(keeper.x)).toBe('village');
+  enter(w, 'shop', 1);
+  expect([keeper.x, keeper.z]).not.toEqual([INTERIORS.shop.post.x, INTERIORS.shop.post.z]);
+  put(w, { x: INTERIORS.shop.x0 + 1.4, z: 0.4 }, 1);
+  for (let i = 0; i < 400; i++) step(w, []);
+  expect([keeper.x, keeper.z]).toEqual([INTERIORS.shop.post.x, INTERIORS.shop.post.z]);
+});
+
+test('guests who leave the bakery together do not stand inside each other', () => {
+  const w = village();
+  enter(w, 'bakery');
+  BAKE_TABLES.slice(0, 2).forEach((at, i) => Object.assign(friend(w, (['shopkeeper', 'smith'] as const)[i]!), { x: at.x, z: at.z + 1, visit: { place: 'bakery', as: 'guest', left: 500, x: at.x, z: at.z + 1 } }));
+  put(w, INTERIORS.bakery.entrance, 0, 0);
+  expect(press(w)).toContainEqual({ type: 'wentOut', slot: 0 });
+  step(w, []);
+  const [a, b, c] = [friend(w, 'shopkeeper'), friend(w, 'smith'), friend(w, 'baker')];
+  for (const v of [a, b, c]) expect(regionOf(v.x)).toBe('village');
+  for (const [v, o] of [[a, b], [a, c], [b, c]] as const) expect(Math.hypot(v.x - o.x, v.z - o.z)).toBeGreaterThan(0.7);
+});
+
 test('the stand with the bargain opens the shop', () => {
   const w = village();
   put(w, { x: BARGAIN_STAND.x, z: BARGAIN_STAND.z + 1.1 });

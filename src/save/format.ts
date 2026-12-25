@@ -16,7 +16,8 @@ import { BOUQUET_IDS, FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
 import { LESSONS, MAX_LEVEL } from '../data/school';
 import { DECO_COLORS, COSY_KINDS, DECO_KINDS, MAX_DECORATIONS } from '../data/decorations';
 import { FLOORS, INDOOR_X, ROOMS, WALLPAPERS } from '../data/house';
-import { SPOTS } from '../data/layout';
+import { INTERIORS } from '../data/interiors';
+import { PLACES, SPOTS } from '../data/layout';
 import { fits } from '../sim/decorations';
 import { SHOWER_TICKS } from '../sim/weather';
 import { isSeed, PRODUCT_IDS } from '../sim/economy';
@@ -24,6 +25,7 @@ import { ripeAt, WET_TICKS } from '../sim/farming';
 import { stash } from '../sim/goods';
 import { isGrass } from '../sim/ground';
 import { MAX_AVATARS } from '../sim/players';
+import { regionOf } from '../sim/regions';
 import { DAY } from '../sim/time';
 import type { World } from '../sim/types';
 import { fieldFor, newBalls, newFriend, newHome, newParty, newSchool, newSnowmen, noChests, noFestivals, noFlowers, noPalms } from '../sim/world';
@@ -320,7 +322,7 @@ function checkAnimals(world: Dict) {
   check(animals.length <= MAX_ANIMALS && fences.length <= MAX_FENCES && goods.length <= MAX_GOODS);
   check(new Set(animals.map((a) => a.id)).size === animals.length);
   check(new Set(fences.map((f) => `${f.gx},${f.gz}`)).size === fences.length);
-  for (const animal of animals) {
+  animals.forEach((animal, index) => {
     oneOf(animal.kind, ANIMAL_KINDS);
     check(typeof animal.name === 'string' && animal.name.length <= 20);
     count(animal.color, RAINBOW);
@@ -328,8 +330,13 @@ function checkAnimals(world: Dict) {
     for (const key of ['id', 'waitTicks', 'days']) count(animal[key]);
     flag(animal.petted);
     count(animal.fed, 2);
+    // Children start in the village, so an animal that was shopping with them does too.
+    if (typeof animal.follow === 'number' && regionOf(Number(animal.x)) in INTERIORS) {
+      const at = { x: PLACES.spawn0.x + (index % 3) * 0.7, z: PLACES.spawn0.z };
+      Object.assign(animal, { ...at, goalX: at.x, goalZ: at.z });
+    }
     animal.follow = null;
-  }
+  });
   for (const fence of fences) check(Number.isInteger(fence.gx) && Number.isInteger(fence.gz));
   for (const good of goods) {
     oneOf(good.id, [...PRODUCT_IDS, ...FLOWER_IDS]);

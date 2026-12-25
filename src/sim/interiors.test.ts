@@ -257,6 +257,13 @@ test('an animal comes along, and may stay in the museum', () => {
   expect(regionOf(readSave(file(w)).world.animals[0]!.x)).toBe('museum');
 });
 
+test('an animal that followed a child into a building is back in the village when the game opens again', () => {
+  const w = village();
+  w.animals = [{ id: 1, kind: 'chicken', name: 'Pip', color: 0, x: INTERIORS.museum.entrance.x, z: INTERIORS.museum.entrance.z, facing: 0, goalX: 0, goalZ: 0, waitTicks: 0, follow: 0, petted: true, fed: 0, days: 0 }];
+  const [hen] = readSave(file(w)).world.animals;
+  expect([regionOf(hen!.x), hen!.follow, free(w, hen!.x, hen!.z, 0.25)]).toEqual(['village', null, true]);
+});
+
 test('a village saved while somebody is inside opens with everybody outside, and older villages open too', () => {
   const w = village();
   enter(w, 'school');

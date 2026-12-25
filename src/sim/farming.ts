@@ -42,6 +42,9 @@ export function plant(world: World, index: number, crop: CropId): boolean {
   if (crop !== 'carrot') {
     if (world.seeds[crop] < 1) return false;
     world.seeds[crop]--;
+    // The cheap ones go into the ground first, so what is left keeps its full worth.
+    const { cheap } = world.bargain;
+    if (cheap[crop]) cheap[crop]--;
   }
   tile.crop = { id: crop, growth: 0, wetGrowth: 0 };
   world.deeds.plant++;

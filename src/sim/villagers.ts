@@ -13,6 +13,7 @@ import { canBuyIdea } from './ideas';
 import { isFree } from './movement';
 import { DOORMAT, VISIT_HEARTS } from '../data/house';
 import { IDEAS } from '../data/ideas';
+import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import { SCHOOL_HOURS } from '../data/school';
 import { schoolOpen } from './school';
@@ -220,8 +221,8 @@ function callHost(world: World, place: InteriorId, atOnce: boolean): void {
   if (host && !festivalOf(world) && unseen(world, host) && (atOnce || clearDoor(world, place))) comeIn(host, place, 'host', INTERIORS[place].post, atOnce);
 }
 
-/** Whoever runs the place is there when a child comes in. */
-export const receive = (world: World, place: InteriorId): void => callHost(world, place, true);
+/** Whoever runs the place is there when a child comes in. With another child inside already, they walk in later instead of popping up. */
+export const receive = (world: World, place: InteriorId): void => callHost(world, place, world.players.filter((p) => regionOf(p.x) === place).length === 1);
 
 /** In front of one of the finds on show, or at a free place in a shop. */
 function somethingToSee(world: World, place: InteriorId): Point {
@@ -268,7 +269,8 @@ function moveInside(world: World, v: Villager, visit: NonNullable<Villager['visi
   const goal = going ? entrance : visit;
   const there = v.x === goal.x && v.z === goal.z;
   if (going && (there || !watched)) {
-    const side = visit.as === 'host' ? 1.2 : -1.2;
+    const taken = (side: number) => world.villagers.some((o) => o !== v && Math.hypot(o.x - door.x - side, o.z - door.z - 0.9) < 0.8);
+    const side = visit.as === 'host' ? 1.2 : ([-1.2, -2.2].find((at) => !taken(at) && isFree(door.x + at, door.z + 0.9, 0.3)) ?? -1.2);
     return void Object.assign(v, { x: door.x + side, z: door.z + 0.9, facing: 0, spot, waitTicks: 0, visit: null });
   }
   const child = world.players.find((p) => Math.hypot(p.x - v.x, p.z - v.z) < STOP_DISTANCE);
