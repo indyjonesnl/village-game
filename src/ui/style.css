@@ -57,6 +57,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .bubble .label { position: absolute; bottom: -26px; white-space: nowrap; background: #fff; padding: 3px 12px; border-radius: 14px; }
 .not-saving { display: none; position: absolute; left: 14px; top: 88px; align-items: center; gap: 8px; padding: 6px 14px; background: var(--cream); border-radius: 20px; max-width: 220px; }
 .not-saving.shown { display: flex; }
+.join-in { display: none; position: absolute; right: 14px; bottom: 16px; z-index: 1; align-items: center; gap: 8px; padding: 8px 16px; background: var(--cream); border: 4px solid var(--edge); border-radius: 26px; }
+.join-in.shown { display: flex; }
 .lost, .card { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 22px 30px; background: var(--cream); border: 6px solid var(--edge); border-radius: 34px; text-align: center; }
 .lost .icon, .card .icon { width: 70px; height: 70px; }
 .lost .label, .card .label { width: 100%; }
@@ -237,9 +239,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a8e0f7; use
 .title { padding: 28px; background: #fffaf0e8; }
 .title .grid { grid-template-columns: repeat(6, auto); gap: 18px; }
 .photo { width: 240px; height: 135px; border-radius: 16px; object-fit: cover; }
-.title .item:not([data-id='parents']):not([data-id='controls']) > .icon { width: 100px; height: 100px; padding: 17px 70px; }
-.title .item[data-id='parents'], .title .item[data-id='controls'] { padding: 6px; }
-.title .item[data-id='parents'] > .icon, .title .item[data-id='controls'] > .icon { width: 34px; height: 34px; }
+.title .item:not([data-id='parents']):not([data-id='controls']):not([data-id='fullScreen']) > .icon { width: 100px; height: 100px; padding: 17px 70px; }
+.title .item[data-id='parents'], .title .item[data-id='controls'], .title .item[data-id='fullScreen'] { padding: 6px; }
+.title .item[data-id='parents'] > .icon, .title .item[data-id='controls'] > .icon, .title .item[data-id='fullScreen'] > .icon { width: 34px; height: 34px; }
 .dots { display: flex; gap: 4px; }
 .dot { width: 11px; height: 11px; border-radius: 50%; background: #d9c9a8; }
 .dot.on { background: var(--leaf); }

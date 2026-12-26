@@ -192,3 +192,141 @@ test('every device is visible before anyone has joined, for the title screen', (
   key('keydown', 'Enter');
   expect(input.poll().devices.find((d) => d.id === 'keysB')!.pressed.has('do')).toBe(true);
 });
+
+test('an expected player is whoever does something first, and that press already counts', () => {
+  pads = [pad(0), pad(1)];
+  input.expect(0);
+  expect(input.poll(0).slots[0].device).toBeNull();
+  press(pads[1]!, 0);
+  const result = input.poll(20);
+  expect(result.slots[0].device).toBe('pad1');
+  expect(result.slots[0].pressed.has('do')).toBe(true);
+  expect(result.joinRequests).toEqual([]);
+});
+
+test('a second controller asks to join a moment after pressing Do or the menu button', () => {
+  for (const button of [0, 9]) {
+    pads = [pad(0), pad(1)];
+    input = new InputManager(new EventTarget(), () => pads as unknown as (Gamepad | null)[]);
+    input.assign('pad0', 0);
+    input.poll(0);
+    press(pads[1]!, button);
+    expect(input.poll(20).joinRequests).toEqual([]);
+    expect(input.poll(70).joinRequests).toEqual(['pad1']);
+    expect(input.poll(90).joinRequests).toEqual([]);
+  }
+});
+
+test('one controller that shows up twice does not become two players', () => {
+  pads = [pad(0), pad(1), pad(2)];
+  input.assign('pad0', 0);
+  input.poll(0);
+  for (const [first, second, at] of [[0, 1, 100], [1, 0, 1000]] as const) {
+    press(pads[first]!, 0);
+    const asked = [...input.poll(at).joinRequests];
+    press(pads[second]!, 0);
+    for (const later of [16, 50, 100, 200]) asked.push(...input.poll(at + later).joinRequests);
+    expect(asked).toEqual([]);
+    press(pads[0]!, 0, false);
+    press(pads[1]!, 0, false);
+    input.poll(at + 300);
+  }
+  press(pads[2]!, 0);
+  input.poll(2000);
+  expect(input.poll(2050).joinRequests).toEqual(['pad2']);
+});
+
+test('a controller takes over from a keyboard nobody touches, but not from someone who plays', () => {
+  pads = [pad(0), pad(1)];
+  input.assign('keysA', 0);
+  input.assign('pad0', 1);
+  input.poll(0);
+  const tryJoin = (at: number) => {
+    // The other child keeps walking.
+    pads[0]!.axes = [1, 0];
+    press(pads[1]!, 0);
+    input.poll(at);
+    press(pads[1]!, 0, false);
+    return input.poll(at + 50).slots.map((s) => s.device);
+  };
+  expect(tryJoin(5000)).toEqual(['keysA', 'pad0']);
+  key('keydown', 'KeyD');
+  input.poll(29_000);
+  key('keyup', 'KeyD');
+  expect(tryJoin(40_000)).toEqual(['keysA', 'pad0']);
+  expect(tryJoin(60_000)).toEqual(['pad1', 'pad0']);
+});
+
+const together = (count: number) => {
+  pads = Array.from({ length: count }, (_, i) => pad(i));
+  target = new EventTarget();
+  input = new InputManager(target, () => pads as unknown as (Gamepad | null)[]);
+};
+
+test('someone who plays alone can go on with another device, and back', () => {
+  together(1);
+  input.assign('keysA', 0);
+  input.alone = { slot: 0, choosing: false };
+  key('keydown', 'KeyD');
+  input.poll(0);
+  key('keyup', 'KeyD');
+  pads[0]!.axes = [1, 0];
+  expect(input.poll(3000).slots[0].device, 'the keyboard was used a moment ago').toBe('keysA');
+  const taken = input.poll(6000).slots[0];
+  expect(taken).toMatchObject({ device: 'pad0', x: 1 });
+  pads[0]!.axes = [0, 0];
+  input.poll(7000);
+  key('keydown', 'KeyD');
+  input.poll(13_000);
+  expect(input.poll(13_200).slots[0].device).toBe('keysA');
+});
+
+test('Do on another device is still a second player, not a switch', () => {
+  together(1);
+  input.assign('keysA', 0);
+  input.alone = { slot: 0, choosing: false };
+  input.poll(0);
+  press(pads[0]!, 0);
+  input.poll(9000);
+  const result = input.poll(9050);
+  expect(result.joinRequests).toEqual(['pad0']);
+  expect(result.slots[0].device).toBe('keysA');
+});
+
+test('while the first player still chooses a character, a controller takes over from the keyboard with any button', () => {
+  together(1);
+  input.assign('keysA', 0);
+  input.alone = { slot: 0, choosing: true };
+  input.poll(0);
+  press(pads[0]!, 0);
+  const result = input.poll(2500);
+  expect(result.slots[0].device).toBe('pad0');
+  expect(result.slots[0].pressed.has('do')).toBe(true);
+  expect(input.poll(2600).joinRequests).toEqual([]);
+});
+
+test('a controller that also types on the keyboard is one player, with the controller', () => {
+  for (const keyFirst of [true, false]) {
+    together(1);
+    input.assign('keysB', 0);
+    input.poll(0);
+    const steps = [() => key('keydown', 'Enter'), () => press(pads[0]!, 0)];
+    if (!keyFirst) steps.reverse();
+    const asked: string[] = [];
+    steps[0]!();
+    asked.push(...input.poll(100).joinRequests);
+    steps[1]!();
+    for (const at of [116, 150, 200, 300]) asked.push(...input.poll(at).joinRequests);
+    expect(asked).toEqual([]);
+    expect(input.deviceOf(0)).toBe('pad0');
+    // From now on the keys that come along are nobody's.
+    key('keyup', 'Enter');
+    press(pads[0]!, 0, false);
+    input.poll(1000);
+    key('keydown', 'Enter');
+    asked.push(...input.poll(1100).joinRequests);
+    press(pads[0]!, 0);
+    for (const at of [1116, 1150, 1200]) asked.push(...input.poll(at).joinRequests);
+    expect(asked).toEqual([]);
+  }
+});

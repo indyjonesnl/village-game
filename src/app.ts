@@ -5,7 +5,7 @@ import { HELP_HEARTS } from './data/friends';
 import { TEXT } from './data/en';
 import { SEASONS } from './data/seasons';
 import { type DrawTarget, Game } from './game';
-import { buttonName } from './input/bindings';
+import { type Action, buttonName, PAD_NAMES } from './input/bindings';
 import type { DeviceId, DeviceState } from './input/device';
 import type { InputFrame, InputManager, SlotInput } from './input/manager';
 import type { Portraits } from './render/portraits';
@@ -32,11 +32,12 @@ import { FriendCard } from './ui/friend';
 import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './ui/decorating';
 import { CharacterScreen } from './ui/characters';
 import { ControlsScreen } from './ui/controls';
-import { el, picture } from './ui/dom';
+import { el, picture, setText } from './ui/dom';
 import { Hud, PARTY_ICONS } from './ui/hud';
 import { PartyScreen } from './ui/party';
 import { icon } from './ui/icons';
 import { IdeaTreeScreen } from './ui/ideaTree';
+import type { FullScreenSwitch } from './fullscreen';
 import { type Screen, StickSteps } from './ui/menu';
 import { ParentsScreen } from './ui/parents';
 import { PauseScreen, type PausePick } from './ui/pause';
@@ -58,6 +59,7 @@ interface Options {
   portraits: Portraits;
   now?: () => number;
   graphicsCard?: string;
+  fullScreen?: FullScreenSwitch;
 }
 
 const SLOTS: Slot[] = [0, 1];
@@ -76,11 +78,19 @@ class Half {
   readonly steps = new StickSteps();
   screen: Screen | null = null;
   private lostPanel: HTMLElement | null = null;
+  private device: DeviceId | null = null;
 
-  constructor(readonly slot: Slot, scene: AppScene, settings: Settings) {
+  constructor(readonly slot: Slot, scene: AppScene, private readonly settings: Settings) {
     this.hud = new Hud(slot, (s, x, y, z) => scene.screenPosition(s, x, y, z), (device) => buttonName(settings.keys, device, 'do'));
     this.el = el('div', 'half', this.hud.el);
     this.el.dataset.slot = String(slot);
+  }
+
+  /** Shows the buttons of the device in this player's hands, also in a menu that is open already. */
+  useLabels(device: DeviceId | null): void {
+    if (device === this.device) return;
+    this.device = device;
+    for (const cap of this.el.querySelectorAll<HTMLElement>('[data-action]')) setText(cap, buttonName(this.settings.keys, device, cap.dataset.action as Action));
   }
 
   open(screen: Screen): void {
@@ -135,12 +145,17 @@ export class App {
   private session: SaveSession | null = null;
   private present = false;
   private busy = false;
-  private lastPresser: DeviceId = 'keysA';
+  /** Who chose the village; nobody yet after a click. */
+  private lastPresser: DeviceId | null = null;
+  /** Invites a controller that is not playing yet. */
+  private readonly joinIn = el('div', 'join-in', picture(icon('pad')), el('span', 'cap round', PAD_NAMES.do), el('span', 'label', TEXT.joinIn));
   private last: number | null = null;
   private readonly now: () => number;
 
   constructor(private readonly options: Options) {
     this.now = options.now ?? Date.now;
+    options.root.addEventListener('pointerdown', () => (this.lastPresser = null), true);
+    options.root.append(this.joinIn);
     this.game = new Game(createWorld(1), options.scene, options.input);
     this.game.onEvents((events) => this.handleEvents(events));
     this.game.acceptsInput = (slot) => !this.whole && !this.halves.get(slot)?.screen;
@@ -165,7 +180,7 @@ export class App {
         if (pick === 'parents') this.showParents();
         else if (pick === 'controls') this.showControls(() => void this.showTitle());
         else void this.startVillage(pick);
-      }),
+      }, this.options.fullScreen),
     );
   }
 
@@ -215,7 +230,8 @@ export class App {
       this.session.onStatus((status) => this.halves.forEach((half) => half.hud.setSaving(status)));
       this.game.loop.paused = true;
       this.closeWhole();
-      this.options.input.assign(this.lastPresser, 0);
+      if (this.lastPresser) this.options.input.assign(this.lastPresser, 0);
+      else this.options.input.expect(0);
       this.addHalf(0);
       this.chooseCharacter(0);
     } finally {
@@ -338,7 +354,7 @@ export class App {
       if (choice === 'home') void this.goHome();
       if (choice === 'wardrobe') this.openWardrobe(slot);
     };
-    this.openWhole(new PauseScreen(this.options.settings, pick));
+    this.openWhole(new PauseScreen(this.options.settings, pick, this.options.fullScreen));
     this.updatePause();
     void this.save();
   }
@@ -362,13 +378,18 @@ export class App {
   frame(nowMs: number): void {
     const seconds = this.last === null ? 0 : Math.min(0.25, (nowMs - this.last) / 1000);
     this.last = nowMs;
-    const input = this.options.input.poll();
+    const [only] = this.halves.keys();
+    this.options.input.alone = this.halves.size === 1 && only !== undefined ? { slot: only, choosing: this.world.players.length === 0 } : null;
+    const input = this.options.input.poll(nowMs);
+    this.halves.forEach((half, slot) => half.useLabels(input.slots[slot].device));
     const presser = input.devices.find((d) => d.pressed.size > 0);
     if (presser) this.onAnyPress();
     if (input.devices.some((d) => d.x || d.z || d.pressed.size > 0 || d.held.size > 0)) this.onPlaying();
     // Decided before menus react, so closing a menu does not also make the character hop.
     const walking = { slots: input.slots, free: SLOTS.map((slot) => this.game.acceptsInput(slot)) };
     this.connect(input);
+    const waiting = input.devices.some((d) => d.id.startsWith('pad') && !SLOTS.some((slot) => this.options.input.deviceOf(slot) === d.id));
+    this.joinIn.classList.toggle('shown', waiting && !this.whole && this.halves.size === 1);
     if (this.whole) this.runWhole(input, seconds);
     else this.runHalves(input, seconds);
     this.game.control(walking.slots, walking.free);
@@ -404,7 +425,8 @@ export class App {
   private runWhole(input: InputFrame, seconds: number): void {
     const { screen, steps } = this.whole!;
     const devices = this.session ? input.slots : input.devices;
-    const starter = input.devices.find((d) => d.held.has('do') || d.pressed.has('do'));
+    // Some controllers also press keys; then the controller is what the player holds.
+    const starter = [...input.devices].reverse().find((d) => d.held.has('do') || d.pressed.has('do'));
     if (starter) this.lastPresser = starter.id;
     const result = screen.handle(steps.read(merge(devices), seconds));
     if (this.whole?.screen !== screen) return;

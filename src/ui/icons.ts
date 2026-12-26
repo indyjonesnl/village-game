@@ -284,6 +284,8 @@ const ICONS = {
   gear: petals(24, 24, 15, 8, 5, '#8d99ae') + circle(24, 24, 14, '#8d99ae') + circle(24, 24, 6, '#fff'),
   sad: path('M12 38a10 10 0 0 1 0-19 13 13 0 0 1 25-1 10 10 0 0 1 0 20z', '#b8c4d4') + circle(19, 26, 2.500, INK) + circle(29, 26, 2.500, INK) + line('M19 34a6 5 0 0 1 10 0', INK, 3),
   pad,
+  fullScreen: line('M6 17V6h11M31 6h11v11M42 31v11H31M17 42H6V31', '#3a7fe0', 6),
+  smallScreen: line('M17 6v11H6M42 17H31V6M31 42V31h11M6 31h11v11', '#3a7fe0', 6),
   padLost: pad + line('M7 7l34 34', RED, 5),
   notSaving: path('M6 6h30l6 6v30H6z', '#8d99ae') + path('M13 6h18v12H13zM12 26h24v16H12z', '#fff') + line('M8 8l32 32', RED, 5),
   sun: petals(24, 24, 17, 8, 3.500, '#ffb52e') + circle(24, 24, 11.500, GOLD),

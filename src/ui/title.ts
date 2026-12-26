@@ -1,8 +1,9 @@
 import { TEXT } from '../data/en';
+import type { FullScreenSwitch } from '../fullscreen';
 import { SAVE_SLOTS, type SaveSlot, type SlotInfo } from '../save/store';
 import { animate, el, picture } from './dom';
 import { icon } from './icons';
-import { MenuGrid, type MenuInput, type Screen } from './menu';
+import { fullScreenItem, MenuGrid, type MenuInput, showFullScreen, type Screen } from './menu';
 
 const PARENT_HOLD_SECONDS = 3;
 
@@ -17,6 +18,7 @@ export class TitleScreen implements Screen {
   constructor(
     private readonly slots: SlotInfo[],
     private readonly onPick: (pick: SaveSlot | 'parents' | 'controls') => void,
+    private readonly full?: FullScreenSwitch,
   ) {
     this.grid = new MenuGrid(
       [
@@ -28,6 +30,7 @@ export class TitleScreen implements Screen {
           const label = info ? (info.state === 'ok' ? TEXT.village : TEXT.sleepingVillage) : TEXT.newVillage;
           return { id: String(slot), icon: image, label, enabled: info?.state !== 'damaged', at: { x: slot, y: 0 } };
         }),
+        ...fullScreenItem(full, { x: 0, y: 1 }),
         { id: 'parents', icon: 'gear', label: TEXT.parents, enabled: true, at: { x: 1, y: 1 }, extra: el('div', 'bar', this.ring) },
         { id: 'controls', icon: 'controls', label: TEXT.controls, enabled: true, at: { x: 2, y: 1 } },
       ],
@@ -45,12 +48,14 @@ export class TitleScreen implements Screen {
 
   private pick(id: string): void {
     if (id === 'controls') return this.onPick(id);
+    if (id === 'fullScreen') return void this.full?.toggle();
     const slot = Number(id) as SaveSlot;
     if (this.info(slot)?.state === 'damaged') animate(this.grid.button(id)!, 'wobble');
     else this.onPick(slot);
   }
 
   refresh(): void {
+    showFullScreen(this.grid, this.full);
     this.ring.style.width = `${Math.min(1, this.heldFor / PARENT_HOLD_SECONDS) * 100}%`;
   }
 

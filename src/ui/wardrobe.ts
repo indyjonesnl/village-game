@@ -2,7 +2,7 @@ import { allowedHats, BOTTOMS, COLORS, EMBLEMS, EXTRAS, FACES, HAIRS, OWN_COLORS
 import { TEXT } from '../data/en';
 import type { Portraits } from '../render/portraits';
 import type { Avatar, GiftHat } from '../sim/types';
-import { el, picture } from './dom';
+import { buttonCap, el, picture } from './dom';
 import { icon } from './icons';
 import { MenuGrid, type MenuInput, type Screen } from './menu';
 
@@ -110,7 +110,7 @@ export class WardrobeScreen implements Screen {
     for (const arrow of this.arrows) arrow.classList.toggle('off', !this.part);
     if (!key) return this.swatches.replaceChildren();
     const cap = (action: 'prev' | 'next', dir: number) => {
-      const button = el('span', 'cap', this.buttonFor(action));
+      const button = buttonCap(action, this.buttonFor(action));
       button.addEventListener('click', () => this.recolor(dir));
       return button;
     };

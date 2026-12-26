@@ -285,3 +285,64 @@ test('coming back after days gives a present', async () => {
   expect(root.querySelector('.card')!.textContent).toContain('+20');
   expect(root.querySelector('.card')).not.toBeNull();
 });
+
+const click = (selector: string) => {
+  const target = root.querySelector<HTMLElement>(selector)!;
+  target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  target.click();
+};
+
+test('a village opened with the mouse has room for two controllers', async () => {
+  await start();
+  click('.title [data-id="0"]');
+  await frame(2);
+  expect(show(0)).not.toBeNull();
+  await press(0);
+  expect(app.game.input.deviceOf(0)).toBe('pad0');
+  expect(show(1)).toBeNull();
+  await press(1);
+  await frame();
+  expect(app.game.input.deviceOf(1)).toBe('pad1');
+  expect(show(1)!.querySelector('.characters')).not.toBeNull();
+});
+
+test('a controller that is not playing yet is invited, as long as there is room', async () => {
+  const world = createWorld(1);
+  world.avatars = [testAvatar('a'), testAvatar('b')];
+  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
+  pads = [pad(0)];
+  await start();
+  const invited = () => root.querySelector('.join-in')!.classList.contains('shown');
+  await press(0);
+  await press(0);
+  expect(invited()).toBe(false);
+  pads.push(pad(1));
+  await frame();
+  expect(invited()).toBe(true);
+  await press(1);
+  await frame();
+  expect(invited()).toBe(false);
+});
+
+test('labels follow the device that is used, also in a menu that is open', async () => {
+  const world = createWorld(1);
+  world.avatars = [testAvatar('a')];
+  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
+  pads = [pad(0)];
+  await start();
+  app.game.input.expect(0);
+  await press(0);
+  await press(0);
+  app.game.input.assign('keysA', 0);
+  Object.assign(app.world.players[0]!, { x: COUNTERS.shop.x, z: COUNTERS.shop.z + 0.9, facing: Math.PI });
+  app.world.villagers = [];
+  app.game.send({ type: 'do', slot: 0 });
+  await frame(3);
+  const back = () => show(0)!.querySelector('[data-id=back] .cap')!.textContent;
+  expect(back()).toBe('Space');
+  await frame(101);
+  pads[0].axes = [1, 0];
+  await frame(3);
+  expect(app.game.input.deviceOf(0)).toBe('pad0');
+  expect(back()).toBe('B');
+});

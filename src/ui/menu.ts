@@ -1,7 +1,8 @@
 import type { Button } from '../input/device';
 import type { SlotInput } from '../input/manager';
-import { el, picture } from './dom';
+import { buttonCap, el, picture } from './dom';
 import { TEXT } from '../data/en';
+import type { FullScreenSwitch } from '../fullscreen';
 import { icon, type IconName } from './icons';
 
 export interface MenuItem {
@@ -42,8 +43,23 @@ export const backItem = (button: string, at?: MenuItem['at']): MenuItem => ({
   label: TEXT.back,
   enabled: true,
   at,
-  extra: el('span', 'cap', button),
+  extra: buttonCap('hop', button),
 });
+
+const FULL_SCREEN_TEXT = { off: TEXT.fullScreen, on: TEXT.leaveFullScreen, waiting: TEXT.touchScreen };
+
+/** The way into and out of the full screen, for browsers that have one. */
+export const fullScreenItem = (full?: FullScreenSwitch, at?: MenuItem['at']): MenuItem[] =>
+  full?.possible ? [{ id: 'fullScreen', icon: full.state === 'on' ? 'smallScreen' : 'fullScreen', label: FULL_SCREEN_TEXT[full.state], enabled: true, at }] : [];
+
+/** Keeps that item right, also when the browser itself changed the screen. */
+export function showFullScreen(grid: MenuGrid, full?: FullScreenSwitch): void {
+  const button = grid.button('fullScreen');
+  if (!button || !full || button.getAttribute('aria-label') === FULL_SCREEN_TEXT[full.state]) return;
+  button.setAttribute('aria-label', FULL_SCREEN_TEXT[full.state]);
+  button.querySelector('.label')!.textContent = FULL_SCREEN_TEXT[full.state];
+  button.querySelector('.icon')!.replaceWith(picture(icon(full.state === 'on' ? 'smallScreen' : 'fullScreen')));
+}
 
 /** Many things need smaller pictures and more columns. */
 export function makeRoom(panel: HTMLElement, grid: MenuGrid, count: number, compactFrom: number): void {

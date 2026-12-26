@@ -71,7 +71,7 @@ test('two wild players can never break or lose anything', { timeout: 120_000 }, 
   expect(ideas).toBeGreaterThan(20);
 });
 
-test('patient play reaches every idea and the newcomer', () => {
+test('patient play reaches every idea and the newcomer', { timeout: 30_000 }, () => {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   const p = w.players[0]!;

@@ -1194,3 +1194,26 @@ test('animal card: a penguin is offered the fish in the basket, at most three ki
   expect(mine(world).basket[food].normal).toBe(0);
   expect(world.animals[0]!.fed).toBeTruthy();
 });
+
+test('title and pause offer the full screen, and say what it does now', () => {
+  const full = { possible: true, state: 'off' as 'off' | 'on' | 'waiting', toggle: vi.fn() };
+  const label = (screen: { el: HTMLElement }) => screen.el.querySelector('[data-id=fullScreen]')?.getAttribute('aria-label');
+  const picked: unknown[] = [];
+  for (const screen of [new TitleScreen([], (p) => picked.push(p), full), new PauseScreen(new Settings(), (p) => picked.push(p), full)]) {
+    full.state = 'off';
+    screen.refresh();
+    expect(label(screen)).toBe(TEXT.fullScreen);
+    full.toggle.mockClear();
+    screen.el.querySelector<HTMLElement>('[data-id=fullScreen]')!.click();
+    expect(full.toggle).toHaveBeenCalledTimes(1);
+    full.state = 'on';
+    screen.refresh();
+    expect(label(screen)).toBe(TEXT.leaveFullScreen);
+    full.state = 'waiting';
+    screen.refresh();
+    expect(label(screen)).toBe(TEXT.touchScreen);
+  }
+  expect(picked).toEqual([]);
+  expect(label(new TitleScreen([], () => {}, { ...full, possible: false }))).toBeUndefined();
+  expect(label(new PauseScreen(new Settings(), () => {}, { ...full, possible: false }))).toBeUndefined();
+});

@@ -4,6 +4,7 @@ import { AudioEngine } from './audio/engine';
 import { StayAwake } from './awake';
 import { soundFor } from './audio/sounds';
 import { TEXT } from './data/en';
+import { FullScreen } from './fullscreen';
 import { InputManager } from './input/manager';
 import { PortraitStudio } from './render/portraits';
 import { QualityControl } from './render/quality';
@@ -13,6 +14,7 @@ import { SaveStore } from './save/store';
 import { daylight } from './render/daylight';
 import { musicNear } from './sim/house';
 import { Settings } from './settings';
+import { stayOnPage } from './stayOnPage';
 import { el, picture } from './ui/dom';
 import { icon, type IconName } from './ui/icons';
 
@@ -32,6 +34,7 @@ function makeScene(): VillageScene | null {
 }
 
 async function start() {
+  stayOnPage(window);
   if (!(await acquireWindowLock())) return showMessage('home', TEXT.alreadyOpen);
   const scene = makeScene();
   if (!scene) return showMessage('sad', TEXT.noGraphics);
@@ -41,7 +44,7 @@ async function start() {
   });
   const settings = new Settings();
   const input = new InputManager(window, () => navigator.getGamepads(), () => settings.keys);
-  const app = new App({ root, scene, input, store, settings, portraits: new PortraitStudio(), graphicsCard: scene.graphicsCard });
+  const app = new App({ root, scene, input, store, settings, portraits: new PortraitStudio(), graphicsCard: scene.graphicsCard, fullScreen: new FullScreen(document) });
   const audio = new AudioEngine(settings);
   const quality = new QualityControl();
 

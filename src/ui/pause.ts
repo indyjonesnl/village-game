@@ -1,7 +1,8 @@
 import { TEXT } from '../data/en';
 import { type Settings, type Volume, VOLUME_STEPS } from '../settings';
+import type { FullScreenSwitch } from '../fullscreen';
 import { el } from './dom';
-import { MenuGrid, type MenuInput, type MenuItem, type Screen } from './menu';
+import { fullScreenItem, MenuGrid, type MenuInput, type MenuItem, showFullScreen, type Screen } from './menu';
 
 export type PausePick = 'play' | 'leave' | 'wardrobe' | 'controls' | 'home';
 
@@ -12,8 +13,9 @@ export class PauseScreen implements Screen {
   constructor(
     private readonly settings: Settings,
     private readonly onPick: (pick: PausePick) => void,
+    private readonly full?: FullScreenSwitch,
   ) {
-    this.grid = new MenuGrid(this.items(), 7);
+    this.grid = new MenuGrid(this.items(), 8);
     this.grid.onClick = (id) => this.choose(id);
     this.el = el('div', 'panel pause', this.grid.el);
   }
@@ -29,6 +31,7 @@ export class PauseScreen implements Screen {
       { id: 'wardrobe', icon: 'wardrobe', label: TEXT.wardrobe, enabled: true },
       volume('music'),
       volume('sound'),
+      ...fullScreenItem(this.full),
       { id: 'controls', icon: 'controls', label: TEXT.controls, enabled: true },
       { id: 'leave', icon: 'leave', label: TEXT.leave, enabled: true },
       { id: 'home', icon: 'home', label: TEXT.home, enabled: true },
@@ -39,10 +42,13 @@ export class PauseScreen implements Screen {
     if (id === 'music' || id === 'sound') {
       this.settings.cycle(id);
       this.grid.setItems(this.items());
-    } else this.onPick(id as PausePick);
+    } else if (id === 'fullScreen') void this.full?.toggle();
+    else this.onPick(id as PausePick);
   }
 
-  refresh(): void {}
+  refresh(): void {
+    showFullScreen(this.grid, this.full);
+  }
 
   handle(input: MenuInput): 'stay' | 'close' {
     if (input.pressed.has('hop') || input.pressed.has('pause')) {

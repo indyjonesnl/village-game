@@ -15,6 +15,13 @@ export function picture(svg: string, className = 'icon'): HTMLElement {
   return element;
 }
 
+/** The name of a button or key. When the player picks up another device, it changes along. */
+export const buttonCap = (action: 'hop' | 'prev' | 'next', name: string): HTMLElement => {
+  const cap = el('span', 'cap', name);
+  cap.dataset.action = action;
+  return cap;
+};
+
 export function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
