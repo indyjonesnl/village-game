@@ -26,6 +26,7 @@ const EVENTS: GameEvent[] = [
   { type: 'animalPainted', slot: 0, animal: 1, kind: 'bunny' },
   { type: 'wentIn', slot: 0 }, { type: 'wentOut', slot: 0 }, { type: 'switched', slot: 0, deco: 1, kind: 'floorLamp', on: true }, { type: 'played', slot: 0, x: 0, z: 0, tune: 2 }, { type: 'hugged', slot: 0, x: 0, z: 0 },
   { type: 'restyled', slot: 0, room: 0, part: 'wall', bought: true },
+  { type: 'farmGrown', slot: 0, part: 'field', x: 0, z: 0 }, { type: 'farmPainted', slot: 0, part: 'roof' },
   { type: 'travelled', slot: 0, to: 'beach' }, { type: 'cast', slot: 0, x: 0, z: 0 }, { type: 'fishBites', slot: 0, x: 0, z: 0 }, { type: 'fishAway', slot: 0, x: 0, z: 0 },
   { type: 'found', slot: 0, id: 'crab', golden: false, first: true, x: 0, z: 0 }, { type: 'donated', slot: 0, id: 'crab', count: 1 },
   { type: 'flowerBought', slot: 0, kind: 'redFlower' }, { type: 'flowerReturned', slot: 0, kind: 'redFlower' }, { type: 'flowerPlanted', slot: 0, kind: 'redFlower', x: 0, z: 0 }, { type: 'flowerPicked', slot: 0, kind: 'redFlower', x: 0, z: 0 },

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { isFarmTile } from './farms';
 import { ANIMALS } from '../data/animals';
 import { RECIPES } from '../data/bakery';
 import { CROPS } from '../data/crops';
@@ -19,12 +20,12 @@ import { MORNING } from './time';
 import type { Animal, Slot, World } from './types';
 import { createWorld, fieldFor } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 3, savedAt: 1, picture: '', world });
 function village(open = true) {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }, { type: 'join', slot: 1, avatar: testAvatar('b') }]);
   w.ideas.push('sunflower', 'strawberry', 'beachPath', 'museum');
-  w.tiles = fieldFor(w.ideas);
+  w.tiles = [...fieldFor(w.ideas), ...w.tiles.filter(isFarmTile)];
   if (open) {
     mine(w).coins = 500;
     w.deeds.finds = 15;

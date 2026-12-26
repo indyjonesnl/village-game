@@ -7,13 +7,14 @@ import { CROP_IDS } from '../data/crops';
 import { FRIEND_IDS } from '../data/friends';
 import { FORAGE_IDS, LOG_TREES } from '../data/forest';
 import { CHESTS, FRUIT_IDS, ISLAND_PALMS } from '../data/island';
+import { COLUMNS_PER_PLOT, FARM_COLUMN, FARM_FIELD, PAINT_PARTS } from '../data/farms';
 import { ROOMS } from '../data/house';
 import { SPOTS } from '../data/layout';
 import { SEASON_IDS } from '../data/seasons';
 import { BALL, BALL_STARTS, SNOWMAN_SPOTS } from '../data/snow';
 import { ORES } from '../data/mountains';
 import { HOUR } from './time';
-import type { FlowerId, Friend, Home, Pack, PaidSeed, Party, ProductId, School, SeasonId, Snowball, Snowman, Tile, World } from './types';
+import type { Farm, FlowerId, Friend, Home, Pack, PaidSeed, Party, ProductId, School, SeasonId, Snowball, Snowman, Tile, World } from './types';
 
 /** Empty soil: a block of the field. Columns left of the first field have negative numbers. */
 function makeTiles(fromColumn: number, columns: number, fromRow: number, rows: number): Tile[] {
@@ -39,6 +40,17 @@ export const fieldFor = (ideas: readonly unknown[]): Tile[] => [
   ...makeTiles(0, 4, 0, 3),
   ...FIELD_IDEAS.filter((id) => ideas.includes(id)).flatMap((id) => FIELD_PARTS[id]()),
 ];
+
+/** The soil of a farm, for every size of its field. */
+export const farmTiles = (plot: number, size: number): Tile[] =>
+  FARM_FIELD.slice(0, size + 1).flatMap(([column, columns, row, rows]) => makeTiles(FARM_COLUMN + plot * COLUMNS_PER_PLOT + column, columns, row, rows));
+export const newFarm = (owner: string): Farm => ({
+  owner,
+  field: 0,
+  house: 0,
+  rooms: ROOMS.map(() => ({ wall: 0, floor: 0 })),
+  paint: Object.fromEntries(PAINT_PARTS.map((part) => [part, null])) as Farm['paint'],
+});
 
 export const newHome = (): Home => ({ walls: [0], floors: [0], rooms: ROOMS.map(() => ({ wall: 0, floor: 0 })) });
 export const newFriend = (): Friend => ({ points: 0, hello: false, gifted: false, treated: false, wish: null });
@@ -113,6 +125,7 @@ export function createWorld(seed: number): World {
     friends: Object.fromEntries(FRIEND_IDS.map((id) => [id, newFriend()])) as World['friends'],
     oven: [],
     home: newHome(),
+    farms: [],
     shells: [],
     insects: [],
     forage: [],

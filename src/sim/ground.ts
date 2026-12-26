@@ -2,6 +2,7 @@ import { INTERIOR_X } from '../data/interiors';
 import { DECORATIONS } from '../data/decorations';
 import { ANIMAL_STORE, BAKERY, BOUND, FLOWER_SHOP, HOUSES, LAMPS, MUSEUM, PATH_WIDTH, pathDistance, PLACES, type Point, SCHOOL, SHOP, TILE, tileCenter, WORKSHOP } from '../data/layout';
 import { isSand } from './beach';
+import { isMeadow } from './farms';
 import { isClearing } from './forest';
 import { isIsle } from './island';
 import { isFree } from './movement';
@@ -27,6 +28,7 @@ export function isGrass(gx: number, gz: number): boolean {
   if (regionOf(gx) === 'mountains') return isSlope(gx, gz);
   if (regionOf(gx) === 'snow') return isValley(gx, gz);
   if (regionOf(gx) === 'island') return isIsle(gx, gz);
+  if (regionOf(gx) === 'farms') return isMeadow(gx, gz);
   // The floor of the cave is rock, the hill is for sledges, and nothing stands under water.
   if (gx > INTERIOR_X.museum || ['cave', 'sledge', 'reef'].includes(regionOf(gx))) return false;
   const key = `${gx},${gz}`;

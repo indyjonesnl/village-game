@@ -1,3 +1,4 @@
+import type { PaintPart } from '../data/farms';
 import type { InteriorId } from '../data/interiors';
 export type Slot = 0 | 1;
 export type CropId = 'carrot' | 'sunflower' | 'wheat' | 'strawberry' | 'tomato' | 'pumpkin' | 'cabbage' | 'watermelon' | 'pineapple';
@@ -76,6 +77,18 @@ export interface Tile extends Owned {
   sprinkler: boolean;
   /** A large sprinkler, which reaches one tile further. */
   big?: true;
+}
+
+/** A character's own house and land. */
+export interface Farm {
+  /** The character it belongs to. */
+  owner: string;
+  /** How often each of them has grown. */
+  field: number;
+  house: number;
+  rooms: Home['rooms'];
+  /** Chosen colours; null is the owner's own. */
+  paint: Record<PaintPart, number | null>;
 }
 
 export interface Deeds {
@@ -433,6 +446,8 @@ export interface World {
   friends: Record<FriendId, Friend>;
   oven: Bake[];
   home: Home;
+  /** One for each character, in the order of the plots. */
+  farms: Farm[];
   shells: Shell[];
   /** They come and go, and are not saved. */
   insects: Insect[];

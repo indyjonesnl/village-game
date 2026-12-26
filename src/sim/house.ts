@@ -1,8 +1,10 @@
-import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, FIXED, INDOOR_X, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
+import { PLOTS } from '../data/farms';
+import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, DOORWAYS, dwellingAt, dwellingX, FIXED, INDOOR_X, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES } from '../data/house';
 import { STAGE } from '../data/festivals';
 import { GAP, MUSEUM_ROOMS } from '../data/interiors';
 import type { Point } from '../data/layout';
 import { BEACH } from './beach';
+import { FARM_AREA } from './farms';
 import { FOREST } from './forest';
 import { ISLAND, REEF } from './island';
 import { CAVE, MOUNTAINS } from './mountains';
@@ -16,21 +18,32 @@ import type { Pack, World } from './types';
 const TOUCH = 1e-6;
 
 export { isIndoors } from './regions';
+/** Rooms are numbered through: first those of the family house, then those of each farmhouse. */
+export const firstRoom = (x: number): number => dwellingAt(x) * ROOMS.length;
 export const roomOpen = (world: World, room: number): boolean => {
+  if (room >= ROOMS.length) {
+    const farm = world.farms[Math.floor(room / ROOMS.length) - 1];
+    return !!farm && room % ROOMS.length <= farm.house;
+  }
   const found = ROOMS[room];
   return !!found && (found.idea === null || world.ideas.includes(found.idea));
 };
+/** The wallpaper and floor of a room. */
+export const roomStyle = (world: World, room: number) =>
+  (room < ROOMS.length ? world.home.rooms : world.farms[Math.floor(room / ROOMS.length) - 1]!.rooms)[room % ROOMS.length]!;
 
 /** Whether a circle fits here, inside the walls and clear of what belongs to the house. */
-function houseFree(world: World, x: number, z: number, radius: number): boolean {
+function houseFree(world: World, wx: number, z: number, radius: number): boolean {
+  const x = wx - dwellingX(dwellingAt(wx));
+  const first = firstRoom(wx);
   const r = radius - TOUCH;
   if (FIXED.some((f) => Math.abs(f.x - x) < f.w / 2 + r && Math.abs(f.z - z) < f.d / 2 + r)) return false;
-  if (ROOMS.some((room, i) => x >= room.x0 + r && x <= room.x1 - r && z >= ROOM_BACK + r && z <= ROOM_FRONT - r && roomOpen(world, i))) return true;
-  return DOORWAYS.some((door) => Math.abs(door.x - x) <= radius + TOUCH && Math.abs(z - DOORWAY_Z) <= DOORWAY_HALF - r && roomOpen(world, door.room));
+  if (ROOMS.some((room, i) => x >= room.x0 + r && x <= room.x1 - r && z >= ROOM_BACK + r && z <= ROOM_FRONT - r && roomOpen(world, first + i))) return true;
+  return DOORWAYS.some((door) => Math.abs(door.x - x) <= radius + TOUCH && Math.abs(z - DOORWAY_Z) <= DOORWAY_HALF - r && roomOpen(world, first + door.room));
 }
 
 /** The places outside the village and the house. */
-const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, mountains: MOUNTAINS, cave: CAVE, snow: SNOW, sledge: HILL, island: ISLAND, reef: REEF, ...INTERIOR_AREAS, village: null, house: null })[regionOf(x)];
+const areaOf = (x: number) => ({ beach: BEACH, forest: FOREST, mountains: MOUNTAINS, cave: CAVE, snow: SNOW, sledge: HILL, island: ISLAND, reef: REEF, farms: FARM_AREA, ...INTERIOR_AREAS, village: null, house: null, farmhouse: null })[regionOf(x)];
 
 /** Whether a circle can be here, wherever that is. */
 export function free(world: World, x: number, z: number, radius: number): boolean {
@@ -48,7 +61,7 @@ export function move(world: World, x: number, z: number, dx: number, dz: number,
 }
 
 const OPENINGS = [
-  ...DOORWAYS.map(({ x }) => ({ x, z: DOORWAY_Z, half: DOORWAY_HALF })),
+  ...Array.from({ length: PLOTS + 1 }, (_, i) => dwellingX(i)).flatMap((from) => DOORWAYS.map(({ x }) => ({ x: from + x, z: DOORWAY_Z, half: DOORWAY_HALF }))),
   ...MUSEUM_ROOMS.slice(1).map(({ x0 }) => ({ x: x0, ...GAP })),
 ];
 /** Whether an inner wall stands between two points. */
@@ -66,7 +79,7 @@ export function restyle(world: World, pack: Pack, room: number, part: 'wall' | '
     pack.coins -= info.price;
     owned.push(style);
   }
-  world.home.rooms[room]![part] = style;
+  roomStyle(world, room)[part] = style;
   return known ? 'changed' : 'bought';
 }
 

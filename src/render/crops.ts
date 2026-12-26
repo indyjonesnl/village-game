@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { CROP_IDS } from '../data/crops';
+import { FARM_FIELD, PLOTS } from '../data/farms';
 import { TILE, tileCenter } from '../data/layout';
 import { canWater, isRipe, isWet, ripeAt } from '../sim/farming';
 import { ownColor } from '../sim/packs';
 import { inSeason } from '../sim/seasons';
 import type { CropId, World } from '../sim/types';
-import { FIELD_IDEAS, fieldFor } from '../sim/world';
+import { farmTiles, FIELD_IDEAS, fieldFor } from '../sim/world';
 import { ball, block, cone, jewel, paint, pill, ring, Shaper, tube } from './shaper';
 
-const MAX_TILES = fieldFor(FIELD_IDEAS).length;
+const MAX_TILES = fieldFor(FIELD_IDEAS).length + PLOTS * farmTiles(0, FARM_FIELD.length).length;
 const STAGES = 4;
 const LEAF = '#5fb548';
 const DEEP = '#3f8f3a';

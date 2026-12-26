@@ -8,18 +8,20 @@ import type { WildKind } from '../data/wild';
 import { CROP_IDS } from '../data/crops';
 import { PARCELS, STAGE } from '../data/festivals';
 import { FLOWER_IDS } from '../data/flowers';
-import { DOORMAT, ROOMS } from '../data/house';
+import { FARM_BOARD, FARM_EXIT, plotX } from '../data/farms';
+import { DOORMAT, dwellingAt, dwellingX, ROOMS } from '../data/house';
 import { ANIMAL_STORE, PLACES, type Point, tileCenter } from '../data/layout';
 import { beachOpen, museumOpen, waterAhead } from './beach';
 import { anythingToSell, bakeryOpen, storeOpen } from './economy';
 import { canWater, isRipe } from './farming';
 import { canDecorate, decoAhead, decoSpot, freeSeat, layerOf } from './decorations';
+import { farmDoor, ownPlot, plotAt } from './farms';
 import { canFence, cellAhead, fenceAt } from './fences';
 import { hasParcel } from './festivals';
 import { forestOpen } from './forest';
 import { canPlantFlower, flowerShopOpen } from './flowers';
 import { flowerAt } from './ground';
-import { roomOpen, wallBetween } from './house';
+import { firstRoom, roomOpen, wallBetween } from './house';
 import { islandOpen } from './island';
 import { cartRuns, hallOpen, mountainOpen } from './mountains';
 import { packOf } from './packs';
@@ -37,7 +39,8 @@ import type { DecoKind, FindId, FriendId, LessonId, Player, Slot, World } from '
 export type TileAction = 'plant' | 'water' | 'harvest' | 'placeSprinkler' | 'pickSprinkler';
 export type Target =
   | { kind: 'tile'; index: number; action: TileAction }
-  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' | 'chest' }
+  | { kind: 'crate' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'ideaTree' | 'bed' | 'wardrobe' | 'homeDoor' | 'doormat' | 'chest' | 'farmBoard' }
+  | { kind: 'farmDoor'; farm: number }
   | { kind: 'catalog'; room: number }
   /** The way into the museum or the school, and out again. */
   | { kind: 'enter' | 'exit'; place: InteriorId }
@@ -47,7 +50,7 @@ export type Target =
   /** A table in the bakery, for whoever has something to eat. */
   | { kind: 'table'; index: number }
   | { kind: 'lesson'; game: LessonId }
-  | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'village' }
+  | { kind: 'gate'; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'farms' | 'village' }
   | { kind: 'sledge' }
   /** What stands on the crossing during a festival, and this child's own parcel. */
   | { kind: 'stage' | 'parcel' }
@@ -181,9 +184,21 @@ export function findTarget(world: World, slot: Slot): Target {
   world.rocks.forEach((taps, index) => taps > 0 && consider({ kind: 'rock', index }, ORES[index]!, 0, 0.5));
   // Measured from the bark, not from the middle of the thick trunk.
   consider({ kind: 'ideaTree' }, PLACES.ideaTree, 0, TRUNK);
-  for (const kind of ['decoCart', 'chest', 'bed', 'wardrobe', 'homeDoor'] as const) if (kind !== 'bed' || !player.woke) consider({ kind }, PLACES[kind]);
-  consider({ kind: 'doormat' }, DOORMAT);
-  ROOMS.forEach((room, i) => roomOpen(world, i) && consider({ kind: 'catalog', room: i }, room.catalog));
+  // Every house has the same places inside.
+  const house = dwellingX(dwellingAt(player.x));
+  for (const kind of ['decoCart', 'chest', 'bed', 'wardrobe', 'homeDoor'] as const) if (kind !== 'bed' || !player.woke) consider({ kind }, kind === 'bed' || kind === 'wardrobe' ? { x: house + PLACES[kind].x, z: PLACES[kind].z } : PLACES[kind]);
+  consider({ kind: 'doormat' }, { x: house + DOORMAT.x, z: DOORMAT.z });
+  ROOMS.forEach(({ catalog }, i) => {
+    const room = firstRoom(player.x) + i;
+    if (roomOpen(world, room)) consider({ kind: 'catalog', room }, { x: house + catalog.x, z: catalog.z });
+  });
+  consider({ kind: 'gate', to: 'farms' }, PLACES.farmGate);
+  if (region === 'farms') {
+    const plot = plotAt(player.x)!;
+    consider({ kind: 'gate', to: 'village' }, { x: plotX(plot) + FARM_EXIT.x, z: FARM_EXIT.z });
+    if (world.farms[plot]) consider({ kind: 'farmDoor', farm: plot }, farmDoor(plot));
+    if (plot === ownPlot(world, player.avatarId)) consider({ kind: 'farmBoard' }, { x: plotX(plot) + FARM_BOARD.x, z: FARM_BOARD.z });
+  }
   // The net is for insects first; whatever else is near can wait.
   if (player.held === 'net') {
     for (const insect of world.insects) consider({ kind: 'insect', id: insect.id }, insect, -1);

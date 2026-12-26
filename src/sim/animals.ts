@@ -7,10 +7,13 @@ import { SLEDGE_STAND, SNOW_ENTRANCE } from '../data/snow';
 import { BEACH_ENTRANCE } from '../data/beach';
 import { FISH, SHELLS } from '../data/finds';
 import { FOREST_ENTRANCE } from '../data/forest';
+import { FARM_ENTRANCE, plotX } from '../data/farms';
+import { dwellingAt, dwellingX } from '../data/house';
 import { type InteriorId, INTERIORS } from '../data/interiors';
 import { CAVE_ENTRANCE, MOUNTAIN_ENTRANCE } from '../data/mountains';
 import { type Point, TILE, tileCenter } from '../data/layout';
 import { storeOpen } from './economy';
+import { plotAt } from './farms';
 import { solidAt } from './ground';
 import { ENTRANCE, free, move } from './house';
 import { playerAt } from './players';
@@ -63,7 +66,7 @@ function freeNear(world: World, x: number, z: number): Point {
     }
   const region = regionOf(x);
   if (region in INTERIORS) return INTERIORS[region as InteriorId].entrance;
-  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, mountains: MOUNTAIN_ENTRANCE, cave: CAVE_ENTRANCE, snow: SNOW_ENTRANCE, sledge: SNOW_ENTRANCE, island: ISLAND_ENTRANCE, reef: ISLAND_ENTRANCE, village: { x: 0, z: 20 } }[region as Exclude<typeof region, InteriorId>];
+  return { house: ENTRANCE, beach: BEACH_ENTRANCE, forest: FOREST_ENTRANCE, mountains: MOUNTAIN_ENTRANCE, cave: CAVE_ENTRANCE, snow: SNOW_ENTRANCE, sledge: SNOW_ENTRANCE, island: ISLAND_ENTRANCE, reef: ISLAND_ENTRANCE, farms: { x: plotX(plotAt(x) ?? 0) + FARM_ENTRANCE.x, z: FARM_ENTRANCE.z }, farmhouse: { x: dwellingX(dwellingAt(x)) + ENTRANCE.x, z: ENTRANCE.z }, village: { x: 0, z: 20 } }[region as Exclude<typeof region, InteriorId>];
 }
 
 function settle(world: World, a: Animal, near: Point): void {

@@ -332,6 +332,17 @@ export const TEXT = {
   version: 'Version',
   uploadFailed: 'That file is not a village from this game.',
   names: 'Names stay on this computer.',
+  yourFarm: 'This farm is all yours!',
+  largerField: 'Larger field',
+  largerHouse: 'Larger house',
+  paint_roof: 'Roof',
+  paint_walls: 'Walls',
+  paint_door: 'Door',
+  paint_mat: 'Doormat',
+  paint_fence: 'Fence',
+  paint_edge: 'Edge of the field',
+  usualColor: 'Usual colour',
+  color: 'Colour',
 } as const;
 
 export type TextKey = keyof typeof TEXT;

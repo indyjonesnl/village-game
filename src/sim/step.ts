@@ -1,3 +1,6 @@
+import { FARM_ENTRANCE, type FarmPart, type PaintPart, plotX } from '../data/farms';
+import { dwellingAt, dwellingX } from '../data/house';
+import { farmDoor, growFarm, ownPlot, paintFarm, plotAt } from './farms';
 import { RAINBOW } from '../data/animals';
 import { BEACH_ENTRANCE } from '../data/beach';
 import { FOREST_ENTRANCE, LOG_TREES } from '../data/forest';
@@ -76,6 +79,9 @@ export type Command =
   | { type: 'eatSoup'; slot: Slot }
   | { type: 'hang'; slot: Slot; kind: number }
   | { type: 'restyle'; slot: Slot; room: number; part: 'wall' | 'floor'; style: number }
+  /** On a character's own farm; no colour means their own. */
+  | { type: 'growFarm'; slot: Slot; part: FarmPart }
+  | { type: 'paintFarm'; slot: Slot; part: PaintPart; color: number | null }
   | { type: 'rename'; slot: Slot; animal: number; name: string }
   /** A handful of coins for the piggy bank of an idea. */
   | { type: 'payIdea'; slot: Slot; id: IdeaId }
@@ -94,7 +100,7 @@ export type GameEvent =
   | { type: 'moved'; slot: Slot; from: Holder; to: Holder; key: StockKey; count: number }
   | { type: 'chestEmptied'; slot: Slot; fairly: boolean }
   | { type: 'sprinklerPlaced' | 'sprinklerPicked'; slot: Slot; tile: number }
-  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' | 'party' | 'treat' | 'chest' | 'give' }
+  | { type: 'openMenu'; slot: Slot; menu: 'sell' | 'shop' | 'animalStore' | 'decoCart' | 'bakery' | 'museum' | 'flowerShop' | 'school' | 'workshop' | 'decoBox' | 'ideas' | 'wardrobe' | 'party' | 'treat' | 'chest' | 'give' | 'farm' }
   | { type: 'openMenu'; slot: Slot; menu: 'deco'; deco: number }
   | { type: 'openMenu'; slot: Slot; menu: 'friend'; villager: FriendId }
   | { type: 'openMenu'; slot: Slot; menu: 'catalog'; room: number }
@@ -103,7 +109,9 @@ export type GameEvent =
   | { type: 'admired'; slot: Slot; id: FindId }
   | { type: 'donations'; slot: Slot; coins: number }
   | { type: 'wentIn' | 'wentOut'; slot: Slot }
-  | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'reef' | 'village' }
+  | { type: 'travelled'; slot: Slot; to: 'beach' | 'forest' | 'mountains' | 'cave' | 'snow' | 'island' | 'reef' | 'farms' | 'village' }
+  | { type: 'farmGrown'; slot: Slot; part: FarmPart; x: number; z: number }
+  | { type: 'farmPainted'; slot: Slot; part: PaintPart }
   | { type: 'opened'; slot: Slot; chest: number; x: number; z: number }
   | { type: 'shaken'; slot: Slot; palm: number; x: number; z: number; fruit: FruitId | null }
   | { type: 'sledging'; slot: Slot }
@@ -367,7 +375,7 @@ function act(world: World, player: Player): GameEvent[] {
     case 'wardrobe':
       return [{ type: 'openMenu', slot, menu: 'wardrobe' }];
     case 'bed':
-      return sleep(player, { ...PLACES.bed, turn: 0, id: null });
+      return sleep(player, { x: dwellingX(dwellingAt(player.x)) + PLACES.bed.x, z: PLACES.bed.z, turn: 0, id: null });
     case 'enter':
       goIn(player, target.place);
       receive(world, target.place);
@@ -384,17 +392,26 @@ function act(world: World, player: Player): GameEvent[] {
     case 'homeDoor':
       Object.assign(player, ENTRANCE, { facing: Math.PI, hopTicks: 0 });
       return [{ type: 'wentIn', slot }];
-    case 'doormat':
-      Object.assign(player, { x: PLACES.homeDoor.x, z: PLACES.homeDoor.z + 1.4, facing: 0, hopTicks: 0 });
+    case 'farmDoor':
+      Object.assign(player, { x: dwellingX(target.farm + 1) + ENTRANCE.x, z: ENTRANCE.z, facing: Math.PI, hopTicks: 0 });
+      return [{ type: 'wentIn', slot }];
+    case 'farmBoard':
+      return [{ type: 'openMenu', slot, menu: 'farm' }];
+    case 'doormat': {
+      const plot = plotAt(player.x);
+      const door = plot === null ? PLACES.homeDoor : farmDoor(plot);
+      Object.assign(player, { x: door.x, z: door.z + 1.4, facing: 0, hopTicks: 0 });
       return [{ type: 'wentOut', slot }];
+    }
     case 'gate': {
       const { to } = target;
       // Everybody arrives with their back to the gate.
       const west = -Math.PI / 2;
-      const { beachGate, forestGate, mountainGate } = PLACES;
+      const { beachGate, forestGate, mountainGate, farmGate } = PLACES;
       const from = regionOf(player.x);
       const home =
         from === 'forest' ? { x: forestGate.x + 1.8, z: forestGate.z, facing: -west }
+        : from === 'farms' ? { x: farmGate.x - 1.8, z: farmGate.z, facing: west }
         : from === 'mountains' ? { x: mountainGate.x, z: mountainGate.z + 1.8, facing: 0 }
         : { x: beachGate.x, z: beachGate.z - 1.8, facing: Math.PI };
       const at = {
@@ -404,6 +421,7 @@ function act(world: World, player: Player): GameEvent[] {
         mountains: from === 'cave' ? { x: CAVE_MOUTH.x, z: CAVE_MOUTH.z + 1.8, facing: 0 } : from === 'snow' ? { x: CABLE_BASE.x, z: CABLE_BASE.z + 1.6, facing: 0 } : { ...MOUNTAIN_ENTRANCE, facing: Math.PI },
         snow: { ...SNOW_ENTRANCE, facing: Math.PI },
         cave: { ...CAVE_ENTRANCE, facing: Math.PI },
+        farms: { x: plotX(Math.max(0, ownPlot(world, player.avatarId))) + FARM_ENTRANCE.x, z: FARM_ENTRANCE.z, facing: Math.PI },
         village: home,
       }[to];
       Object.assign(player, at, { hopTicks: 0 });
@@ -629,6 +647,13 @@ function run(world: World, command: Command): GameEvent[] {
       const done = restyle(world, pack, room, part, command.style);
       return done ? [{ type: 'restyled', slot, room, part, bought: done === 'bought' }] : [];
     }
+    case 'growFarm': {
+      const { part } = command;
+      const at = growFarm(world, pack, player, part);
+      return at ? [{ type: 'farmGrown', slot, part, ...at }] : [];
+    }
+    case 'paintFarm':
+      return paintFarm(world, player, command.part, command.color) ? [{ type: 'farmPainted', slot, part: command.part }] : [];
     case 'come': case 'feed': case 'animalColor': case 'rename': case 'returnAnimal':
       return care(world, player, command);
     case 'saveAvatar':

@@ -108,6 +108,8 @@ export function soundFor(event: GameEvent): SoundName {
     case 'played': return PIANO[event.tune % PIANO.length]!;
     case 'hugged': return 'hum';
     case 'restyled': return event.bought ? 'buy' : 'open';
+    case 'farmGrown': return 'idea';
+    case 'farmPainted': return 'open';
     case 'giftPiece': return 'gift';
     case 'travelled': return event.to === 'reef' ? 'dive' : 'door';
     case 'opened': return 'pick';

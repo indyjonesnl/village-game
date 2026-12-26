@@ -90,7 +90,7 @@ export const COSY_KINDS: DecoKind[] = [...SHOP_DECOS, 'birdhouse', 'logBench', '
 export const GARDEN_SHOP = SHOP_DECOS.filter((kind) => !DECORATIONS[kind].home);
 export const HOME_SHOP = SHOP_DECOS.filter((kind) => DECORATIONS[kind].home);
 export const DECO_COLORS = ['#e4572e', '#ffc93c', '#5fb548', '#4cc9f0', '#8f6fc4', '#ff8fab'];
-export const MAX_DECORATIONS = 200;
+export const MAX_DECORATIONS = 300;
 
 /** What a cosier village brings, by the number of hearts. */
 export const COSY_PRESENTS: { hearts: number; hat?: GiftHat; piece?: DecoKind }[] = [

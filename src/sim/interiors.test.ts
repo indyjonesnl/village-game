@@ -13,7 +13,7 @@ import { HOUR, MORNING } from './time';
 import type { FriendId, World } from './types';
 import { createWorld } from './world';
 
-const file = (world: unknown) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(world)) });
+const file = (world: unknown) => ({ format: 'village-game', version: 3, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(world)) });
 
 /** A village with a museum and a school; everybody stands far from their doors. */
 function village(children = 1): World {

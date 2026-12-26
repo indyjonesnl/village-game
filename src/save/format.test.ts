@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { ripeAt, WET_TICKS } from '../sim/farming';
+import { isFarmTile } from '../sim/farms';
 import { step } from '../sim/step';
 import { mine, testAvatar } from '../sim/testing';
 import type { IdeaId } from '../sim/types';
@@ -11,7 +12,7 @@ const makeFile = (): SaveFile => {
   const world = createWorld(1);
   step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
   mine(world).coins = 12;
-  return { format: 'village-game', version: 2, savedAt: 1000, picture: '', world };
+  return { format: 'village-game', version: 3, savedAt: 1000, picture: '', world };
 };
 const reason = (action: () => unknown) => {
   try {
@@ -29,7 +30,7 @@ test('a round trip gives the same village with nobody in it', () => {
 });
 
 test('a save from a newer game is recognised', () => {
-  expect(reason(() => readSave({ ...makeFile(), version: 3 }))).toBe('newer');
+  expect(reason(() => readSave({ ...makeFile(), version: 4 }))).toBe('newer');
 });
 
 test('files that are not villages are refused', () => {
@@ -76,7 +77,7 @@ test.each([['bigField'], ['bigField', 'wideField'], ['bigField', 'wideField', 'h
   const file = makeFile();
   file.world.ideas = ['sunflower', ...ideas.filter(Boolean)];
   file.world.tiles = fieldFor(file.world.ideas);
-  expect(readSave(file).world.tiles).toEqual(file.world.tiles);
+  expect(readSave(file).world.tiles.filter((t) => !isFarmTile(t))).toEqual(file.world.tiles);
 });
 
 test('a kind of flower that did not exist yet simply has none', () => {

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES, stylePicture } from '../data/house';
+import { DOORMAT, DOORWAY_HALF, DOORWAY_Z, dwellingAt, dwellingX, ROOM_BACK, ROOM_FRONT, ROOMS, STYLES, stylePicture } from '../data/house';
 import { PLACES } from '../data/layout';
-import { isIndoors, roomOpen } from '../sim/house';
+import { isIndoors, roomOpen, roomStyle } from '../sim/house';
 import type { World } from '../sim/types';
 import { shines } from './decorations';
+import { emblemShape } from './emblems';
+import { partColor } from './farms';
 import { ball, block, pill, Shaper, star, type Triple } from './shaper';
 
 const HEIGHT = 2.6;
@@ -16,7 +18,7 @@ const WOOD = '#c98a4b';
 const TRIM = '#fff8ea';
 
 /** What stays in the house: the bed, the wardrobe and the catalogues. */
-function furniture(world: World): THREE.Mesh {
+function furniture(world: World, dwelling: number): THREE.Mesh {
   const s = new Shaper<'f'>();
   const { bed, wardrobe } = PLACES;
   const at = (p: { x: number; z: number }, x: number, y: number, z: number): Triple => [p.x + x, y, p.z + z];
@@ -36,7 +38,7 @@ function furniture(world: World): THREE.Mesh {
 
 
   ROOMS.forEach(({ catalog }, i) => {
-    if (!roomOpen(world, i)) return;
+    if (!roomOpen(world, dwelling * ROOMS.length + i)) return;
     s.add('f', block(0.96, 0.8, 0.46), WOOD, { at: at(catalog, 0, 0.42, 0) });
     s.add('f', block(1.04, 0.07, 0.54), '#a86f3f', { at: at(catalog, 0, 0.85, 0) });
     for (const x of [-0.24, 0.24]) s.add('f', block(0.4, 0.62, 0.03), '#dba768', { at: at(catalog, x, 0.42, 0.23) });
@@ -47,9 +49,12 @@ function furniture(world: World): THREE.Mesh {
       s.add('f', block(0.2, 0.02, 0.14), side < 0 ? '#e4572e' : '#4cc9f0', { at: at(catalog, side * 0.17, 1.1, -0.03), turn: [0.6, 0, 0] });
     }
   });
-  s.add('f', block(1.3, 0.03, 0.7), '#5fb548', { at: at(DOORMAT, 0, 0.015, 0) });
-  s.add('f', block(1.1, 0.035, 0.52), '#8ed17a', { at: at(DOORMAT, 0, 0.018, 0) });
-  s.add('f', star(0.17), '#fff3dc', { at: at(DOORMAT, 0, 0.03, 0), turn: [-Math.PI / 2, 0, 0] });
+  // On a farm the doormat shows whose house it is.
+  const farm = world.farms[dwelling - 1];
+  const owner = farm && world.avatars.find((a) => a.id === farm.owner);
+  s.add('f', block(1.3, 0.03, 0.7), farm ? '#5b4636' : '#5fb548', { at: at(DOORMAT, 0, 0.015, 0) });
+  s.add('f', block(1.1, 0.035, 0.52), farm ? partColor(world, dwelling - 1, 'mat') : '#8ed17a', { at: at(DOORMAT, 0, 0.018, 0) });
+  s.add('f', owner ? emblemShape(owner.emblem, 0.42) : star(0.17), '#fff3dc', { at: at(DOORMAT, 0, 0.03, 0), turn: [-Math.PI / 2, 0, 0] });
   return s.mesh('f');
 }
 
@@ -63,6 +68,15 @@ export class HouseView {
   private readonly papers = new Map<string, THREE.MeshStandardMaterial>();
   private readonly sky = new THREE.MeshBasicMaterial();
   private built = '';
+
+  /** The family house, or one of the farmhouses. */
+  constructor(private readonly dwelling = 0) {
+    this.group.position.x = dwellingX(dwelling);
+  }
+
+  private isOpen(world: World, room: number): boolean {
+    return roomOpen(world, this.dwelling * ROOMS.length + room);
+  }
 
   private paper(part: 'wall' | 'floor', style: number): THREE.MeshStandardMaterial {
     const key = `${part}${style}`;
@@ -92,14 +106,15 @@ export class HouseView {
   private build(world: World): void {
     for (const child of this.group.children) (child as THREE.Mesh).geometry.dispose();
     this.group.clear();
-    this.group.add(furniture(world));
-    const open = ROOMS.filter((_, i) => roomOpen(world, i));
-    Object.assign(this.span, { x0: Math.min(...open.map((r) => r.x0)), x1: Math.max(...open.map((r) => r.x1)) });
+    this.group.add(furniture(world, this.dwelling));
+    const open = ROOMS.filter((_, i) => this.isOpen(world, i));
+    const from = this.group.position.x;
+    Object.assign(this.span, { x0: from + Math.min(...open.map((r) => r.x0)), x1: from + Math.max(...open.map((r) => r.x1)) });
     const trim = new Shaper<'t' | 'glass'>();
     const add = (w: number, h: number, d: number, color: string, at: Triple) => trim.add('t', block(w, h, d), color, { at });
     ROOMS.forEach((room, i) => {
-      if (!roomOpen(world, i)) return;
-      const { wall, floor } = world.home.rooms[i]!;
+      if (!this.isOpen(world, i)) return;
+      const { wall, floor } = roomStyle(world, this.dwelling * ROOMS.length + i);
       const [w, middle, center] = [room.x1 - room.x0, (room.x0 + room.x1) / 2, (ROOM_BACK + ROOM_FRONT) / 2];
       this.sheet('floor', floor, w, DEPTH, [middle, 0, center], [-Math.PI / 2, 0, 0]);
       this.sheet('wall', wall, w, HEIGHT, [middle, HEIGHT / 2, ROOM_BACK], [0, 0, 0]);
@@ -111,7 +126,7 @@ export class HouseView {
         const x = edge - (side * THICK) / 2;
         const turn: Triple = [0, (-side * Math.PI) / 2, 0];
         const next = ROOMS.findIndex((other) => other !== room && (side < 0 ? other.x1 : other.x0) === edge);
-        const door = next >= 0 && roomOpen(world, next);
+        const door = next >= 0 && this.isOpen(world, next);
         const [from, to] = [DOORWAY_Z - DOORWAY_HALF, DOORWAY_Z + DOORWAY_HALF];
         for (const [a, b, low] of door ? [[ROOM_BACK, from, 0], [to, ROOM_FRONT, 0], [from, to, DOOR_HEIGHT]] as const : [[ROOM_BACK, ROOM_FRONT, 0]] as const) {
           this.sheet('wall', wall, b - a, HEIGHT - low, [x, (HEIGHT + low) / 2, (a + b) / 2], turn);
@@ -139,13 +154,13 @@ export class HouseView {
   }
 
   update(world: World, sky: THREE.Color, night: boolean): void {
-    const key = JSON.stringify([world.home.rooms, ROOMS.map((_, i) => roomOpen(world, i))]);
+    const key = JSON.stringify([ROOMS.map((_, i) => this.isOpen(world, i) && roomStyle(world, this.dwelling * ROOMS.length + i)), this.dwelling > 0 && [world.farms[this.dwelling - 1]!.paint, world.avatars.map((a) => [a.color, a.emblem])]]);
     if (key !== this.built) {
       this.built = key;
       this.build(world);
     }
     this.sky.color.copy(sky);
-    const lamps = world.decorations.filter((d) => isIndoors(d.gx) && shines(d, true)).length;
+    const lamps = world.decorations.filter((d) => isIndoors(d.gx) && dwellingAt(d.gx) === this.dwelling && shines(d, true)).length;
     // Never too dark to play, and lamps make it cosy at night.
     this.brightness = night ? Math.min(1, 0.62 + lamps * 0.13) : 1;
   }

@@ -33,7 +33,7 @@ export const ANIMAL_COLORS = 3;
 /** All colours of the rainbow, for the best friends of the animal store. */
 export const RAINBOW = ANIMAL_COLORS;
 export const FENCE_PRICE = 5;
-export const MAX_FENCES = 200;
+export const MAX_FENCES = 400;
 
 /** Chances for golden goods. Care only ever adds to them. */
 export const LUCK = { always: 0.1, petted: 0.1, fed: 0.15, favourite: 0.3, capybara: 0.25, fedCapybara: 0.2 };

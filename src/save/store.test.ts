@@ -13,7 +13,7 @@ beforeEach(() => {
 const makeFile = (coins: number): SaveFile => {
   const world = createWorld(1);
   mine(world).coins = coins;
-  return { format: 'village-game', version: 2, savedAt: coins, picture: '', world };
+  return { format: 'village-game', version: 3, savedAt: coins, picture: '', world };
 };
 const raw = async (key: string, value?: unknown) => {
   const db = await openDB('village-game', 1);
@@ -57,10 +57,10 @@ test('a village from a newer game is never overwritten or replaced by an older c
   const store = await SaveStore.open();
   await store.save(0, makeFile(1));
   await store.save(0, makeFile(2));
-  await raw('0:current', { ...makeFile(3), version: 3 });
+  await raw('0:current', { ...makeFile(3), version: 4 });
   await expect(store.load(0)).rejects.toThrow('newer');
   await expect(store.save(0, makeFile(4))).rejects.toThrow();
-  expect((await raw('0:current')).version).toBe(3);
+  expect((await raw('0:current')).version).toBe(4);
 });
 
 test('removing a village empties its slot', async () => {

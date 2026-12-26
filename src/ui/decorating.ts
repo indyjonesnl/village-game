@@ -2,7 +2,7 @@ import { COSY_PRESENTS, DECO_COLORS, DECO_KINDS, DECORATIONS, GARDEN_SHOP, HOME_
 import { TEXT } from '../data/en';
 import { STYLES, stylePicture } from '../data/house';
 import { decoById } from '../sim/decorations';
-import { isIndoors } from '../sim/house';
+import { isIndoors, roomStyle } from '../sim/house';
 import { playerAt } from '../sim/players';
 import { packAt } from '../sim/packs';
 import type { Command } from '../sim/step';
@@ -83,7 +83,7 @@ export abstract class DecoScreen implements Screen {
 const stock = (count: number) => el('span', 'stock', String(count));
 
 const possible = ({ coins, decoBox }: Pack, kind: DecoKind, givingBack: boolean): boolean => (givingBack ? decoBox[kind] > 0 : coins >= DECORATIONS[kind].price);
-const priceTag = (price: number) => el('span', 'price', picture(icon('coin')), String(price));
+export const priceTag = (price: number) => el('span', 'price', picture(icon('coin')), String(price));
 const forSale = (pack: Pack, kind: DecoKind, givingBack: boolean): MenuItem => ({
   id: kind,
   icon: kind,
@@ -150,7 +150,7 @@ export class CatalogScreen extends DecoScreen {
   protected state() {
     const { coins, decoBox } = this.pack;
     const { home } = this.world();
-    return [coins, decoBox, home, this.page, this.givingBack];
+    return [coins, decoBox, home, roomStyle(this.world(), this.room), this.page, this.givingBack];
   }
 
   private open(page: Page): void {
@@ -200,7 +200,7 @@ export class CatalogScreen extends DecoScreen {
       })),
       back,
     ]);
-    this.grid.button(`${page}${world.home.rooms[this.room]![page]}`)?.classList.add('on');
+    this.grid.button(`${page}${roomStyle(world, this.room)[page]}`)?.classList.add('on');
   }
 
   protected choose(id: string): void {

@@ -69,6 +69,7 @@ export const PLACES = {
   beachGate: { x: 0, z: 23.8 },
   forestGate: { x: -23.8, z: 0 },
   mountainGate: { x: 2, z: -23.8 },
+  farmGate: { x: 23.8, z: 4.6 },
   workshop: { x: 20.4, z: 11.6 },
   emptyHouse: { x: 5, z: 13 },
   spawn0: { x: 0, z: -2 },

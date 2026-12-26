@@ -22,7 +22,7 @@ export const MIXES: { from: [FlowerId, FlowerId]; to: FlowerId }[] = [
 export const RAINBOW_FROM: FlowerId[] = ['orangeFlower', 'purpleFlower', 'greenFlower'];
 /** Chance of a new colour in one morning, and after how many disappointing mornings it is certain. */
 export const MIXING = { dry: 0.35, wet: 0.75, patience: 2 };
-export const MAX_FLOWERS = 100;
+export const MAX_FLOWERS = 160;
 
 export const BOUQUETS: Record<BouquetId, { sellPrice: number }> = { bouquet: { sellPrice: 30 }, fineBouquet: { sellPrice: 60 } };
 export const BOUQUET_IDS = Object.keys(BOUQUETS) as BouquetId[];

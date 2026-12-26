@@ -17,7 +17,7 @@ import { MORNING } from './time';
 import type { Flower, FlowerId, World } from './types';
 import { createWorld } from './world';
 
-const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
+const file = (world: World) => ({ format: 'village-game', version: 3, savedAt: 1, picture: '', world });
 function village(open = true) {
   const w = createWorld(1);
   step(w, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);

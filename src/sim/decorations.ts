@@ -1,8 +1,8 @@
 import { COSY_KINDS, COSY_PRESENTS, DECORATIONS, MAX_DECORATIONS, SHOP_DECOS } from '../data/decorations';
-import { BED, DOORMAT, DOORWAY_Z, DOORWAYS, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, WARDROBE } from '../data/house';
+import { BED, DOORMAT, DOORWAY_Z, DOORWAYS, dwellingAt, dwellingX, FIXED, ROOM_BACK, ROOM_FRONT, ROOMS, WARDROBE } from '../data/house';
 import type { Point } from '../data/layout';
 import { covers, halfSize, isGrass } from './ground';
-import { isIndoors, roomOpen, wallBetween } from './house';
+import { firstRoom, isIndoors, roomOpen, wallBetween } from './house';
 import { ownerOf, ownerPack, packOf } from './packs';
 import type { Decoration, DecoKind, Pack, Player, SeatRef, World } from './types';
 
@@ -48,13 +48,15 @@ export function fits(world: World, kind: DecoKind, gx: number, gz: number, turn:
   const layer = layerOf(kind);
   if (!isIndoors(gx)) return layer !== 'wall' && onGrass(kind, gx, gz, turn);
   const [w, d] = halfSize({ kind, turn });
-  const room = ROOMS.find((r, i) => inside(r.x0, r.x1, gx, w) && roomOpen(world, i));
+  // Every house is the same inside.
+  const x = gx - dwellingX(dwellingAt(gx));
+  const room = ROOMS.find((r, i) => inside(r.x0, r.x1, x, w) && roomOpen(world, firstRoom(gx) + i));
   if (!room) return false;
-  if (layer === 'wall') return gz === WALL_ROW && turn === 0 && Math.abs(gx - room.pane) >= 1 && Math.abs(gx - WARDROBE.x) >= w + WARDROBE.w / 2;
+  if (layer === 'wall') return gz === WALL_ROW && turn === 0 && Math.abs(x - room.pane) >= 1 && Math.abs(x - WARDROBE.x) >= w + WARDROBE.w / 2;
   if (!inside(ROOM_BACK, ROOM_FRONT, gz, d)) return false;
   if (layer === 'floor') return true;
-  if (FIXED.some((f) => Math.abs(f.x - gx) < f.w / 2 + w && Math.abs(f.z - gz) < f.d / 2 + d)) return false;
-  return IN_FRONT.every(([x, z, space]) => gapTo(x, z, { gx, gz }, [w, d]) > space);
+  if (FIXED.some((f) => Math.abs(f.x - x) < f.w / 2 + w && Math.abs(f.z - gz) < f.d / 2 + d)) return false;
+  return IN_FRONT.every(([fx, fz, space]) => gapTo(fx, fz, { gx: x, gz }, [w, d]) > space);
 }
 
 export function canDecorate(world: World, kind: DecoKind, gx: number, gz: number, turn: number): boolean {

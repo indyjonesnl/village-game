@@ -1,6 +1,8 @@
 import { ALWAYS_WET_SHARE, CROPS, GOLDEN_CHANCE, WET_HOURS } from '../data/crops';
 import { EXTRA_CHANCE, SEASON_GOLD } from '../data/seasons';
-import { ownerOf, ownerPack } from './packs';
+import { tileCenter } from '../data/layout';
+import { growerAt } from './farms';
+import { ownerPack } from './packs';
 import { nextRandom } from './rng';
 import { inSeason } from './seasons';
 import { HOUR } from './time';
@@ -13,22 +15,25 @@ export const ripeAt = (id: CropId): number => CROPS[id].dryHours * HOUR;
 
 export const isRipe = (crop: Crop): boolean => crop.growth >= ripeAt(crop.id);
 
-export function isWet(world: World, index: number): boolean {
+const sprinklersOf = (world: World): Tile[] => world.tiles.filter((tile) => tile.sprinkler);
+
+export function isWet(world: World, index: number, sprinklers = sprinklersOf(world)): boolean {
   const tile = world.tiles[index];
   if (!tile) return false;
   if (tile.wetTicks > 0) return true;
-  return world.tiles.some(
+  return sprinklers.some(
     (other) =>
-      other.sprinkler && other !== tile && Math.max(Math.abs(other.gx - tile.gx), Math.abs(other.gz - tile.gz)) <= (other.big ? 2 : 1),
+      other !== tile && Math.max(Math.abs(other.gx - tile.gx), Math.abs(other.gz - tile.gz)) <= (other.big ? 2 : 1),
   );
 }
 
 /** One step of growing and drying. */
 export function growTiles(world: World): void {
+  const sprinklers = sprinklersOf(world);
   world.tiles.forEach((tile, index) => {
     const crop = tile.crop;
     if (crop && !isRipe(crop)) {
-      const wet = isWet(world, index);
+      const wet = isWet(world, index, sprinklers);
       const points = Math.min(wet ? 2 : 1, ripeAt(crop.id) - crop.growth);
       crop.growth += points;
       if (wet) crop.wetGrowth += points;
@@ -47,7 +52,7 @@ export function plant(world: World, pack: Pack, index: number, crop: CropId): bo
     const { cheap } = pack;
     if (cheap[crop]) cheap[crop]--;
   }
-  tile.crop = { id: crop, growth: 0, wetGrowth: 0, ...ownerOf(world, pack) };
+  tile.crop = { id: crop, growth: 0, wetGrowth: 0, ...growerAt(world, tileCenter(tile).x, pack) };
   world.deeds.plant++;
   return true;
 }

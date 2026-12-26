@@ -14,6 +14,7 @@ import { mountainOpen } from '../sim/mountains';
 import { workshopOpen } from '../sim/workshop';
 import { forestOpen } from '../sim/forest';
 import { beachArch } from './beach';
+import { farmArch } from './farms';
 import { forestArch } from './forest';
 import { mountainArch } from './mountains';
 import { Wardrobe } from './seasons';
@@ -61,7 +62,7 @@ const HOUSE_COLORS: Record<HouseId, { wall: string; roof: string; door: string }
 };
 
 /** A gable roof with its triangle facing the camera. */
-function roof(width: number, height: number, depth: number): THREE.BufferGeometry {
+export function roof(width: number, height: number, depth: number): THREE.BufferGeometry {
   const triangle = new THREE.Shape([new THREE.Vector2(-width / 2, 0), new THREE.Vector2(width / 2, 0), new THREE.Vector2(0, height)]);
   return mergeVertices(new THREE.ExtrudeGeometry(triangle, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2));
 }
@@ -450,6 +451,17 @@ function mountainGateMesh(): THREE.Mesh {
   return mesh;
 }
 
+/** The gate to the farms, in the hedge on the right. It is open from the start. */
+function farmGateMesh(): THREE.Mesh {
+  const s = new Shaper<'g'>();
+  const { x, z } = PLACES.farmGate;
+  farmArch((shape, color, at, turn, size) => s.add('g', shape, color, { at: [x + 0.7 + at[0], at[1], z + at[2]], turn, size }), 'z');
+  for (let i = 0; i < 11; i++) s.add('g', new THREE.CircleGeometry(0.85 + (i % 3) * 0.1, 14), '#ecd3a0', { at: [x - 3.2 + i * 0.8, 0.016 + (i % 2) * 0.001, z - 1.4 * Math.max(0, 1 - i / 4)], turn: [-Math.PI / 2, 0, 0] });
+  const mesh = s.mesh('g');
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** Where something will be built: planks, bricks and a sign that says what. */
 function buildingSite({ w, d }: { w: number; d: number }, sign: (add: AddPart, x: number, y: number, z: number) => void): THREE.Mesh {
   const s = new Shaper<'site'>();
@@ -532,7 +544,7 @@ function hedgeAndFlowers(): { hedge: THREE.Mesh; closed: THREE.Mesh; west: THREE
     const p = -edge + (i / 34) * edge * 2;
     const r = 0.95 + (i % 3) * 0.12;
     const c = ['#4f9a40', '#5aa84a', '#478f3b'][i % 3]!;
-    for (const [x, z] of [[p, -edge], [p, edge], [-edge, p], [edge, p]] as const) s.add(z === edge && Math.abs(x - PLACES.beachGate.x) < 2 ? 'closed' : x === -edge && Math.abs(z - PLACES.forestGate.z) < 2 ? 'west' : z === -edge && Math.abs(x - PLACES.mountainGate.x) < 2 ? 'north' : 'h', ball(r, 9), c, { at: [x, 0.45, z], size: [1, 0.95, 1] });
+    for (const [x, z] of [[p, -edge], [p, edge], [-edge, p], [edge, p]] as const) if (!(x === edge && Math.abs(z - PLACES.farmGate.z) < 2)) s.add(z === edge && Math.abs(x - PLACES.beachGate.x) < 2 ? 'closed' : x === -edge && Math.abs(z - PLACES.forestGate.z) < 2 ? 'west' : z === -edge && Math.abs(x - PLACES.mountainGate.x) < 2 ? 'north' : 'h', ball(r, 9), c, { at: [x, 0.45, z], size: [1, 0.95, 1] });
   }
   const field = fieldFor(FIELD_IDEAS).map(tileCenter);
   const colors = ['#ff8fab', '#ffd93d', '#ffffff', '#b79cff'];
@@ -586,8 +598,9 @@ export class Props {
     this.beach.closed = closed;
     this.forest.closed = west;
     const land = ground();
-    this.group.add(land, hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate, furniture());
-    this.wardrobe.add('plants', land, hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate);
+    const farms = farmGateMesh();
+    this.group.add(farms, land, hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate, furniture());
+    this.wardrobe.add('plants', farms, land, hedge, closed, west, north, this.beach.gate, this.forest.gate, this.mountains.gate);
     for (const { id, x, z, w, d } of HOUSES) {
       const { solid, windows } = house(id, w, d);
       const panes = new THREE.Mesh(windows, this.unlit);

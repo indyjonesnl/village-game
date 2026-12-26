@@ -22,6 +22,10 @@ export const ROOMS: Room[] = [
   { x0: 88.5, x1: 95.5, idea: 'leftRoom', catalog: { x: 89.3, z: -2.15 }, pane: 92 },
   { x0: 104.5, x1: 111.5, idea: 'rightRoom', catalog: { x: 110.7, z: -2.15 }, pane: 108 },
 ];
+/** The family house is dwelling 0. The farmhouses are the same inside, each further along the map. */
+export const dwellingX = (dwelling: number): number => (dwelling === 0 ? 0 : 520 + 40 * dwelling);
+export const dwellingAt = (x: number): number => (x > 620 ? Math.max(1, Math.min(4, Math.round((x - 620) / 40))) : 0);
+
 /** Openings in the walls between the living room and the bedrooms. */
 export const DOORWAYS = [{ x: 95.5, room: 1 }, { x: 104.5, room: 2 }];
 export const DOORWAY_Z = 1;

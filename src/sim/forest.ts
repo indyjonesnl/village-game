@@ -1,3 +1,4 @@
+import { FARMS } from '../data/farms';
 import { BRIDGE, BROOK, FORAGE_IDS, FOREST_GATE, FOREST_OBSTACLES, KNOCKS, LOG_TREES, MAX_FORAGE, MAX_INSECTS, WOODS } from '../data/forest';
 import { GOLDEN_FIND, INSECT_IDS, INSECTS } from '../data/finds';
 import { BOUND, type Point } from '../data/layout';
@@ -83,7 +84,7 @@ const flying = (insect: Insect): boolean => insect.x !== insect.toX || insect.z 
 const restFor = (world: World): number => Math.round((3 + nextRandom(world) * 4) * STEPS_PER_SECOND);
 
 /** Whether an insect can sit here. */
-const perch = (kind: InsectId, at: Point): boolean => (INSECTS[kind].home === 'forest' ? isClearing(at.x, at.z) : regionOf(at.x) === 'village' && freeSpot(at));
+const perch = (kind: InsectId, at: Point): boolean => (INSECTS[kind].home === 'forest' ? isClearing(at.x, at.z) : ['village', 'farms'].includes(regionOf(at.x)) && freeSpot(at));
 const freeSpot = ({ x, z }: Point): boolean => isGrass(Math.round(x), Math.round(z));
 
 /** Off to another place nearby. */
@@ -121,11 +122,12 @@ function landing(world: World, kind: InsectId): Point {
   return { x: gx + nextRandom(world) * 0.4 - 0.2, z: gz + 0.25 };
 }
 
-/** Somewhere in the village around a flower. */
+/** Somewhere around a flower, in the village or on the farms. */
 function approach(world: World, { x, z }: Point): Point {
   const angle = nextRandom(world) * Math.PI * 2;
-  const inside = (value: number) => Math.max(1 - BOUND, Math.min(value, BOUND - 1));
-  return { x: inside(x + Math.sin(angle) * 7), z: inside(z + Math.cos(angle) * 7) };
+  const within = (value: number, from: number, to: number) => Math.max(from + 1, Math.min(value, to - 1));
+  const land = regionOf(x) === 'farms' ? FARMS : { x0: -BOUND, x1: BOUND, z0: -BOUND, z1: BOUND };
+  return { x: within(x + Math.sin(angle) * 7, land.x0, land.x1), z: within(z + Math.cos(angle) * 7, land.z0, land.z1) };
 }
 
 /** Lets one insect of a kind that is not here yet settle in this region. */

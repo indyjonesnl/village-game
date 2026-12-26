@@ -53,7 +53,7 @@ async function start(withStore: SaveStore | null = store()) {
 async function playTogether() {
   const world = createWorld(1);
   world.avatars = [testAvatar('a'), testAvatar('b')];
-  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
+  files.set(0, { format: 'village-game', version: 3, savedAt: time, picture: '', world });
   await start();
   await press(0);
   await press(0);
@@ -184,7 +184,7 @@ async function openWith(broken: Partial<Record<'list' | 'load', (call: number) =
   const world = createWorld(1);
   world.avatars = [testAvatar('a')];
   world.chest.coins = 999;
-  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
+  files.set(0, { format: 'village-game', version: 3, savedAt: time, picture: '', world });
   const good = store() as any;
   const calls = { list: 0, load: 0 };
   await start({
@@ -309,7 +309,7 @@ test('a village opened with the mouse has room for two controllers', async () =>
 test('a controller that is not playing yet is invited, as long as there is room', async () => {
   const world = createWorld(1);
   world.avatars = [testAvatar('a'), testAvatar('b')];
-  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
+  files.set(0, { format: 'village-game', version: 3, savedAt: time, picture: '', world });
   pads = [pad(0)];
   await start();
   const invited = () => root.querySelector('.join-in')!.classList.contains('shown');
@@ -327,7 +327,7 @@ test('a controller that is not playing yet is invited, as long as there is room'
 test('labels follow the device that is used, also in a menu that is open', async () => {
   const world = createWorld(1);
   world.avatars = [testAvatar('a')];
-  files.set(0, { format: 'village-game', version: 2, savedAt: time, picture: '', world });
+  files.set(0, { format: 'village-game', version: 3, savedAt: time, picture: '', world });
   pads = [pad(0)];
   await start();
   app.game.input.expect(0);

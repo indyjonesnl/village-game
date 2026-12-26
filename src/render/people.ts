@@ -55,7 +55,7 @@ export class People {
       case 'gifted': case 'wishGranted':
         player(event.slot, 'plant', 0.45);
         return this.act(`villager-${event.villager}`, 'cheer', 1.8);
-      case 'played': case 'hugged': case 'restyled': return player(event.slot, 'cheer', 0.9);
+      case 'played': case 'hugged': case 'restyled': case 'farmGrown': return player(event.slot, 'cheer', 0.9);
       case 'switched': return player(event.slot, 'plant', 0.45);
       case 'cartCame': return player(event.slot, 'wave', 1.1);
       case 'baking': case 'bakeTaken': case 'crafted': case 'ate': return player(event.slot, 'cheer', 0.9);

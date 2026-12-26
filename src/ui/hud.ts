@@ -5,7 +5,8 @@ import { PARCELS, STAGE } from '../data/festivals';
 import { BAKE_IDS } from '../data/bakery';
 import { BAKE_TABLES, BARGAIN_STAND, COUNTERS, DONATION_BOX, INTERIORS, LESSON_SPOTS, MUSEUM_DESK, SCHOOL_DESK, STANDS } from '../data/interiors';
 import { GAMES } from './school';
-import { DOORMAT, ROOMS } from '../data/house';
+import { FARM_BOARD, FARM_EXIT, plotX } from '../data/farms';
+import { DOORMAT, dwellingAt, dwellingX, ROOMS } from '../data/house';
 import { BEACH_BOAT, CHESTS, ISLAND_GATE, ISLAND_PALMS, LIGHT } from '../data/island';
 import { SLEDGE_STAND, SNOW_GATE } from '../data/snow';
 import { TRUST, WILD } from '../data/wild';
@@ -17,6 +18,7 @@ import type { DeviceId } from '../input/device';
 import type { SaveStatus } from '../save/session';
 import { inBasket } from '../sim/bakery';
 import { stockOf } from '../sim/economy';
+import { farmDoor, plotAt } from '../sim/farms';
 import { packAt, packOf } from '../sim/packs';
 import { heldChoices, playerAt } from '../sim/players';
 import { regionOf } from '../sim/regions';
@@ -87,10 +89,14 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
     case 'fence':
       return { icon: target.action === 'place' ? 'fence' : 'hand', x: target.gx, y: 1.3, z: target.gz };
     case 'doormat':
-      return { icon: 'leave', ...DOORMAT, y: 0.7 };
+      return { icon: 'leave', x: DOORMAT.x + dwellingX(dwellingAt(playerAt(world, slot)!.x)), z: DOORMAT.z, y: 0.7 };
+    case 'farmDoor':
+      return { icon: 'home', ...farmDoor(target.farm), y: 2.1 };
+    case 'farmBoard':
+      return { icon: 'farm', x: plotX(plotAt(playerAt(world, slot)!.x)!) + FARM_BOARD.x, z: FARM_BOARD.z, y: 2 };
     case 'gate': {
       const from = regionOf(playerAt(world, slot)!.x);
-      const home = from === 'forest' ? FOREST_GATE : from === 'mountains' ? MOUNTAIN_GATE : BEACH_GATE;
+      const home = from === 'farms' ? { x: plotX(plotAt(playerAt(world, slot)!.x)!) + FARM_EXIT.x, z: FARM_EXIT.z } : from === 'forest' ? FOREST_GATE : from === 'mountains' ? MOUNTAIN_GATE : BEACH_GATE;
       const gates = {
         village: { icon: 'home', ...home },
         beach: { icon: 'beachPath', ...(from === 'island' ? ISLAND_GATE : PLACES.beachGate) },
@@ -99,6 +105,7 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
         mountains: { icon: 'mountainPath', ...(from === 'cave' ? CAVE_EXIT : from === 'snow' ? SNOW_GATE : PLACES.mountainGate) },
         cave: { icon: 'cave', ...CAVE_MOUTH },
         snow: { icon: 'cableCar', ...CABLE_BASE },
+        farms: { icon: 'farm', ...PLACES.farmGate },
       } as const;
       return { ...gates[target.to], y: 1.9 };
     }
@@ -155,13 +162,18 @@ function targetPicture(world: World, slot: Slot, target: NonNullable<Target>): {
       return { icon: 'star', ...SCHOOL_DESK, y: 1.6 };
     case 'lesson':
       return { icon: GAMES[target.game].icon, ...LESSON_SPOTS[target.game], y: 1.9 };
-    case 'catalog':
-      return { icon: 'catalog', ...ROOMS[target.room]!.catalog, y: 1.8 };
+    case 'catalog': {
+
+      const { x, z } = ROOMS[target.room % ROOMS.length]!.catalog;
+      return { icon: 'catalog', x: x + dwellingX(Math.floor(target.room / ROOMS.length)), z, y: 1.8 };
+    }
     case 'bakery':
       return { icon: world.oven.find((item) => item.ticks === 0)?.id ?? 'bakery', ...COUNTERS.bakery, y: 1.9 };
     default: {
       const icons = { crate: 'coin', animalStore: 'animalStore', decoCart: 'decoCart', ideaTree: 'ideas', bed: 'bed', wardrobe: 'wardrobe', homeDoor: 'home', chest: 'chest' } as const;
-      return { icon: icons[target.kind], ...PLACES[target.kind], y: PLACE_HEIGHT[target.kind] };
+      const { x, z } = PLACES[target.kind];
+      const house = target.kind === 'bed' || target.kind === 'wardrobe' ? dwellingX(dwellingAt(playerAt(world, slot)!.x)) : 0;
+      return { icon: icons[target.kind], x: x + house, z, y: PLACE_HEIGHT[target.kind] };
     }
   }
 }

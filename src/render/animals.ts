@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { ANIMAL_KINDS, MAX_ANIMALS, MAX_FENCES, MAX_GOODS, RAINBOW } from '../data/animals';
+import { PAINTS } from '../data/farms';
+import { farmOf, fencePaint, isRainbow } from '../sim/farms';
 import { canFence, cellAhead, fenceAt } from '../sim/fences';
 import type { GameEvent } from '../sim/step';
 import { findTarget } from '../sim/targeting';
@@ -188,6 +190,9 @@ export class AnimalView {
   private readonly parcels = instanced(parcel(), paint, MAX_GOODS);
   private readonly posts: THREE.InstancedMesh;
   private readonly rails: THREE.InstancedMesh;
+  /** On their own farm children paint the whole fence. */
+  private readonly paintedPosts: THREE.InstancedMesh;
+  private readonly paintedRails: THREE.InstancedMesh;
   /** On top of every post, in the colour of whoever put it there. */
   private readonly caps = instanced(new Shaper<'c'>().add('c', ball(0.1, 10), '#ffffff', { at: [0, 0.72, 0] }).geometry('c'), paint, MAX_FENCES);
   /** Where the next piece would go. */
@@ -207,11 +212,16 @@ export class AnimalView {
     const rail = new Shaper<'r'>();
     for (const y of [0.24, 0.48]) rail.add('r', block(1, 0.09, 0.06), '#c98a4b', { at: [0, y, 0] });
     this.rails = instanced(rail.geometry('r'), paint, MAX_FENCES * 4);
+    const plainPost = new Shaper<'p'>().add('p', block(0.15, 0.62, 0.15), '#ffffff', { at: [0, 0.31, 0] }).add('p', cone(0.11, 0.13, 4), '#f0f0f0', { at: [0, 0.68, 0], turn: [0, Math.PI / 4, 0] });
+    this.paintedPosts = instanced(plainPost.geometry('p'), paint, MAX_FENCES);
+    const plainRail = new Shaper<'r'>();
+    for (const y of [0.24, 0.48]) plainRail.add('r', block(1, 0.09, 0.06), '#ffffff', { at: [0, y, 0] });
+    this.paintedRails = instanced(plainRail.geometry('r'), paint, MAX_FENCES * 4);
     const ghost = post();
     for (const y of [0.24, 0.48]) ghost.add('p', block(0.7, 0.09, 0.06), '#c98a4b', { at: [0, y, 0] });
     this.ghosts = instanced(ghost.geometry('p'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }), 2);
     this.ghosts.castShadow = false;
-    this.group.add(...this.animals.values(), ...this.goods.values(), this.parcels, this.posts, this.rails, this.caps, this.ghosts);
+    this.group.add(...this.animals.values(), ...this.goods.values(), this.parcels, this.posts, this.rails, this.paintedPosts, this.paintedRails, this.caps, this.ghosts);
   }
 
   onEvent(event: GameEvent): void {
@@ -303,7 +313,7 @@ export class AnimalView {
 
   /** Fences seldom change, so they are only laid out again when they do. */
   private updateFences(world: World): void {
-    const colors = world.avatars.map((a) => a.id + a.color).join();
+    const colors = world.avatars.map((a) => a.id + a.color).join() + world.farms.map((f) => f.paint.fence).join();
     if (world.fences === this.fences && world.fences.length === this.fenceCount && colors === this.fenceColors) return;
     this.fenceColors = colors;
     this.fences = world.fences;
@@ -311,23 +321,38 @@ export class AnimalView {
     this.posts.count = 0;
     this.rails.count = 0;
     this.caps.count = 0;
+    this.paintedPosts.count = 0;
+    this.paintedRails.count = 0;
     const has = new Set(world.fences.map((f) => `${f.gx},${f.gz}`));
     const at = (gx: number, gz: number) => has.has(`${gx},${gz}`);
     for (const { gx, gz, by } of world.fences) {
-      this.put(this.posts, gx, 0, gz, [0, 0, 0]);
+      const own = by !== undefined && farmOf(world, gx)?.owner === by;
+      if (own) {
+        const chosen = fencePaint(world, { gx, by });
+        if (isRainbow(chosen)) this.tint.setHSL((((gx + gz) * 0.13) % 1 + 1) % 1, 0.85, 0.62);
+        else this.tint.set(typeof chosen === 'number' ? PAINTS[chosen]! : chosen!);
+      }
+      const painting = this.tint.clone();
+      const [posts, rails] = own ? [this.paintedPosts, this.paintedRails] : [this.posts, this.rails];
+      const addRail = (...[x, y, z, turn, size]: [number, number, number, [number, number, number], [number, number, number]?]) => {
+        if (own) rails.setColorAt(rails.count, painting);
+        this.put(rails, x, y, z, turn, size);
+      };
+      if (own) posts.setColorAt(posts.count, painting);
+      this.put(posts, gx, 0, gz, [0, 0, 0]);
       const color = ownColor(world, by);
       if (color) {
         this.caps.setColorAt(this.caps.count, this.tint.set(color));
         this.put(this.caps, gx, 0, gz, [0, 0, 0]);
       }
-      if (at(gx + 1, gz)) this.put(this.rails, gx + 0.5, 0, gz, [0, 0, 0]);
-      if (at(gx, gz + 1)) this.put(this.rails, gx, 0, gz + 0.5, [0, Math.PI / 2, 0]);
+      if (at(gx + 1, gz)) addRail(gx + 0.5, 0, gz, [0, 0, 0]);
+      if (at(gx, gz + 1)) addRail(gx, 0, gz + 0.5, [0, Math.PI / 2, 0]);
       // Animals cannot slip through a diagonal, so it is joined as well.
       for (const side of [-1, 1])
         if (at(gx + side, gz + 1) && !at(gx + side, gz) && !at(gx, gz + 1))
-          this.put(this.rails, gx + side / 2, 0, gz + 0.5, [0, (-side * Math.PI) / 4, 0], [Math.SQRT2, 1, 1]);
-      if (![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([x, z]) => at(gx + x!, gz + z!))) this.put(this.rails, gx, 0, gz, [0, 0, 0], [0.7, 1, 1]);
+          addRail(gx + side / 2, 0, gz + 0.5, [0, (-side * Math.PI) / 4, 0], [Math.SQRT2, 1, 1]);
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([x, z]) => at(gx + x!, gz + z!))) addRail(gx, 0, gz, [0, 0, 0], [0.7, 1, 1]);
     }
-    this.finish([this.posts, this.rails, this.caps]);
+    this.finish([this.posts, this.rails, this.paintedPosts, this.paintedRails, this.caps]);
   }
 }

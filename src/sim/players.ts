@@ -4,6 +4,7 @@ import { FLOWER_IDS } from '../data/flowers';
 import { PLACES, type Point } from '../data/layout';
 import { beachOpen } from './beach';
 import { SHOP_ORDER, stockOf } from './economy';
+import { addFarm } from './farms';
 import { fenceAt } from './fences';
 import { forestOpen } from './forest';
 import { covers } from './ground';
@@ -38,6 +39,7 @@ export function saveAvatar(world: World, avatar: Avatar): boolean {
   else if (world.avatars.length < MAX_AVATARS) world.avatars.push(own);
   else return false;
   packOf(world, { avatarId: avatar.id });
+  addFarm(world, avatar.id);
   return true;
 }
 

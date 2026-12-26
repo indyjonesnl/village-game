@@ -23,6 +23,7 @@ import { AnimalCard } from './ui/animalCard';
 import { AnimalStoreScreen } from './ui/animalStore';
 import type { IconName } from './ui/icons';
 import { BakeryScreen } from './ui/bakery';
+import { FarmScreen } from './ui/farm';
 import { MuseumScreen } from './ui/museum';
 import { FlowerShopScreen } from './ui/flowerShop';
 import { WorkshopScreen } from './ui/workshop';
@@ -69,7 +70,7 @@ const HELP_ICONS: Record<FriendId, IconName[]> = {
   shopkeeper: ['seedBag'], gardener: ['can', 'bigCan'], child: ['basket', 'coin'], newcomer: ['chicken', 'rainbow'], baker: ['bread'], curator: ['scallop', 'rod'], florist: ['redFlower'], teacher: ['present'], smith: ['wood', 'stone'],
 };
 const HOME_ICONS = { newcomer: 'home', baker: 'bakery', curator: 'museum', florist: 'flowerShop', teacher: 'school', smith: 'workshop' } as const;
-const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'donated', 'donations', 'flowerBought', 'bouquetTied', 'lessonDone', 'crafted', 'wildFed', 'animalJoined', 'snowmanMade', 'parcelOpened', 'allEggs']);
+const PRECIOUS = new Set<GameEvent['type']>(['ideaBought', 'sprinklerPlaced', 'villagerArrived', 'gift', 'morning', 'animalBought', 'animalReturned', 'decoBought', 'giftPiece', 'gifted', 'wishGranted', 'baking', 'bakeTaken', 'restyled', 'farmGrown', 'farmPainted', 'donated', 'donations', 'flowerBought', 'bouquetTied', 'lessonDone', 'crafted', 'wildFed', 'animalJoined', 'snowmanMade', 'parcelOpened', 'allEggs']);
 
 /** One player's part of the screen: what they see, and the menu they have open. */
 class Half {
@@ -454,11 +455,19 @@ export class App {
     }
   }
 
+  /** Characters who were told about their farm since the game was opened. */
+  private readonly sawFarm = new Set<string>();
+
   private handleEvents(events: GameEvent[]): void {
     for (const event of events) {
       if (event.type === 'greeted') this.halves.get(event.slot)?.hud.greet(event.villager, event.hint);
       if (event.type === 'gift') this.halves.forEach((half) => half.hud.showCard(['present', 'hat'], 'newHat'));
       if (event.type === 'wentIn' || event.type === 'wentOut' || event.type === 'travelled' || event.type === 'rode' || event.type === 'sledging' || event.type === 'slid') this.halves.get(event.slot)?.hud.fade();
+      if (event.type === 'travelled' && event.to === 'farms') {
+        const { avatarId } = this.world.players.find((p) => p.slot === event.slot)!;
+        if (!this.sawFarm.has(avatarId)) this.halves.get(event.slot)?.hud.showCard(['farm', 'heart'], 'yourFarm');
+        this.sawFarm.add(avatarId);
+      }
       if (event.type === 'harvested' && event.extra) this.halves.get(event.slot)?.hud.showCatch(event.crop, event.golden, '2');
       if (event.type === 'harvested' && event.helped) this.halves.get(event.slot)?.hud.showCatch('coin', false, `+${HELP_COINS}`);
       if (event.type === 'moved' && event.to === 'friend') this.halves.forEach((half, slot) => slot !== event.slot && half.hud.showCatch(stockIcon(event.key), false, `+${event.count}`));
@@ -510,6 +519,7 @@ export class App {
       const world = () => this.world;
       const back = () => this.backButton(event.slot);
       const send = (command: Parameters<Game['send']>[0]) => this.game.send(command);
+      if (event.menu === 'farm') half?.open(new FarmScreen(world, send, event.slot, back));
       if (event.menu === 'chest') half?.open(new ChestScreen(world, send, event.slot, back));
       if (event.menu === 'give') half?.open(new GiveScreen(world, send, event.slot, back));
       if (event.menu === 'sell') half?.open(new SellScreen(world, send, event.slot, back));

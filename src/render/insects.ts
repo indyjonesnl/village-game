@@ -126,7 +126,7 @@ export class InsectView {
 
   /** Leaves out what lives in another place. */
   show(region: Region): void {
-    for (const [id, mesh] of this.meshes) mesh.visible = mesh.userData.here === true && INSECTS[id].home === region;
+    for (const [id, mesh] of this.meshes) mesh.visible = mesh.userData.here === true && INSECTS[id].home === (region === 'farms' ? 'village' : region);
   }
 
   update(world: World, time: number, seconds: number): void {

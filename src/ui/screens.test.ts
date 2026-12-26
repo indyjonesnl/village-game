@@ -19,6 +19,7 @@ import { BakeryScreen } from './bakery';
 import { FriendCard } from './friend';
 import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './decorating';
 import { AnimalCard } from './animalCard';
+import { FarmScreen } from './farm';
 import { AnimalStoreScreen } from './animalStore';
 import { FIND_IDS } from '../data/finds';
 import { PRODUCT_IDS } from '../sim/economy';
@@ -1216,4 +1217,36 @@ test('title and pause offer the full screen, and say what it does now', () => {
   expect(picked).toEqual([]);
   expect(label(new TitleScreen([], () => {}, { ...full, possible: false }))).toBeUndefined();
   expect(label(new PauseScreen(new Settings(), () => {}, { ...full, possible: false }))).toBeUndefined();
+});
+
+test('farm board: a larger field and house for coins, and every colour for free', () => {
+  const world = createWorld(1);
+  step(world, [{ type: 'join', slot: 0, avatar: testAvatar('a') }]);
+  mine(world).coins = 100;
+  const screen = new FarmScreen(() => world, (c) => void step(world, [c]), 0, () => 'Space');
+  expect(buttons(screen.el).map((b) => b.dataset.id)).toEqual(['field', 'house', 'roof', 'walls', 'door', 'mat', 'fence', 'edge', 'back']);
+  choose(screen, 'house');
+  expect(world.farms[0]!.house, 'too few coins').toBe(0);
+  choose(screen, 'field');
+  expect([world.farms[0]!.field, mine(world).coins]).toEqual([1, 20]);
+  choose(screen, 'roof');
+  expect(buttons(screen.el)).toHaveLength(12);
+  choose(screen, 'paint3');
+  expect([world.farms[0]!.paint.roof, mine(world).coins]).toEqual([3, 20]);
+  choose(screen, 'own');
+  expect(world.farms[0]!.paint.roof).toBeNull();
+  expect(screen.handle(input({ press: 'hop' }))).toBe('stay');
+  choose(screen, 'fence');
+  choose(screen, 'paint10');
+  expect(world.farms[0]!.paint.fence, 'all colours').toBe(10);
+  expect(choose(screen, 'back')).toBe('stay');
+  expect(screen.handle(input({ press: 'hop' }))).toBe('close');
+});
+
+test('catalogue: a farmhouse has its own wallpaper', () => {
+  const { world, screen } = catalog(3);
+  choose(screen, 'wall');
+  choose(screen, 'wall1');
+  expect([world.home.rooms[0]!.wall, world.farms[0]!.rooms[0]!.wall]).toEqual([0, 1]);
+  expect(screen.el.querySelector('.on')).toHaveProperty('dataset.id', 'wall1');
 });

@@ -15,6 +15,7 @@ import { TRUST, WILD_KINDS } from '../data/wild';
 import { FLOWER_IDS, MAX_FLOWERS } from '../data/flowers';
 import { LESSONS, MAX_LEVEL } from '../data/school';
 import { DECO_COLORS, COSY_KINDS, DECO_KINDS, MAX_DECORATIONS } from '../data/decorations';
+import { FARM_COLUMN, FARM_PRICES, PAINT_PARTS, paintsFor } from '../data/farms';
 import { FLOORS, INDOOR_X, ROOMS, WALLPAPERS } from '../data/house';
 import { INTERIORS } from '../data/interiors';
 import { PLACES, SPOTS } from '../data/layout';
@@ -29,11 +30,11 @@ import { freeMark, MAX_AVATARS } from '../sim/players';
 import { regionOf } from '../sim/regions';
 import { DAY } from '../sim/time';
 import type { Avatar, Pack, World } from '../sim/types';
-import { fieldFor, newBalls, newFriend, newHome, newPack, newParty, newSchool, newSnowmen, noChests, noFestivals, noPalms } from '../sim/world';
+import { farmTiles, fieldFor, newBalls, newFarm, newFriend, newHome, newPack, newParty, newSchool, newSnowmen, noChests, noFestivals, noPalms } from '../sim/world';
 
 export interface SaveFile {
   format: 'village-game';
-  version: 2;
+  version: 3;
   savedAt: number;
   /** Small JPEG as a data address, or empty. */
   picture: string;
@@ -72,9 +73,38 @@ function uniqueFrom(value: unknown, options: readonly unknown[]) {
   check(new Set(items).size === items.length && items.every((item) => options.includes(item)));
 }
 
+/** Every character has a farm; those of older villages are new. */
+function checkFarms(world: Dict) {
+  const owners = list(world.avatars).map((a) => dict(a).id as string);
+  const farms = list((world.farms ??= [])).map(dict);
+  check(new Set(farms.map((f) => f.owner)).size === farms.length && farms.every((f) => owners.includes(f.owner as string)));
+  for (const farm of farms) {
+    count(farm.field, FARM_PRICES.field.length);
+    count(farm.house, FARM_PRICES.house.length);
+    const rooms = list(farm.rooms).map(dict);
+    check(rooms.length === ROOMS.length);
+    for (const room of rooms) {
+      count(room.wall, WALLPAPERS.length - 1);
+      count(room.floor, FLOORS.length - 1);
+    }
+    const paint = isDict(farm.paint) ? farm.paint : {};
+    farm.paint = Object.fromEntries(PAINT_PARTS.map((part) => [part, Number.isInteger(paint[part]) && (paint[part] as number) >= 0 && (paint[part] as number) < paintsFor(part) ? paint[part] : null]));
+  }
+  for (const owner of owners) if (!farms.some((f) => f.owner === owner)) farms.push(newFarm(owner) as unknown as Dict);
+  world.farms = farms;
+}
+
 function checkTiles(world: Dict) {
-  const expected = fieldFor(world.ideas as unknown[]);
-  const tiles = list(world.tiles);
+  const all = list(world.tiles).map(dict);
+  const plots = list(world.farms).map((farm, plot) => farmTiles(plot, dict(farm).field as number));
+  const expected = [...fieldFor(world.ideas as unknown[]), ...plots.flat()];
+  // In a village that is being played, soil lies in the order in which it was added.
+  const land = all.filter((tile) => Number(tile.gx) >= FARM_COLUMN);
+  const found = new Map(land.map((tile) => [`${tile.gx},${tile.gz}`, tile]));
+  const onFarms = plots.flatMap((tiles) => (tiles.some((t) => found.has(`${t.gx},${t.gz}`)) ? tiles.flatMap((t) => found.get(`${t.gx},${t.gz}`) ?? []) : tiles));
+  check(land.length <= onFarms.length && found.size === land.length);
+  const tiles: unknown[] = [...all.filter((tile) => !land.includes(tile)), ...onFarms];
+  world.tiles = tiles;
   check(tiles.length === expected.length);
   tiles.forEach((value, i) => {
     const tile = dict(value);
@@ -448,8 +478,9 @@ function checkWorld(world: Dict) {
   for (const key of ['harvest', 'water', 'plant', 'harvestStrawberry', 'harvestPumpkin', 'hearts', 'cosy', 'materials']) count(deeds[key]);
   uniqueFrom(world.ideas, IDEAS.map((idea) => idea.id));
   uniqueFrom(world.gifts, GIFTS);
-  checkTiles(world);
   checkAvatars(world);
+  checkFarms(world);
+  checkTiles(world);
   checkPacks(world);
   checkAnimals(world);
   checkDecorations(world);
@@ -477,14 +508,14 @@ function checkWorld(world: Dict) {
 /** Checks a stored village and brings it up to date. Everyone has left it when it loads. */
 export function readSave(raw: unknown): SaveFile {
   if (!isDict(raw) || raw.format !== 'village-game') throw new SaveError('notOurs');
-  if (typeof raw.version === 'number' && raw.version > 2) throw new SaveError('newer');
-  check(raw.version === 1 || raw.version === 2);
+  if (typeof raw.version === 'number' && raw.version > 3) throw new SaveError('newer');
+  check(raw.version === 1 || raw.version === 2 || raw.version === 3);
   const file = structuredClone(raw);
   finite(file.savedAt);
   check(typeof file.picture === 'string' && (file.picture === '' || file.picture.startsWith('data:image/')));
   const world = dict(file.world);
   if (file.version === 1) toChest(world);
-  file.version = 2;
+  file.version = 3;
   checkWorld(world);
   world.players = [];
   tidyGround(world as unknown as World);

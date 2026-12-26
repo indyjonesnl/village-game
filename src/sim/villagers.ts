@@ -5,9 +5,10 @@ import { INTERIOR_IDS, INTERIORS, type InteriorId, PUPIL_SEAT, STANDS } from '..
 import { freeSeat, seatPlace } from './decorations';
 import { basketCount } from './economy';
 import { canWater, isRipe } from './farming';
+import { farmOf, isFarmTile } from './farms';
 import { heartsOf } from './friends';
 import { covers, solidAt } from './ground';
-import { ENTRANCE, isIndoors, wayThrough } from './house';
+import { ENTRANCE, wayThrough } from './house';
 import { occupied } from './interiors';
 import { canBuyIdea } from './ideas';
 import { isFree } from './movement';
@@ -19,7 +20,7 @@ import { SCHOOL_HOURS } from '../data/school';
 import { schoolOpen } from './school';
 import { festivalOf } from './seasons';
 import { HOUR, STEPS_PER_SECOND } from './time';
-import type { FriendId, Pack, Villager, World } from './types';
+import type { FriendId, Pack, Tile, Villager, World } from './types';
 
 export type Hint = 'ideas' | 'harvest' | 'water' | 'sell' | 'plant' | 'enjoy';
 
@@ -31,10 +32,12 @@ const PARTY_TICKS = 10 * STEPS_PER_SECOND;
 /** The most useful thing to do right now. */
 export function hintFor(world: World, pack: Pack): Hint {
   if (IDEAS.some((idea) => canBuyIdea(world, pack, idea.id))) return 'ideas';
-  if (world.tiles.some((t) => t.crop && isRipe(t.crop))) return 'harvest';
-  if (world.tiles.some((_, i) => canWater(world, i))) return 'water';
+  // The farms of the others are not this child's to worry about.
+  const near = (t: Tile) => !isFarmTile(t) || world.packs[farmOf(world, tileCenter(t).x)?.owner ?? ''] === pack;
+  if (world.tiles.some((t) => t.crop && isRipe(t.crop) && near(t))) return 'harvest';
+  if (world.tiles.some((t, i) => canWater(world, i) && near(t))) return 'water';
   if (basketCount(pack) > 0) return 'sell';
-  if (world.tiles.some((t) => !t.crop && !t.sprinkler)) return 'plant';
+  if (world.tiles.some((t) => !t.crop && !t.sprinkler && near(t))) return 'plant';
   return 'enjoy';
 }
 
@@ -158,22 +161,25 @@ const LIVING_ROOM = { x: 100, z: 1 };
 const OUTSIDE = { x: PLACES.homeDoor.x + 1.1, z: PLACES.homeDoor.z + 0.6 };
 const HOME_SPOT = 8;
 
+/** Visits are to the family house. */
+const isAtHome = (x: number): boolean => regionOf(x) === 'house';
+
 /** Now and then a good friend drops by while a child is at home. */
 function invite(world: World): void {
   if (world.tick % (10 * STEPS_PER_SECOND) !== 0 || world.villagers.some((v) => v.guest > 0)) return;
-  if (!world.players.some((p) => isIndoors(p.x)) || nextRandom(world) > 0.2) return;
+  if (!world.players.some((p) => isAtHome(p.x)) || nextRandom(world) > 0.2) return;
   const friends = world.villagers.filter((v) => !v.visit && heartsOf(world, v.id) >= VISIT_HEARTS && !v.seat && !world.players.some((p) => Math.hypot(p.x - v.x, p.z - v.z) < SIGHT));
   const v = friends[Math.floor(nextRandom(world) * friends.length)];
   if (!v) return;
   Object.assign(v, { ...ENTRANCE, facing: Math.PI, guest: VISIT_TICKS, waitTicks: 0 });
-  const seats = world.decorations.filter((d) => isIndoors(d.gx) && freeSeat(world, d, v));
+  const seats = world.decorations.filter((d) => isAtHome(d.gx) && freeSeat(world, d, v));
   if (seats.length > 0) v.seat = freeSeat(world, seats[Math.floor(nextRandom(world) * seats.length)]!, v);
 }
 
 function visit(world: World, v: Villager): void {
   const leave = () => Object.assign(v, { ...OUTSIDE, spot: HOME_SPOT, facing: 0, seat: null, guest: 0, waitTicks: 0 });
   // Nobody sees the way out when nobody is home.
-  if (!world.players.some((p) => isIndoors(p.x))) return void leave();
+  if (!world.players.some((p) => isAtHome(p.x))) return void leave();
   if (v.guest > 1) v.guest--;
   const going = v.guest === 1;
   const seat = !going && v.seat ? seatPlace(world, v.seat) : null;

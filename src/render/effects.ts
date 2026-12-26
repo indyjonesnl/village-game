@@ -179,7 +179,10 @@ export class Effects {
       case 'played':
         this.burst(event.x, 1.3, event.z, { count: 16, colors: PARTY, speed: 0.6, up: 1.8, size: 0.08, life: 1.6, gravity: 0, spread: 0.6 });
         break;
-      case 'restyled':
+      case 'farmGrown':
+        this.burst(event.x, 1, event.z, { count: 45, colors: PARTY, speed: 2.4, up: 4, size: 0.08, life: 1.5, gravity: 4, spread: 1.5 });
+        break;
+      case 'farmPainted': case 'restyled':
         above(event.slot, { count: 24, colors: PARTY, speed: 1.6, up: 2.5, size: 0.07, life: 1.1, gravity: 4 });
         break;
       case 'cosier':

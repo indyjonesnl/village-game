@@ -36,7 +36,7 @@ export class SaveSession {
     if (!this.store) return Promise.resolve();
     this.waiting = {
       format: 'village-game',
-      version: 2,
+      version: 3,
       savedAt: now,
       picture: this.takePicture(),
       world: structuredClone(world),

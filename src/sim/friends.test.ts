@@ -242,7 +242,7 @@ test('villagers seek each other out and stop for a chat', () => {
 });
 
 test('older villages start with new friends, and friendships and ovens are kept', () => {
-  const file = (world: World) => ({ format: 'village-game', version: 2, savedAt: 1, picture: '', world });
+  const file = (world: World) => ({ format: 'village-game', version: 3, savedAt: 1, picture: '', world });
   const old = JSON.parse(JSON.stringify(createWorld(1)));
   for (const key of ['friends', 'oven']) delete old[key];
   delete old.chest.seeds.wheat;
@@ -266,7 +266,7 @@ test('whatever stood where the bakery comes is kept', () => {
   w.fences = [{ gx: -19, gz: 7 }];
   w.decorations = [{ id: 2, kind: 'bench', gx: -18, gz: 8, turn: 0, color: 0 }];
   w.goods = [{ id: 'egg', golden: true, x: -19, z: 7.5 }];
-  const { world } = readSave({ format: 'village-game', version: 2, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(w)) });
+  const { world } = readSave({ format: 'village-game', version: 3, savedAt: 1, picture: '', world: JSON.parse(JSON.stringify(w)) });
   expect([world.fences, mine(world).fencePieces, world.decorations, mine(world).decoBox.bench]).toEqual([[], 1, [], 1]);
   for (let i = 0; i < DAY; i++) step(world, []);
   const [hen] = world.animals;
@@ -304,7 +304,7 @@ test('two wild friends break nothing', { timeout: 60_000 }, () => {
       if (i % 700 === 0) Object.assign(w.players[slot]!, pick([PLACES.bakery, w.villagers[0]!]));
       step(w, [pick(all)]);
       if (Object.values(mine(w).basket).some((b) => b.normal < 0 || b.golden < 0)) throw new Error('less than nothing');
-      if (i % 5000 === 0) expect(readSave({ format: 'village-game', version: 2, savedAt: i, picture: '', world: w }).world.friends).toEqual(w.friends);
+      if (i % 5000 === 0) expect(readSave({ format: 'village-game', version: 3, savedAt: i, picture: '', world: w }).world.friends).toEqual(w.friends);
     }
     expect(Math.max(...FRIEND_IDS.map((id) => heartsOf(w, id)))).toBeGreaterThan(1);
   }

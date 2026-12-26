@@ -3,7 +3,8 @@ import { flowerShopOpen } from './economy';
 import { fenceAt } from './fences';
 import { covers, flowerAt, isGrass } from './ground';
 import { HELP_COINS } from './farming';
-import { allPacks, ownerOf, ownerPack, packOf } from './packs';
+import { growerAt } from './farms';
+import { allPacks, ownerPack, packOf } from './packs';
 import { regionOf } from './regions';
 import { nextRandom } from './rng';
 import type { BouquetId, Flower, FlowerId, Pack, Player, World } from './types';
@@ -15,10 +16,10 @@ interface Cell {
   gz: number;
 }
 
-/** Whether a flower can stand here: free grass in the village. */
+/** Whether a flower can stand here: free grass in the village or on a farm. */
 export const canPlantFlower = (world: World, gx: number, gz: number): boolean =>
   world.flowers.length < MAX_FLOWERS &&
-  regionOf(gx) === 'village' &&
+  ['village', 'farms'].includes(regionOf(gx)) &&
   isGrass(gx, gz) &&
   !flowerAt(world, gx, gz) &&
   !fenceAt(world, gx, gz) &&
@@ -29,7 +30,7 @@ const seedling = (kind: FlowerId, { gx, gz }: Cell, { by }: { by?: string }): Fl
 export function plantFlower(world: World, pack: Pack, kind: FlowerId, cell: Cell): boolean {
   if (pack.flowerSeeds[kind] < 1 || !canPlantFlower(world, cell.gx, cell.gz)) return false;
   pack.flowerSeeds[kind]--;
-  world.flowers.push(seedling(kind, cell, ownerOf(world, pack)));
+  world.flowers.push(seedling(kind, cell, growerAt(world, cell.gx, pack)));
   return true;
 }
 
