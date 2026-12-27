@@ -5,7 +5,7 @@ import { HELP_HEARTS } from './data/friends';
 import { TEXT } from './data/en';
 import { SEASONS } from './data/seasons';
 import { type DrawTarget, Game } from './game';
-import { type Action, buttonName, PAD_NAMES } from './input/bindings';
+import { type Action, buttonName } from './input/bindings';
 import type { DeviceId, DeviceState } from './input/device';
 import type { InputFrame, InputManager, SlotInput } from './input/manager';
 import type { Portraits } from './render/portraits';
@@ -33,7 +33,7 @@ import { FriendCard } from './ui/friend';
 import { CatalogScreen, DecoBoxScreen, DecoCard, DecoCartScreen } from './ui/decorating';
 import { CharacterScreen } from './ui/characters';
 import { ControlsScreen } from './ui/controls';
-import { el, picture, setText } from './ui/dom';
+import { el, picture, pressDo, setText } from './ui/dom';
 import { Hud, PARTY_ICONS } from './ui/hud';
 import { PartyScreen } from './ui/party';
 import { icon } from './ui/icons';
@@ -148,8 +148,8 @@ export class App {
   private busy = false;
   /** Who chose the village; nobody yet after a click. */
   private lastPresser: DeviceId | null = null;
-  /** Invites a controller that is not playing yet. */
-  private readonly joinIn = el('div', 'join-in', picture(icon('pad')), el('span', 'cap round', PAD_NAMES.do), el('span', 'label', TEXT.joinIn));
+  /** Invites a second player. */
+  private readonly joinIn = pressDo('join-in', TEXT.joinIn);
   private last: number | null = null;
   private readonly now: () => number;
 
@@ -390,7 +390,9 @@ export class App {
     const walking = { slots: input.slots, free: SLOTS.map((slot) => this.game.acceptsInput(slot)) };
     this.connect(input);
     const waiting = input.devices.some((d) => d.id.startsWith('pad') && !SLOTS.some((slot) => this.options.input.deviceOf(slot) === d.id));
-    this.joinIn.classList.toggle('shown', waiting && !this.whole && this.halves.size === 1);
+    // A controller stays hidden until its first press, so at the start everybody is invited.
+    const starting = this.world.players.length === 0;
+    this.joinIn.classList.toggle('shown', (waiting || starting) && !this.whole && this.halves.size === 1);
     if (this.whole) this.runWhole(input, seconds);
     else this.runHalves(input, seconds);
     this.game.control(walking.slots, walking.free);

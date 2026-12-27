@@ -324,6 +324,29 @@ test('a controller that is not playing yet is invited, as long as there is room'
   expect(invited()).toBe(false);
 });
 
+test('the title says which button to press, before any controller is seen', async () => {
+  pads = [];
+  await start();
+  expect(root.querySelector('.title .press-do')!.textContent).toContain('A / ✕');
+});
+
+test('while the first player chooses, a controller the browser still hides is invited too', async () => {
+  const world = createWorld(1);
+  world.avatars = [testAvatar('a')];
+  files.set(0, { format: 'village-game', version: 3, savedAt: time, picture: '', world });
+  pads = [pad(0)];
+  await start();
+  const invited = () => root.querySelector('.join-in')!.classList.contains('shown');
+  expect(invited()).toBe(false);
+  await press(0);
+  expect(root.querySelector('.characters')).not.toBeNull();
+  expect(invited()).toBe(true);
+  expect(root.querySelector('.join-in')!.textContent).toContain('A / ✕');
+  await press(0);
+  expect(app.world.players).toHaveLength(1);
+  expect(invited()).toBe(false);
+});
+
 test('labels follow the device that is used, also in a menu that is open', async () => {
   const world = createWorld(1);
   world.avatars = [testAvatar('a')];

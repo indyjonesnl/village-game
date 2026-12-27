@@ -16,6 +16,8 @@ export const defaultKeys = (): Keys => ({
 
 /** The Xbox names; these cannot be changed. */
 export const PAD_NAMES: Record<Action, string> = { up: '↑', down: '↓', left: '←', right: '→', do: 'A', hop: 'B', prev: 'LB', next: 'RB', pause: '☰' };
+/** Do on any controller, for when it is not known yet which one it is: Xbox and PlayStation. */
+export const ANY_PAD_DO = 'A / ✕';
 
 const RESERVED = /^(F\d+|Meta.*|Control.*|Alt.*|OS.*|Fn.*|Tab|CapsLock|NumLock|ScrollLock|ContextMenu|PrintScreen|Power|Sleep|WakeUp|Audio.*|Media.*|Browser.*|Launch.*|Unidentified|)$/;
 /** Keys that the browser or the computer needs stay out of the game. */

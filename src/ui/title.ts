@@ -1,7 +1,7 @@
 import { TEXT } from '../data/en';
 import type { FullScreenSwitch } from '../fullscreen';
 import { SAVE_SLOTS, type SaveSlot, type SlotInfo } from '../save/store';
-import { animate, el, picture } from './dom';
+import { animate, el, picture, pressDo } from './dom';
 import { icon } from './icons';
 import { fullScreenItem, MenuGrid, type MenuInput, showFullScreen, type Screen } from './menu';
 
@@ -39,7 +39,7 @@ export class TitleScreen implements Screen {
     const newest = slots.filter((s) => s.state === 'ok').sort((a, b) => b.savedAt - a.savedAt)[0];
     this.grid.select(newest?.slot ?? SAVE_SLOTS.find((slot) => !this.info(slot)) ?? 0);
     this.grid.onClick = (id) => (id === 'parents' ? this.onPick(id) : this.pick(id));
-    this.el = el('div', 'panel title', this.grid.el);
+    this.el = el('div', 'panel title', this.grid.el, pressDo('press-do', TEXT.toPlay));
   }
 
   private info(slot: SaveSlot): SlotInfo | undefined {

@@ -1,3 +1,7 @@
+import { TEXT } from '../data/en';
+import { ANY_PAD_DO } from '../input/bindings';
+import { icon } from './icons';
+
 type Child = Node | string | null;
 
 /** Makes an element. Text children are always text, never markup. */
@@ -21,6 +25,10 @@ export const buttonCap = (action: 'hop' | 'prev' | 'next', name: string): HTMLEl
   cap.dataset.action = action;
   return cap;
 };
+
+/** Tells which button to press on a controller. Browsers hide a controller until then, so this may not wait for one. */
+export const pressDo = (className: string, why: string): HTMLElement =>
+  el('div', className, picture(icon('pad')), el('span', 'label', TEXT.press), el('span', 'cap round', ANY_PAD_DO), el('span', 'label', why));
 
 export function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
